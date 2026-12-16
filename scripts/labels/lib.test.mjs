@@ -56,6 +56,35 @@ group('validateConfig', () => {
     ]);
   });
 
+  it('rejects aliases that are not an array of non-empty strings', () => {
+    const errors = validateConfig({
+      labels: [
+        label('a', { aliases: 'old-a' }),
+        label('b', { aliases: ['old-b', '', 7, ' '] }),
+        label('c', { aliases: [] }),
+      ],
+    });
+    assert.deepEqual(errors, [
+      '"a": aliases must be an array',
+      '"b": every alias must be a non-empty string',
+      '"b": every alias must be a non-empty string',
+      '"b": every alias must be a non-empty string',
+    ]);
+  });
+
+  it('rejects remove entries that are not non-empty strings', () => {
+    const errors = validateConfig({
+      labels: [],
+      remove: ['old', null, '', ' ', 3],
+    });
+    assert.deepEqual(errors, [
+      'every "remove" entry must be a non-empty string',
+      'every "remove" entry must be a non-empty string',
+      'every "remove" entry must be a non-empty string',
+      'every "remove" entry must be a non-empty string',
+    ]);
+  });
+
   it('rejects the same name twice, case-insensitively, across labels, aliases and remove', () => {
     const errors = validateConfig({
       labels: [label('Bug'), label('type: bug', { aliases: ['bug'] })],

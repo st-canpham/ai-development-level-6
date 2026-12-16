@@ -5,6 +5,7 @@ const COLOR_PATTERN = /^[0-9a-f]{6}$/;
 const MAX_DESCRIPTION = 100; // GitHub rejects longer label descriptions.
 
 const key = (name) => name.toLowerCase();
+const isName = (value) => typeof value === 'string' && value.trim() !== '';
 
 /** Returns a list of problems in the labels file; empty when it is valid. */
 export function validateConfig(config) {
@@ -41,11 +42,21 @@ export function validateConfig(config) {
       );
     }
     claim(name, `label "${name}"`);
-    for (const alias of label.aliases ?? [])
-      claim(alias, `an alias of "${name}"`);
+    const aliases = label.aliases ?? [];
+    if (!Array.isArray(aliases)) {
+      errors.push(`"${name}": aliases must be an array`);
+      continue;
+    }
+    for (const alias of aliases) {
+      if (isName(alias)) claim(alias, `an alias of "${name}"`);
+      else errors.push(`"${name}": every alias must be a non-empty string`);
+    }
   }
   if (Array.isArray(remove)) {
-    for (const name of remove) claim(name, '"remove"');
+    for (const name of remove) {
+      if (isName(name)) claim(name, '"remove"');
+      else errors.push('every "remove" entry must be a non-empty string');
+    }
   }
   return errors;
 }
