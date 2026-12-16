@@ -126,3 +126,12 @@ None configured. Add an MCP server only when a task keeps needing outside data, 
 - Stage files by explicit path; never `git add -A` / `git add .`. Check `git diff --cached --stat` before every commit (a `git add -A` once committed the 41k-file `.pnpm-store`, including a third-party token).
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 - PRs use `.github/pull_request_template.md`.
+
+## Labels
+
+Defined in `.github/labels.json` (the only place to add or change a label); `pnpm labels:sync` shows the difference with GitHub, `--apply` makes it (renames keep the label on existing issues and PRs; only names under `remove` are deleted).
+
+- `type:` exactly one per issue/PR: feature, bug, enhancement, refactor, chore, docs, test. The `Labels` workflow sets it from the PR title prefix (`feat:` -> feature, `fix:` -> bug, ...) unless one is already set, so a hand-picked type stays.
+- `area:` web, api, core, shared, db, infra; set on PRs from the changed paths (`.github/labeler.yml`).
+- `status:` triage -> ready -> in progress -> in review (or blocked); set by hand on issues. Closed means done.
+- `priority:` p0 critical .. p3 low; set by hand.

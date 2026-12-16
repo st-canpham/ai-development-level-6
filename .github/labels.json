@@ -1,0 +1,138 @@
+{
+  "labels": [
+    {
+      "name": "type: feature",
+      "color": "1d76db",
+      "description": "New feature (feat:)"
+    },
+    {
+      "name": "type: bug",
+      "color": "d73a4a",
+      "description": "Something isn't working (fix:)",
+      "aliases": ["bug"]
+    },
+    {
+      "name": "type: enhancement",
+      "color": "a2eeef",
+      "description": "Improves an existing feature (feat:, perf:)",
+      "aliases": ["enhancement"]
+    },
+    {
+      "name": "type: refactor",
+      "color": "c5def5",
+      "description": "Code change without behavior change (refactor:)"
+    },
+    {
+      "name": "type: chore",
+      "color": "ededed",
+      "description": "Dependencies, CI, tooling, hooks (chore:, ci:, build:)"
+    },
+    {
+      "name": "type: docs",
+      "color": "0075ca",
+      "description": "Documentation only (docs:)",
+      "aliases": ["documentation"]
+    },
+    {
+      "name": "type: test",
+      "color": "bfd4f2",
+      "description": "Adds or changes tests only (test:)"
+    },
+    {
+      "name": "status: triage",
+      "color": "fbca04",
+      "description": "New, not reviewed yet"
+    },
+    {
+      "name": "status: ready",
+      "color": "0e8a16",
+      "description": "Scope or spec approved, ready to start"
+    },
+    {
+      "name": "status: in progress",
+      "color": "1d76db",
+      "description": "Someone is working on it (branch or worktree exists)"
+    },
+    {
+      "name": "status: in review",
+      "color": "5319e7",
+      "description": "Pull request open, waiting for review"
+    },
+    {
+      "name": "status: blocked",
+      "color": "b60205",
+      "description": "Blocked; the reason is in a comment"
+    },
+    {
+      "name": "priority: p0 critical",
+      "color": "b60205",
+      "description": "Breaks the app or blocks everyone; drop other work"
+    },
+    {
+      "name": "priority: p1 high",
+      "color": "d93f0b",
+      "description": "Do next"
+    },
+    {
+      "name": "priority: p2 medium",
+      "color": "fbca04",
+      "description": "Normal priority"
+    },
+    {
+      "name": "priority: p3 low",
+      "color": "c2e0c6",
+      "description": "Nice to have"
+    },
+    {
+      "name": "area: web",
+      "color": "f9d0c4",
+      "description": "apps/web (Next.js)"
+    },
+    {
+      "name": "area: api",
+      "color": "f9d0c4",
+      "description": "apps/api (NestJS)"
+    },
+    {
+      "name": "area: core",
+      "color": "f9d0c4",
+      "description": "packages/core (domain logic)"
+    },
+    {
+      "name": "area: shared",
+      "color": "f9d0c4",
+      "description": "packages/shared (Zod schemas)"
+    },
+    {
+      "name": "area: db",
+      "color": "f9d0c4",
+      "description": "packages/db (Drizzle, migrations)"
+    },
+    {
+      "name": "area: infra",
+      "color": "f9d0c4",
+      "description": "CI, devcontainer, hooks, scripts, tooling config"
+    },
+    {
+      "name": "duplicate",
+      "color": "cfd3d7",
+      "description": "This issue or pull request already exists"
+    },
+    {
+      "name": "invalid",
+      "color": "e4e669",
+      "description": "This doesn't seem right"
+    },
+    {
+      "name": "question",
+      "color": "d876e3",
+      "description": "Further information is requested"
+    },
+    {
+      "name": "wontfix",
+      "color": "ffffff",
+      "description": "This will not be worked on"
+    }
+  ],
+  "remove": ["good first issue", "help wanted", "accessibility"]
+}

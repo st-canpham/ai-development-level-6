@@ -1,0 +1,42 @@
+# Labels pull requests: area: by changed path, type: from the Conventional
+# Commits title (only when the PR has no type: label yet, so one set by hand
+# stays). Not a required check. Status and priority labels are set by hand.
+# Label definitions: .github/labels.json, applied with `pnpm labels:sync --apply`.
+name: Labels
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    # PRs from forks get a read-only token and cannot be labeled.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+      # Title and labels go through env, never ${{ }} inside the script (injection).
+      - name: Type label from title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          label="$(node scripts/labels/pr-type.mjs)"
+          if [ -n "$label" ]; then
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$label"
+          fi

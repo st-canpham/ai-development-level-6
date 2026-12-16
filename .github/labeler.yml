@@ -1,0 +1,35 @@
+# area: labels for pull requests, by changed path (actions/labeler, run by
+# .github/workflows/labels.yml). Label names must exist in .github/labels.json.
+'area: web':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/web/**'
+
+'area: api':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/api/**'
+
+'area: core':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/core/**'
+
+'area: shared':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/shared/**'
+
+'area: db':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/db/**'
+
+'area: infra':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - '.devcontainer/**'
+          - '.claude/**'
+          - 'scripts/**'
+          - 'packages/config/**'
+          - 'lefthook.yml'
+          - 'turbo.json'
+          - 'pnpm-workspace.yaml'
+          - 'package.json'
+          - 'eslint.config.mjs'

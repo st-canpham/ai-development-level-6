@@ -19,6 +19,7 @@
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write . && eslint . --fix",
     "format:check": "prettier --check .",
+    "labels:sync": "node scripts/labels/sync.mjs",
     "services:up": "docker compose -f .devcontainer/docker-compose.yml up -d postgres",
     "services:down": "docker compose -f .devcontainer/docker-compose.yml stop postgres",
     "wt:new": "node scripts/worktree.mjs new",
