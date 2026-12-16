@@ -15,14 +15,15 @@ import {
 
 const root = process.cwd();
 const OPENSPEC = 'openspec';
-const TEST_ROOTS = ['apps', 'packages', 'scripts'];
+// Only product code carries requirements. scripts/ is left out on purpose:
+// the checker's own fixtures cite sample IDs that must not count as coverage.
+const TEST_ROOTS = ['apps', 'packages'];
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
   '.next',
   '.turbo',
   'coverage',
-  'reports',
   '.stryker-tmp',
 ]);
 const TEST_FILE = /\.(test|spec|e2e-spec)\.(ts|tsx|mts|cts|js|mjs)$/;

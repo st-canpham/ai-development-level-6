@@ -6,7 +6,8 @@ build/
 out/
 coverage/
 # Stryker mutation testing (L6)
-reports/
+/apps/*/reports/mutation/
+/packages/*/reports/mutation/
 .stryker-tmp/
 .turbo/
 *.tsbuildinfo
