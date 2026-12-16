@@ -1,202 +1,56 @@
-# UI Styling
+# UI Styling (Tailwind CSS v4 + shadcn/ui)
 
-Use this reference when adding or changing SCSS, class names, reusable style modules, layout styles, or page styles.
+Use this reference when styling anything in `apps/web` or adding a UI component.
 
-## Styling System
+This replaces the boilerplate's global SCSS + BEM. The change is a deliberate, project-level exception so the team can build UI fast without designing a component system from scratch. Every other boilerplate convention still applies.
 
-The project uses global SCSS imported from the app entry:
+## Building blocks
 
-```ts
-import '@stylesheet/styles.scss';
-```
-
-Do not introduce CSS Modules, CSS-in-JS, or a new styling system unless the project has already adopted one or the task explicitly requires it.
-
-## Stylesheet Structure
-
-```txt
-src/stylesheet/
-├── base/       # reset, variables, mixins, extends
-├── layout/     # header, footer, grid, main
-├── modules/    # button, card, form, spinner, loader
-├── pages/      # page-specific styles
-└── state/      # utility classes for text, spacing, state
-```
-
-Each group has an `_all.scss` aggregator. When adding a new SCSS partial, ensure it is imported by the relevant aggregator.
-
-## Naming Convention
-
-### BEM Methodology (Hyphen-Separated Format)
-
-Use a modified BEM format with hyphens throughout. Do not use traditional BEM separators:
-
-| Traditional BEM | Team Format |
+| Need | Use |
 | --- | --- |
-| `.block__element--modifier` | `.block-element-modifier` |
-| `.card__header--primary` | `.card-header-primary` |
-| `.user__avatar--large` | `.user-avatar-large` |
-| `.nav__item--active` | `.nav-item-active` |
+| Button, alert, card, dialog, sheet, command, badge, toast… | shadcn/ui component in `src/shared/components/ui/` |
+| Layout, spacing, typography, responsive | Tailwind utility classes |
+| Conditional / merged classes | `cn()` from `@shared/utils/cn` |
+| Variants of an app component | `cva()` from `class-variance-authority`, like `ui/button.tsx` |
+| Icons | `lucide-react` (`aria-hidden` when decorative) |
+| Colors, radius | Theme tokens from `src/app/globals.css` |
 
-Hyphen-separated names are easier to read, type, and keep consistent with utility-class style naming.
+## Adding a shadcn component
 
-### Block
-
-A block is the root element for a standalone component or UI concept.
-
-Use descriptive, lowercase, hyphen-separated names:
-
-```txt
-.card
-.user-profile
-.search-form
-.data-table
+```sh
+pnpm --filter @travel/web ui:add card badge sheet
 ```
 
-Avoid:
+Always use this script, never `shadcn add` directly: it pins the CLI version, fixes the `cn` import the CLI gets wrong for our alias, and runs prettier so the files match the team style. Add a component only when a feature uses it.
 
-```txt
-.Card
-.user_profile
-.searchForm
-.userprofile
-```
+Files in `ui/` are ours and may be edited, but prefer wrapping them: build app components (`PlaceCard`, `CheckinButton`) in `shared/components/` or `app/<route>/_components/` on top of `ui/` primitives.
 
-### Element
+## Theme tokens
 
-An element is part of a block and has no standalone meaning outside that block.
-
-Use `block-element`:
-
-```txt
-.card-header
-.card-body
-.user-profile-avatar
-.search-form-input
-```
-
-Avoid:
-
-```txt
-.card__header
-.cardHeader
-.header
-.card-header-item-link
-```
-
-If the class becomes too deeply nested, flatten it while preserving meaning:
-
-```txt
-.card-link
-```
-
-### Modifier
-
-A modifier is a variant that changes appearance, behavior, or state.
-
-Use `block-modifier` or `block-element-modifier`:
-
-```txt
-.btn-primary
-.btn-lg
-.card-featured
-.card-header-primary
-.user-profile-avatar-large
-```
-
-Avoid:
-
-```txt
-.btn--primary
-.btnPrimary
-.primary
-.btn-is-primary
-.btn-has-icon
-```
-
-### State Classes
-
-For dynamic states, use modifier format:
-
-```txt
-.btn-active
-.btn-disabled
-.btn-loading
-.nav-item-active
-```
-
-Avoid:
-
-```txt
-.is-active
-.btn.active
-.btn[disabled]
-```
-
-### Component Structure Example
-
-```txt
-.card                 # block
-.card-header          # element
-.card-avatar          # element
-.card-name            # element
-.card-body            # element
-.card-footer          # element
-.card-featured        # modifier
-.card-compact         # modifier
-.card-avatar-large    # element modifier
-```
-
-## ClassName Composition
-
-Reusable components may accept `className` and compose it with base classes:
+Use semantic tokens, not raw colors:
 
 ```tsx
-<button className={`btn ${className}`} />
+<p className="text-muted-foreground">…</p>     // yes
+<p className="text-[#888888]">…</p>            // no
+<div className="bg-primary text-primary-foreground">…</div>
 ```
 
-```tsx
-const inputClassName = `form-control ${className} ${isShowError() ? 'is-invalid' : ''}`;
-```
+Tokens live in `src/app/globals.css` (`:root` and `.dark`). `--primary` is the team brand blue `#2272c7`. To change the look, edit the token there, not individual components. Arbitrary values (`h-[70vh]`) are fine for one-off layout sizes that have no token.
 
-Keep base classes inside the component when they are part of the component contract.
+## Class conventions
 
-## Where To Put Styles
+- Order classes is handled by `prettier-plugin-tailwindcss` (`pnpm format`); do not sort by hand.
+- Mobile first: base classes for phones, then `sm:` `md:` `lg:`. The app must work at 375px wide.
+- Merge external `className` props with `cn(base, className)` so callers can override.
+- State styling via data/aria attributes when available (`aria-current="page"`, `data-[state=open]:`), otherwise `cn(..., isActive && '…')`.
+- Long class lists stay inline; extract a `cva` only when there are real variants.
 
-Use `layout/` for app shells and structural pieces:
+## Map styles
 
-```txt
-_header.scss
-_footer.scss
-_grid.scss
-_main.scss
-```
+Goong's own CSS is imported in the map component (`@goongmaps/goong-js/dist/goong-js.css`). Size the map container with Tailwind (`h-[70vh] w-full rounded-lg`); do not restyle Goong internals with global CSS unless a feature requires it.
 
-Use `modules/` for reusable component styles:
+## Do not
 
-```txt
-_button.scss
-_card.scss
-_form.scss
-_spinner.scss
-_loader.scss
-```
-
-Use `pages/` for page-specific styles:
-
-```txt
-_home.scss
-_common.scss
-_error-boundary.scss
-```
-
-Use `state/` for utility classes such as text and spacing helpers.
-
-## Styling Rules
-
-- Prefer existing variables and mixins from `base/`.
-- Keep page-specific selectors out of reusable module partials.
-- Keep reusable component styles out of page partials.
-- Avoid inline styles unless the value is truly dynamic.
-- Keep class names stable when components already depend on them.
-- Make sure new partials are included through `_all.scss` and ultimately `styles.scss`.
+- Add SCSS files, CSS Modules, styled-components or inline `style={{}}` for static styles.
+- Create a second button/input/dialog when a shadcn component exists.
+- Hard-code hex/rgb colors when a token exists.

@@ -19,7 +19,7 @@ pnpm --filter @travel/api test   # one workspace
 ## Layout
 
 ```
-apps/web/          Next.js 16 App Router: UI, Goong map, share pages. No domain logic.
+apps/web/          Next.js 16 App Router + Tailwind v4 + shadcn/ui: UI, Goong map, share pages. No domain logic.
 apps/api/          NestJS 11: use cases, validation, auth, Goong REST calls.
 packages/core/     Pure domain logic (route order, check-in, trending, suggestions). Strict TS.
 packages/shared/   Zod schemas + types for every HTTP request/response.
@@ -40,6 +40,8 @@ Packages are built to `dist/` (CommonJS) and consumed by apps through `workspace
 ## Conventions
 
 Team conventions come from the boilerplate `st-fe-rd/b-react-vite-ts`: `.editorconfig`, `.prettierrc` (single quotes, semicolons, trailing commas, 80 cols) and the ESLint rule set in `packages/config/eslint/base.mjs` are copied 1:1 - do not loosen them. Scoped details are in `.claude/rules/` (web, api, core).
+
+**Exception:** `apps/web` styles with **Tailwind CSS v4 + shadcn/ui** instead of the boilerplate's global SCSS, to build UI fast without designing a component system. Add components with `pnpm --filter @travel/web ui:add <name>` (pins the CLI and fixes its `cn` import); see the `frontend` skill's `ui-styling.md`.
 
 `apps/web` keeps the boilerplate's non-strict tsconfig; `apps/api` and `packages/*` are strict.
 

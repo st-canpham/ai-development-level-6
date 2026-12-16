@@ -127,7 +127,7 @@ export const Button = ({
 }: ButtonProps) => {
   return (
     <button
-      className={`btn btn--${variant} btn--${size}`}
+      className={cn(buttonVariants({ variant, size }))}
       disabled={disabled}
       onClick={onClick}
     >
@@ -136,6 +136,8 @@ export const Button = ({
   );
 };
 ```
+
+The example only shows the props shape. In this repo, do not write a new button: use `Button` from `@shared/components/ui/button` (shadcn) and its `variant`/`size` props.
 
 Keep props small and explicit. If a component starts collecting many unrelated flags, split it into smaller components.
 
