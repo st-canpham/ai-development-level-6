@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "description": "Next.js web app: UI, map, share pages. No business logic here.",
   "scripts": {
-    "dev": "next dev --port 3000",
+    "dev": "[ -f ../../.worktree.env ] && . ../../.worktree.env; next dev --port ${WEB_PORT:-3000}",
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",

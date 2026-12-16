@@ -13,8 +13,11 @@ services:
       # Linux-native dependencies, isolated from the host's macOS node_modules.
       - node-modules:/workspaces/travel-map/node_modules
       - pnpm-store:/home/node/.local/share/pnpm
+    # Share the postgres network namespace: localhost:5432 is the DB both here and
+    # on the host, so per-worktree .env files (L4) work unchanged in either place.
+    # No DATABASE_URL here: a container env var would override every worktree's .env.
+    network_mode: service:postgres
     environment:
-      DATABASE_URL: postgres://travel:travel@postgres:5432/travel
       # Keep the pnpm store in its volume. Without this, pnpm puts it in the repo
       # root (.pnpm-store), because the volume is on another filesystem.
       npm_config_store_dir: /home/node/.local/share/pnpm/store
@@ -30,6 +33,8 @@ services:
       POSTGRES_PASSWORD: travel
       POSTGRES_DB: travel
     ports:
+      # Loopback only. Dev servers in `workspace` (shared namespace) reach the host
+      # through the devcontainer's port forwarding, not through compose ports.
       - '127.0.0.1:5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data

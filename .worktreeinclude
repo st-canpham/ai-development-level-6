@@ -1,0 +1,4 @@
+# Gitignored files Claude Code copies into worktrees it creates (claude -w, desktop app).
+# `pnpm wt:setup` then rewrites ports and DATABASE_URL for the worktree's slot.
+apps/api/.env
+apps/web/.env.local

@@ -10,3 +10,4 @@ public
 .turbo
 coverage
 pnpm-lock.yaml
+.claude/worktrees
