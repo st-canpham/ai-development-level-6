@@ -5,6 +5,9 @@ build/
 .next/
 out/
 coverage/
+# Stryker mutation testing (L6)
+reports/
+.stryker-tmp/
 .turbo/
 *.tsbuildinfo
 next-env.d.ts

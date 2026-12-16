@@ -1,6 +1,6 @@
 # Travel Map Planner - Development Guide
 
-Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L5). Mobile apps come later, so every business rule must be reachable through the HTTP API.
+Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L6). Mobile apps come later, so every business rule must be reachable through the HTTP API.
 
 ## Commands
 
@@ -15,6 +15,8 @@ pnpm lint         # eslint . --max-warnings 0 (warnings break the build)
 pnpm format       # prettier --write . && eslint . --fix
 pnpm --filter @travel/api test   # one workspace
 pnpm wt:new <branch>             # isolated worktree for one task (L4), see below
+pnpm spec:check                  # OpenSpec + L6 spec rules (L6)
+pnpm test:mutation               # Stryker mutation tests, break under 70% (L6)
 ```
 
 ## Layout
@@ -26,6 +28,7 @@ packages/core/     Pure domain logic (route order, check-in, trending, suggestio
 packages/shared/   Zod schemas + types for every HTTP request/response.
 packages/db/       Drizzle schema, migrations and `createDb()` (PostgreSQL + PostGIS).
 packages/config/   Shared ESLint base (team rules) and tsconfig presets.
+openspec/          Specs (current behavior) and change proposals (L6).
 ```
 
 Packages are built to `dist/` (CommonJS) and consumed by apps through `workspace:*`; after changing a package, `pnpm build` (or `pnpm dev` watchers) is needed before apps see it.
@@ -85,7 +88,21 @@ Checks are enforced by tools, not by discipline. Fix the code; never weaken a ch
 - **CI** (`.github/workflows/ci.yml`): lint (with format), typecheck, test, build, gitleaks, semgrep, dependency-review. Each job is a required check of the `main-protection` ruleset; merging needs green CI and one approval, plus a code owner's for files in `.github/CODEOWNERS`.
 - `eslint-disable` and `@ts-*` comments do not work (ESLint `noInlineConfig`, `ban-ts-comment`); `nosemgrep` and `gitleaks:allow` are ignored too.
 - Supply chain: pnpm 21-day release age, `trustPolicy: no-downgrade` (rejects a release that lost its provenance) and `blockExoticSubdeps`. Pick an older trusted version instead of excluding a package.
-- Every package with a `test` script must have tests (no `passWithNoTests`). `packages/core` gets its `test` script back with its first feature at L6.
+- Every package with a `test` script must have tests (no `passWithNoTests`). `packages/core` gets its `test` and `test:mutation` scripts back with its first feature (route ordering).
+
+## Spec + TDD (L6)
+
+Specs and tests define done. OpenSpec lives in `openspec/` (`specs/` = current behavior, `changes/<id>/` = proposals); its rules for every artifact are in `openspec/config.yaml`.
+
+- **Plan first, always.** Pick a tier before writing code:
+  - **Tier 0** - no behavior change (chore, refactor, deps, docs, test-only): a short plan (files, interfaces, how to verify) approved by the user and pasted in the PR description.
+  - **Quick** (up to 3 requirements) or **Full** (4-7, or cross-module / new dependency / data model; adds `design.md`): `/openspec-propose`, and the user approves the change before any code. More than 7 requirements: split the change.
+  - When the direction changes, update the plan or spec first (`/openspec-update-change`), then the code.
+- **Requirements**: `### Requirement: ROUTE-1 <name>` with one EARS sentence (`The system SHALL ...`, `WHEN ..., the system SHALL ...`, `WHILE ...`, `IF ..., THEN the system SHALL ...`, `WHERE ...`) and scenarios with concrete values. Proposals have "Out of scope" and "Unchanged behavior". IDs are never reused.
+- **Commit order** for a Quick/Full change (in `tasks.md`): spec → stub commit (signatures throwing `not implemented`, source only) → test commit by the `test-writer` subagent (cites IDs, red at an assertion, red summary in `tasks.md`, test files only) → implementation commits by the `implementer` subagent (source only) → `reviewer` subagent → `/openspec-archive-change`. Never put test and source files in one commit; push only after the green commit (pre-push runs all tests).
+- **Subagents** (`.claude/agents/`): a hook (`.claude/hooks/guard-role.sh`) limits `test-writer` to test files and `tasks.md`, keeps `implementer` out of tests and specs, and keeps `reviewer` read-only.
+- **Gates**: `pnpm spec:check` (CI job `spec`): `openspec validate --strict`, IDs, EARS, no vague words, at most 7 requirements, and every ID cited by a test. `pnpm test:mutation` (CI job `mutation`): Stryker in `packages/shared`, `apps/api` (and `packages/core` from its first feature); a score under 70% fails. Raise the score with better tests; never lower `break` or widen `mutate` exclusions to pass.
+- CI does not check commit order or the red step; the `reviewer` subagent and the human reviewer check the log and the red summary.
 
 ## MCP
 
@@ -101,6 +118,7 @@ None configured. Add an MCP server only when a task keeps needing outside data, 
 - `frontend` - any change in `apps/web`.
 - `nest-module` - new module, endpoint or provider in `apps/api`.
 - `shared-schema` - new or changed request/response/form shape.
+- `openspec-*` (generated by `openspec init`, in `.agents/skills/`, linked from `.claude/skills/`) - propose, explore, apply, update, sync and archive OpenSpec changes. Refresh with `pnpm exec openspec update`.
 
 ## Workflow
 

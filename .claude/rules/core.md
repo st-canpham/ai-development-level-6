@@ -10,3 +10,4 @@ paths:
 - Domain rules live here once and are reused by apps/api (and later mobile); never duplicate them in apps.
 - Inputs use types from `@travel/shared` (e.g. `LatLng`); return plain data or a typed result, and represent business failures with explicit error codes instead of throwing strings.
 - Tests assert exact values and boundaries (just inside / just outside a limit) so mutation testing can kill mutants.
+- Every behavior comes from an OpenSpec requirement; test titles start with its ID (`describe('ROUTE-1 ...')`), and `pnpm --filter @travel/core test:mutation` stays at 70% or more.

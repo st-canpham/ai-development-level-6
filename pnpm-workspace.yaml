@@ -3,6 +3,9 @@ packages:
   - 'packages/*'
 
 catalog:
+  '@stryker-mutator/core': ^10.1.1
+  '@stryker-mutator/typescript-checker': ^10.1.1
+  '@stryker-mutator/vitest-runner': ^10.1.1
   '@types/node': ^22.15.0
   eslint: ^9.30.0
   prettier: ^3.6.0

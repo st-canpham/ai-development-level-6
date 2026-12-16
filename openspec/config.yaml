@@ -1,0 +1,38 @@
+schema: spec-driven
+
+# Project rules for every OpenSpec artifact (L6 of the AI-Driven Development
+# playbook). `pnpm spec:check` enforces the checkable ones in CI.
+context: |
+  Travel map planner: Next.js web (apps/web), NestJS API (apps/api), pure
+  domain logic in packages/core, Zod HTTP schemas in packages/shared.
+  Domain rules live once in packages/core and are enforced by apps/api;
+  apps/web never re-implements them. Mobile apps come later, so behavior is
+  specified at the HTTP API or domain level, not as UI clicks.
+
+  Spec tiers (pick the smallest that fits):
+  - Tier 0: no behavior change (chore, refactor, deps, docs, test-only).
+    No OpenSpec change; the plan goes in the PR description.
+  - Quick: up to 3 requirements. proposal.md, delta spec, tasks.md.
+  - Full: 4 to 7 requirements, or cross-module / new dependency / data model
+    change. Adds design.md.
+  A change holds at most 7 requirements and fits one reviewable PR; split by
+  user-visible outcome past that.
+
+  Tests cite requirement IDs in their titles, for example
+  describe('ROUTE-1 order stops by distance', ...). Every ID must be cited by
+  at least one *.test.ts file.
+
+rules:
+  proposal:
+    - Add a "## Out of scope" section listing what this change will not do.
+    - Add a "## Unchanged behavior" section listing existing behavior that must stay the same (write "None" only for a brand-new capability).
+    - State the spec tier (Quick or Full) in the Why section.
+  specs:
+    - 'Requirement header: "### Requirement: <ID> <short name>". The ID is a capability prefix in capitals plus a number, for example ROUTE-1. IDs are unique across openspec/specs and active changes and are never reused.'
+    - 'Write the requirement text as one EARS sentence: "The system SHALL ...", "WHEN <trigger>, the system SHALL ...", "WHILE <state>, the system SHALL ...", "IF <unwanted condition>, THEN the system SHALL ...", or "WHERE <feature is included>, the system SHALL ...".'
+    - Every scenario uses concrete, measurable values (numbers, coordinates, error codes, HTTP statuses), never vague words such as fast, quickly, friendly, easy, intuitive, appropriate, reasonable or etc.
+    - At most 7 requirements per change.
+  tasks:
+    - 'Order the tasks as TDD commits: (1) stub commit with the function or endpoint signature that throws "not implemented" (source files only); (2) test commit, written by the test-writer subagent, that cites requirement IDs and fails at an assertion or the not-implemented throw (test files only); (3) implementation commit(s), by the implementer subagent, that make the tests green without touching test files; (4) archive.'
+    - Under the test task, paste the failing vitest summary (red) that proves the tests fail for the right reason.
+    - End with a task to run pnpm spec:check and pnpm test:mutation for the touched packages (mutation score at least 70%).
