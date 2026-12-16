@@ -1,7 +1,9 @@
-# AI review layer: Claude reviews every ready pull request with the official
-# code-review plugin (correctness bugs and broken CLAUDE.md rules) and leaves
-# inline comments. It only comments: it is not a required check and never
-# approves, so a human review is still needed to merge.
+# AI review layer, on demand: adding the `claude-review` label to a pull request
+# makes Claude review it with the official code-review plugin (correctness bugs
+# and broken CLAUDE.md rules) and leave inline comments. The label is removed
+# when the run ends, so adding it again asks for a new review (e.g. after fixes).
+# It only comments: it is not a required check and never approves, so a human
+# review is still needed to merge.
 #
 # Needs the Claude GitHub App installed on this repo (comments are posted as the
 # app) and one repo secret: CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`, uses
@@ -10,21 +12,24 @@ name: Claude review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [labeled]
 
 permissions:
   contents: read
 
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   review:
-    # Skip drafts, and PRs from forks (they get no secrets).
+    # Only the claude-review label; skip drafts and PRs from forks (no secrets).
     if: >-
+      github.event.label.name == 'claude-review' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
+    # Job level, not workflow level: adding any other label also starts this
+    # workflow, and must not cancel a running review. Adding claude-review again
+    # cancels the running review and starts a new one.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -46,3 +51,18 @@ jobs:
           plugins: 'code-review@claude-plugins-official'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+
+  # Separate job so only this step gets write access to the PR.
+  unlabel:
+    needs: review
+    # Not when cancelled: a newer run (label added again) owns the label then.
+    if: always() && (needs.review.result == 'success' || needs.review.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove the claude-review label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label claude-review
