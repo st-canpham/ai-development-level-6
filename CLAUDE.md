@@ -129,9 +129,14 @@ None configured. Add an MCP server only when a task keeps needing outside data, 
 
 ## Labels
 
-Defined in `.github/labels.json` (the only place to add or change a label); `pnpm labels:sync` shows the difference with GitHub, `--apply` makes it (renames keep the label on existing issues and PRs; only names under `remove` are deleted).
+Three groups, defined in `.github/labels.json` (the only place to add or change a label; `pnpm labels:sync` shows the difference with GitHub, `--apply` makes it). Every issue and PR has exactly one label of each group; the agent sets them with `gh`, no workflow does.
 
-- `type:` exactly one per issue/PR: feature, bug, enhancement, refactor, chore, docs, test. The `Labels` workflow sets it from the PR title prefix (`feat:` -> feature, `fix:` -> bug, ...) unless one is already set, so a hand-picked type stays.
-- `area:` web, api, core, shared, db, infra; set on PRs from the changed paths (`.github/labeler.yml`).
-- `status:` triage -> ready -> in progress -> in review (or blocked); set by hand on issues. Closed means done.
-- `priority:` p0 critical .. p3 low; set by hand.
+- `type:` from the Conventional Commits prefix: `feat` -> feature (enhancement when it improves an existing feature), `fix` -> bug, `perf` -> enhancement, `refactor` -> refactor, `docs` -> docs, `test` -> test, `chore`/`ci`/`build` -> chore.
+- `priority:` p0 critical (app broken, drop other work), p1 high (next), p2 medium (default), p3 low. Take it from the linked issue, or ask the user if there is none and it is not p2.
+- `status:` triage (new) -> ready (scope or spec approved) -> in progress (branch or worktree exists) -> in review (PR open), or blocked (reason in a comment). Closed means done.
+
+When to set them:
+
+- Opening a PR: `gh pr create --label "type: ..." --label "priority: ..." --label "status: in review"`; move the linked issue to `status: in review` too.
+- Creating an issue: `status: triage` plus its type and priority. Starting work on one: `status: in progress`.
+- Changing a status: replace it, never add a second one: `gh issue edit <n> --remove-label "status: ready" --add-label "status: in progress"`.

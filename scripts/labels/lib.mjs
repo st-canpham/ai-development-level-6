@@ -140,31 +140,3 @@ export function describe(action) {
       throw new Error(`unknown action ${action.op}`);
   }
 }
-
-// Conventional Commits type of a PR title -> type label.
-const TYPE_LABELS = {
-  feat: 'type: feature',
-  fix: 'type: bug',
-  perf: 'type: enhancement',
-  refactor: 'type: refactor',
-  docs: 'type: docs',
-  test: 'type: test',
-  chore: 'type: chore',
-  ci: 'type: chore',
-  build: 'type: chore',
-  style: 'type: chore',
-  revert: 'type: chore',
-};
-
-/** Type label for a PR title such as "feat(core): order stops", or null. */
-export function typeLabelFromTitle(title) {
-  const match = /^([a-z]+)(?:\([^)]*\))?!?:\s/.exec(title ?? '');
-  return match && Object.hasOwn(TYPE_LABELS, match[1])
-    ? TYPE_LABELS[match[1]]
-    : null;
-}
-
-/** True when one of the labels is already a type label (set by hand or earlier). */
-export function hasTypeLabel(labels) {
-  return labels.some((name) => key(name).startsWith('type:'));
-}

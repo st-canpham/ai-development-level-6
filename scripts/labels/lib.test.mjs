@@ -3,14 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe as group, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
-  describe,
-  ghArgs,
-  hasTypeLabel,
-  planSync,
-  typeLabelFromTitle,
-  validateConfig,
-} from './lib.mjs';
+import { describe, ghArgs, planSync, validateConfig } from './lib.mjs';
 
 const label = (name, extra = {}) => ({
   name,
@@ -184,48 +177,5 @@ group('ghArgs and describe', () => {
   it('throws on an unknown action', () => {
     assert.throws(() => ghArgs({ op: 'x' }, 'o/r'), /unknown action x/);
     assert.throws(() => describe({ op: 'x' }), /unknown action x/);
-  });
-});
-
-group('typeLabelFromTitle', () => {
-  const cases = [
-    ['feat(core): order stops', 'type: feature'],
-    ['fix: handle empty route', 'type: bug'],
-    ['perf(api)!: cache matrix', 'type: enhancement'],
-    ['refactor: split module', 'type: refactor'],
-    ['docs: labels', 'type: docs'],
-    ['test(core): kill mutants', 'type: test'],
-    ['chore(deps): bump', 'type: chore'],
-    ['ci: pin action', 'type: chore'],
-    ['build: turbo', 'type: chore'],
-    ['style: format', 'type: chore'],
-    ['revert: feat x', 'type: chore'],
-  ];
-  for (const [title, expected] of cases) {
-    it(`"${title}" -> ${expected}`, () => {
-      assert.equal(typeLabelFromTitle(title), expected);
-    });
-  }
-
-  it('returns null for titles without a known type', () => {
-    for (const title of [
-      'Add labels',
-      'feat:no space',
-      'Feat: upper case',
-      'wip: later',
-      'constructor: prototype key',
-      '',
-      undefined,
-    ]) {
-      assert.equal(typeLabelFromTitle(title), null, String(title));
-    }
-  });
-});
-
-group('hasTypeLabel', () => {
-  it('finds a type label in any case', () => {
-    assert.equal(hasTypeLabel(['area: core', 'Type: Bug']), true);
-    assert.equal(hasTypeLabel(['area: core', 'bug']), false);
-    assert.equal(hasTypeLabel([]), false);
   });
 });

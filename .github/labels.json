@@ -9,13 +9,17 @@
       "name": "type: bug",
       "color": "d73a4a",
       "description": "Something isn't working (fix:)",
-      "aliases": ["bug"]
+      "aliases": [
+        "bug"
+      ]
     },
     {
       "name": "type: enhancement",
       "color": "a2eeef",
       "description": "Improves an existing feature (feat:, perf:)",
-      "aliases": ["enhancement"]
+      "aliases": [
+        "enhancement"
+      ]
     },
     {
       "name": "type: refactor",
@@ -31,7 +35,9 @@
       "name": "type: docs",
       "color": "0075ca",
       "description": "Documentation only (docs:)",
-      "aliases": ["documentation"]
+      "aliases": [
+        "documentation"
+      ]
     },
     {
       "name": "type: test",
@@ -84,36 +90,6 @@
       "description": "Nice to have"
     },
     {
-      "name": "area: web",
-      "color": "f9d0c4",
-      "description": "apps/web (Next.js)"
-    },
-    {
-      "name": "area: api",
-      "color": "f9d0c4",
-      "description": "apps/api (NestJS)"
-    },
-    {
-      "name": "area: core",
-      "color": "f9d0c4",
-      "description": "packages/core (domain logic)"
-    },
-    {
-      "name": "area: shared",
-      "color": "f9d0c4",
-      "description": "packages/shared (Zod schemas)"
-    },
-    {
-      "name": "area: db",
-      "color": "f9d0c4",
-      "description": "packages/db (Drizzle, migrations)"
-    },
-    {
-      "name": "area: infra",
-      "color": "f9d0c4",
-      "description": "CI, devcontainer, hooks, scripts, tooling config"
-    },
-    {
       "name": "duplicate",
       "color": "cfd3d7",
       "description": "This issue or pull request already exists"
@@ -134,5 +110,15 @@
       "description": "This will not be worked on"
     }
   ],
-  "remove": ["good first issue", "help wanted", "accessibility"]
+  "remove": [
+    "good first issue",
+    "help wanted",
+    "accessibility",
+    "area: web",
+    "area: api",
+    "area: core",
+    "area: shared",
+    "area: db",
+    "area: infra"
+  ]
 }
