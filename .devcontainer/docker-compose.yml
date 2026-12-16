@@ -15,6 +15,9 @@ services:
       - pnpm-store:/home/node/.local/share/pnpm
     environment:
       DATABASE_URL: postgres://travel:travel@postgres:5432/travel
+      # Keep the pnpm store in its volume. Without this, pnpm puts it in the repo
+      # root (.pnpm-store), because the volume is on another filesystem.
+      npm_config_store_dir: /home/node/.local/share/pnpm/store
     depends_on:
       postgres:
         condition: service_healthy
