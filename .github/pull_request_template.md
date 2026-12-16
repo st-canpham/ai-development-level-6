@@ -1,3 +1,12 @@
+#### Spec / Plan
+
+> Quick/Full: link the OpenSpec change (`openspec/changes/<id>/`) and list its requirement IDs.
+> Tier 0 (no behavior change): the approved plan - files to change, interfaces touched, how it was verified.
+
+- Tier: <!-- 0 / Quick / Full -->
+- Change / plan:
+- Requirement IDs:
+
 #### References
 
 > Describe what it related

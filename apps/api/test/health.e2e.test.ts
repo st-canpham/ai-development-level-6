@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { HealthResponseSchema } from '@travel/shared';
 import request from 'supertest';
@@ -58,6 +59,22 @@ describe('GET /health', () => {
     const response = await request(app.getHttpServer()).get('/docs-json');
 
     expect(response.status).toBe(200);
+    expect(response.body.info).toMatchObject({
+      title: 'Travel Map Planner API',
+      version: '0.0.1',
+    });
     expect(response.body.paths).toHaveProperty('/health');
+  });
+
+  it('allows CORS only from the configured web origin', async () => {
+    app = await createApp(() => Promise.resolve({ rows: [] }));
+    const origin = app.get(ConfigService).get<string>('CORS_ORIGIN');
+
+    const response = await request(app.getHttpServer())
+      .get('/health')
+      .set('Origin', 'http://evil.example');
+
+    expect(origin).toMatch(/^http:\/\/localhost:\d+$/);
+    expect(response.headers['access-control-allow-origin']).toBe(origin);
   });
 });

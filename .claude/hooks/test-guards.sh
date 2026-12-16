@@ -137,9 +137,93 @@ file_case allow Read '{"file_path": "/repo/.env.example"}'
 file_case allow Read '{"file_path": "/repo/app/page.tsx"}'
 file_case allow Grep '{"pattern": "env", "path": "/repo/app", "glob": "*.tsx"}'
 
-echo "missing jq: both guards block"
+role_case() { # role_case <expected> <agent_type or ""> <tool> <json tool_input>
+  local expected="$1" agent="$2" tool="$3" tool_input="$4" code actual
+  jq -n --arg a "$agent" --arg tool "$tool" --argjson ti "$tool_input" \
+    '{hook_event_name: "PreToolUse", tool_name: $tool, tool_input: $ti, cwd: "/repo"}
+     + (if $a == "" then {} else {agent_type: $a} end)' |
+    CLAUDE_PROJECT_DIR=/repo "$dir/guard-role.sh" >/dev/null 2>&1
+  code=$?
+  case "$code" in 0) actual=allow ;; 2) actual=block ;; *) actual="error($code)" ;; esac
+  if [ "$actual" = "$expected" ]; then
+    pass=$((pass + 1)); printf '  ok    %-5s %-12s %s %s\n' "$expected" "${agent:-main}" "$tool" "$tool_input"
+  else
+    fail=$((fail + 1)); printf '  FAIL  expected %s, got %s: %s %s %s\n' "$expected" "$actual" "${agent:-main}" "$tool" "$tool_input"
+  fi
+}
+edit() { jq -cn --arg f "$1" '{file_path: $f}'; }
+cmd() { jq -cn --arg c "$1" '{command: $c}'; }
+
+echo "guard-role.sh: main session is not restricted"
+role_case allow '' Edit "$(edit /repo/packages/core/src/route.ts)"
+role_case allow '' Edit "$(edit /repo/packages/core/src/route.test.ts)"
+role_case allow '' Bash "$(cmd 'pnpm test')"
+role_case allow Explore Edit "$(edit /repo/packages/core/src/route.ts)"
+
+echo "guard-role.sh: test-writer"
+role_case allow test-writer Edit "$(edit /repo/packages/core/src/route.test.ts)"
+role_case allow test-writer Write "$(edit /repo/apps/api/test/plans.e2e.test.ts)"
+role_case allow test-writer Write "$(edit /repo/apps/api/test/fixtures/plan.ts)"
+role_case allow test-writer Edit "$(edit /repo/openspec/changes/route-order/tasks.md)"
+role_case allow test-writer Write "$(edit packages/core/src/route.test.ts)"
+role_case block test-writer Edit "$(edit /repo/packages/core/src/route.ts)"
+role_case block test-writer Edit "$(edit /repo/openspec/changes/route-order/specs/route-order/spec.md)"
+role_case block test-writer Edit "$(edit /repo/packages/core/vitest.config.mts)"
+role_case block test-writer Edit "$(edit /repo/packages/core/stryker.config.mjs)"
+role_case block test-writer Write "$(edit /tmp/route.test.ts)"
+role_case block test-writer Write "$(edit /repo/packages/core/src/../src/route.ts)"
+role_case block test-writer NotebookEdit '{"notebook_path": "/repo/x.ipynb"}'
+role_case allow test-writer Bash "$(cmd 'pnpm --filter @travel/core test')"
+
+echo "guard-role.sh: implementer"
+role_case allow implementer Edit "$(edit /repo/packages/core/src/route.ts)"
+role_case allow implementer Write "$(edit /repo/apps/api/src/modules/plans/plans.service.ts)"
+role_case allow implementer Edit "$(edit /repo/openspec/changes/route-order/tasks.md)"
+role_case block implementer Edit "$(edit /repo/packages/core/src/route.test.ts)"
+role_case block implementer Edit "$(edit /repo/apps/web/src/a.spec.tsx)"
+role_case block implementer Write "$(edit /repo/apps/api/test/health.e2e.test.ts)"
+role_case block implementer Edit "$(edit /repo/openspec/specs/route-order/spec.md)"
+role_case block implementer Edit "$(edit /repo/openspec/changes/route-order/proposal.md)"
+role_case block implementer MultiEdit "$(edit /repo/packages/core/src/route.test.ts)"
+role_case block implementer Edit "$(edit /repo/./openspec/changes/x/specs/a/spec.md)"
+role_case block implementer Edit "$(edit /repo//openspec/specs/a/spec.md)"
+role_case block implementer Edit "$(edit /repo/OpenSpec/specs/a/spec.md)"
+role_case block implementer Edit "$(edit /repo/./apps/api/test/fixtures/x.ts)"
+role_case block implementer Edit "$(edit /repo/packages/core/src/Route.TEST.ts)"
+role_case block implementer Edit "$(edit /REPO/packages/core/src/route.test.ts)"
+role_case block implementer Edit "$(edit /repo/packages/core/vitest.config.mts)"
+role_case block implementer Edit "$(edit /repo/apps/api/stryker.config.mjs)"
+role_case block implementer Edit "$(edit /repo/.claude/settings.json)"
+role_case block implementer Write "$(edit /repo/.claude/hooks/guard-role.sh)"
+role_case block implementer Edit "$(edit /repo/.github/workflows/ci.yml)"
+role_case block implementer Edit "$(edit /repo/eslint.config.mjs)"
+role_case block implementer Edit "$(edit /repo/openspec/config.yaml)"
+role_case block test-writer Write "$(edit /repo/.claude/hooks/x.test.mjs)"
+role_case block test-writer Write "$(edit /repo/./packages/core/src/route.ts)"
+role_case allow test-writer Write "$(edit /repo/./packages/core/src/route.test.ts)"
+
+echo "guard-role.sh: reviewer"
+role_case block reviewer Edit "$(edit /repo/packages/core/src/route.ts)"
+role_case block reviewer Write "$(edit /repo/review.md)"
+role_case allow reviewer Read "$(edit /repo/packages/core/src/route.ts)"
+role_case allow reviewer Bash "$(cmd 'git diff origin/main...HEAD')"
+role_case allow reviewer Bash "$(cmd 'git log --oneline -20')"
+role_case allow reviewer Bash "$(cmd 'gh pr view 5 --json files')"
+role_case allow reviewer Bash "$(cmd 'gh pr diff 5')"
+role_case block reviewer Bash "$(cmd 'git checkout main')"
+role_case block reviewer Bash "$(cmd 'git diff > /tmp/x')"
+role_case block reviewer Bash "$(cmd 'git log; touch x')"
+role_case block reviewer Bash "$(cmd 'git show $(touch x)')"
+role_case block reviewer Bash "$(cmd 'gh pr merge 5')"
+role_case block reviewer Bash "$(cmd 'pnpm test')"
+role_case block reviewer Bash "$(cmd 'git diff --output=/tmp/x')"
+role_case block reviewer Bash "$(cmd 'git log -p --output /tmp/x')"
+role_case block reviewer Bash "$(cmd 'git show --ext-diff HEAD')"
+role_case block reviewer Bash "$(cmd 'git diff --textconv HEAD')"
+
+echo "missing jq: all guards block"
 # PATH with no jq in it (and nothing else): the guards must block, not allow.
-for script in guard-bash.sh guard-files.sh; do
+for script in guard-bash.sh guard-files.sh guard-role.sh; do
   PATH=/nonexistent "$BASH" "$dir/$script" <<<'{"tool_input": {"command": "ls", "file_path": "/repo/app/page.tsx"}}' >/dev/null 2>&1
   code=$?
   if [ "$code" -eq 2 ]; then

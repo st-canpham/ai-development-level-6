@@ -7,7 +7,13 @@ const scope = (files, configs) =>
 
 export default [
   // L4 worktrees are separate checkouts with their own lint run
-  { ignores: ['.claude/worktrees/**'] },
+  {
+    ignores: [
+      '.claude/worktrees/**',
+      '**/.stryker-tmp/**',
+      '{apps,packages}/*/reports/mutation/**',
+    ],
+  },
   ...base,
   // apps/web: Next.js + React rules on top of the team base
   ...scope(['apps/web/**/*.{ts,tsx}'], [...nextVitals, ...nextTs]),

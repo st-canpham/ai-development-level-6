@@ -3,6 +3,9 @@ packages:
   - 'packages/*'
 
 catalog:
+  '@stryker-mutator/core': ^10.1.1
+  '@stryker-mutator/typescript-checker': ^10.1.1
+  '@stryker-mutator/vitest-runner': ^10.1.1
   '@types/node': ^22.15.0
   eslint: ^9.30.0
   prettier: ^3.6.0
@@ -16,6 +19,11 @@ catalog:
 minimumReleaseAge: 30240
 minimumReleaseAgeExclude:
   - pnpm
+  # Exception approved by the repo owner on 2026-12-16: tar 8.0.2 fixes 14
+  # high advisories in tar 7.x (pulled in by @fission-ai/openspec > skills)
+  # and turns 21 days old on 2026-12-19. Exact version only; remove this
+  # line after that date.
+  - tar@8.0.2
 # Refuse a version whose publish trust is weaker than an earlier one (for
 # example provenance dropped): a sign of a hijacked package.
 trustPolicy: no-downgrade
@@ -33,3 +41,9 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   # Git hooks are installed by the "prepare" script instead.
   - lefthook
+
+overrides:
+  # skills@1.8.1 (from @fission-ai/openspec) asks for tar ^7.5.22, which is
+  # vulnerable; 8.0.2 is the first release with every fix. Pinned exactly so
+  # the release-age exception above can't pull in a newer, unvetted 8.x.
+  tar: 8.0.2
