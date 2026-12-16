@@ -1,0 +1,12 @@
+build
+dist
+node_modules
+public
+.vscode
+.github
+*.md
+*.yml
+.next
+.turbo
+coverage
+pnpm-lock.yaml

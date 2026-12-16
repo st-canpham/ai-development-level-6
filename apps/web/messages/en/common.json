@@ -1,0 +1,10 @@
+{
+  "appName": "Travel Map",
+  "header": {
+    "home": "Home",
+    "map": "Map"
+  },
+  "footer": {
+    "copyright": "AI-Driven Development Lab · Level 6"
+  }
+}

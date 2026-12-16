@@ -1,0 +1,8 @@
+{
+  "extends": "@travel/config/tsconfig/strict.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": ["src", "*.ts", "*.mts"]
+}

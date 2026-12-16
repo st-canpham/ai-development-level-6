@@ -1,0 +1,10 @@
+{
+  "appName": "Travel Map",
+  "header": {
+    "home": "Trang chủ",
+    "map": "Bản đồ"
+  },
+  "footer": {
+    "copyright": "Lab AI-Driven Development · Level 6"
+  }
+}

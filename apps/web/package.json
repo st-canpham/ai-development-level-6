@@ -1,0 +1,35 @@
+{
+  "name": "@travel/web",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Next.js web app: UI, map, share pages. No business logic here.",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@goongmaps/goong-js": "^1.0.0",
+    "@hookform/resolvers": "^5.1.0",
+    "@travel/shared": "workspace:*",
+    "axios": "^1.11.0",
+    "next": "^16.4.0",
+    "next-intl": "^4.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-hook-form": "^7.60.0",
+    "reset-css": "^5.0.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@travel/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "sass": "^1.90.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

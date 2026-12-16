@@ -1,0 +1,26 @@
+{
+  "name": "travel-map-planner",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Travel plan on map: suggestions, trending, route ordering, check-in, share",
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "format": "prettier --write . && eslint . --fix"
+  },
+  "devDependencies": {
+    "@travel/config": "workspace:*",
+    "eslint": "catalog:",
+    "eslint-config-next": "^16.4.0",
+    "prettier": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  }
+}

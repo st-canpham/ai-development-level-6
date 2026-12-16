@@ -1,0 +1,28 @@
+{
+  "name": "@travel/db",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Drizzle schema and migrations (PostgreSQL + PostGIS). DB connection is wired in L2.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.44.0"
+  },
+  "devDependencies": {
+    "@travel/config": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-kit": "^0.31.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

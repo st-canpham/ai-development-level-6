@@ -1,0 +1,5 @@
+{
+  "title": "Bản đồ",
+  "missingKey": "Chưa cấu hình NEXT_PUBLIC_GOONG_MAP_KEY trong apps/web/.env.local nên chưa hiển thị được bản đồ.",
+  "loadError": "Không tải được bản đồ. Vui lòng thử lại."
+}

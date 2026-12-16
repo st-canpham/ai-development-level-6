@@ -1,0 +1,46 @@
+import { Injectable } from '@nestjs/common';
+import type { LatLng } from '@travel/shared';
+import type { MapProvider, Place, Route } from './map-provider.interface';
+
+const EARTH_RADIUS_METERS = 6_371_000;
+
+const straightLineMeters = (a: LatLng, b: LatLng): number => {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h));
+};
+
+/** Deterministic in-memory provider for tests and offline development. */
+@Injectable()
+export class FakeMapProvider implements MapProvider {
+  constructor(private readonly places: Place[] = []) {}
+
+  async searchPlaces(query: string): Promise<Place[]> {
+    const keyword = query.trim().toLowerCase();
+    return this.places.filter((place) =>
+      place.name.toLowerCase().includes(keyword),
+    );
+  }
+
+  async getPlace(placeId: string): Promise<Place | null> {
+    return this.places.find((place) => place.placeId === placeId) ?? null;
+  }
+
+  async distanceMatrix(points: LatLng[]): Promise<number[][]> {
+    return points.map((from) =>
+      points.map((to) => straightLineMeters(from, to)),
+    );
+  }
+
+  async getRoute(ordered: LatLng[]): Promise<Route> {
+    const distanceMeters = ordered.slice(1).reduce((sum, point, index) => {
+      const previous = ordered[index] as LatLng;
+      return sum + straightLineMeters(previous, point);
+    }, 0);
+    return { distanceMeters, durationSeconds: 0, polyline: ordered };
+  }
+}
