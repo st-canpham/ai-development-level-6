@@ -9,6 +9,10 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
+# L4 worktrees (pnpm wt:new, claude -w) and their slot file
+.claude/worktrees/
+.worktree.env
+
 # env: only *.example is committed
 .env
 .env.*

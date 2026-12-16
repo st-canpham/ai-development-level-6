@@ -7,7 +7,7 @@
   "features": {
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
-  "postCreateCommand": "sudo chown node:node node_modules /home/node/.local/share/pnpm && corepack enable && pnpm install --frozen-lockfile && pnpm build && pnpm --filter @travel/db db:migrate",
+  "postCreateCommand": "sudo chown node:node node_modules /home/node/.local/share/pnpm && sudo corepack enable pnpm && pnpm install --frozen-lockfile --config.confirmModulesPurge=false && pnpm build && pnpm --filter @travel/db db:migrate",
   "forwardPorts": [3000, 3001, 5432],
   "portsAttributes": {
     "3000": { "label": "web" },

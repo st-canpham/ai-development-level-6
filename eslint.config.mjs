@@ -6,6 +6,8 @@ const scope = (files, configs) =>
   configs.map((config) => ({ ...config, files }));
 
 export default [
+  // L4 worktrees are separate checkouts with their own lint run
+  { ignores: ['.claude/worktrees/**'] },
   ...base,
   // apps/web: Next.js + React rules on top of the team base
   ...scope(['apps/web/**/*.{ts,tsx}'], [...nextVitals, ...nextTs]),

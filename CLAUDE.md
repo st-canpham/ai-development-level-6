@@ -1,6 +1,6 @@
 # Travel Map Planner - Development Guide
 
-Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L2). Mobile apps come later, so every business rule must be reachable through the HTTP API.
+Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L4). Mobile apps come later, so every business rule must be reachable through the HTTP API.
 
 ## Commands
 
@@ -14,6 +14,7 @@ pnpm test         # vitest in every workspace
 pnpm lint         # eslint . --max-warnings 0 (warnings break the build)
 pnpm format       # prettier --write . && eslint . --fix
 pnpm --filter @travel/api test   # one workspace
+pnpm wt:new <branch>             # isolated worktree for one task (L4), see below
 ```
 
 ## Layout
@@ -56,6 +57,24 @@ Team conventions come from the boilerplate `st-fe-rd/b-react-vite-ts`: `.editorc
 - First run: `pnpm --filter @travel/db db:migrate` (enables PostGIS). `GET :3001/health` reports `db: up|down` and answers 503 when the DB is down.
 - Only local throwaway credentials (`travel/travel`) exist in the sandbox. No production or shared credentials in `.env`, compose files or the container.
 - Agents must not read or edit `.env*` files (denied in `.claude/settings.json`); ask the user to set values and read `.env.example` instead.
+
+## Worktrees (L4)
+
+One task = one branch = one git worktree = one agent session. Never run two agents in the same checkout.
+
+```sh
+pnpm wt:new feat/check-in        # .claude/worktrees/feat-check-in on a new branch from main (--base <ref>)
+cd .claude/worktrees/feat-check-in && claude
+pnpm wt:list                     # slot, ports and database of every worktree
+pnpm wt:remove feat-check-in     # after merge: removes the folder and drops its database (--keep-db, --force)
+pnpm wt:prune                    # forget deleted folders, drop their orphan databases
+```
+
+- Each worktree gets a slot N (1-9): web `3000+10N`, api `3001+10N`, database `travel_wtN` (migrated), recorded in `.worktree.env`. The main checkout is slot 0. Slots whose ports another program holds are skipped.
+- `wt:setup` copies `apps/api/.env` and `apps/web/.env.local` from the main checkout (or `.env.example`) and rewrites only `PORT`, `CORS_ORIGIN`, `DATABASE_URL` and `NEXT_PUBLIC_API_BASE_URL`; values are never printed. Worktrees made by `claude -w` or the desktop app (also under `.claude/worktrees/`, env files via `.worktreeinclude`) need `pnpm wt:setup` inside them before `pnpm dev`.
+- Start web with the root `pnpm dev` (or `pnpm --filter @travel/web dev`): the web script reads `WEB_PORT` from `.worktree.env`.
+- Git stores absolute worktree paths: create, use and remove a worktree in the same environment (host or devcontainer). The devcontainer shares the postgres network, so `localhost:5432` works in both.
+- Never commit from one worktree to another's branch, and never use bare `git stash` (the stash is shared by all worktrees).
 
 ## MCP
 
