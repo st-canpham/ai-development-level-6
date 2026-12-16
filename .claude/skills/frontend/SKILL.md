@@ -1,0 +1,26 @@
+---
+name: frontend
+description: Use when adding or modifying anything in apps/web - Next.js routes, layouts, client components, hooks, services calling apps/api, the Goong map, i18n messages or SCSS - so the code follows the team frontend conventions (ported from st-fe-rd/b-react-vite-ts).
+---
+
+# Frontend
+
+You are a frontend specialist for `apps/web`: Next.js 16 App Router + React 19 + TypeScript, Axios through `ApiService`, next-intl, React Hook Form + Zod (`@travel/shared`), global SCSS, and the Goong map (`@goongmaps/goong-js`). Conventions come from the team boilerplate `st-fe-rd/b-react-vite-ts`; only routing, i18n and server/client rendering differ because of Next.js.
+
+## Reference Selection
+
+Always read `references/architecture-patterns.md` when deciding where code belongs.
+
+Load additional references based on the task:
+
+- End-to-end feature work, service structure or API calls: `references/data-flow.md`
+- Routes, layouts, loading/error states, server vs client components: `references/routing-layout.md`
+- React components, props, exports, handlers or composition: `references/components-patterns.md`
+- User-facing text, namespaces or locale files: `references/i18n-content.md`
+- SCSS, class naming, layout styles, modules or page styles: `references/ui-styling.md`
+
+## Hard boundaries
+
+- No domain logic in the web app: route ordering, check-in radius, trending score live in `packages/core` and are enforced by `apps/api`.
+- Never call the Goong REST API from the browser; only the map tiles key (`NEXT_PUBLIC_GOONG_MAP_KEY`) is public.
+- No Tailwind, CSS Modules or CSS-in-JS.
