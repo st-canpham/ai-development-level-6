@@ -19,7 +19,7 @@ context: |
   user-visible outcome past that.
 
   Tests cite requirement IDs in their titles, for example
-  describe('ROUTE-1 order stops by distance', ...). Every ID must be cited by
+  describe('PBI-1 order stops by distance', ...). Every ID must be cited by
   at least one *.test.ts file.
 
 rules:
@@ -28,7 +28,7 @@ rules:
     - Add a "## Unchanged behavior" section listing existing behavior that must stay the same (write "None" only for a brand-new capability).
     - State the spec tier (Quick or Full) in the Why section.
   specs:
-    - 'Requirement header: "### Requirement: <ID> <short name>". The ID is a capability prefix in capitals plus a number, for example ROUTE-1. IDs are unique across openspec/specs and active changes and are never reused.'
+    - 'Requirement header: "### Requirement: PBI-<number> <short name>", for example "### Requirement: PBI-1 Order stops by distance". Take the next free number across openspec/specs and active changes; IDs are unique and never reused.'
     - 'Write the requirement text as one EARS sentence: "The system SHALL ...", "WHEN <trigger>, the system SHALL ...", "WHILE <state>, the system SHALL ...", "IF <unwanted condition>, THEN the system SHALL ...", or "WHERE <feature is included>, the system SHALL ...".'
     - Every scenario uses concrete, measurable values (numbers, coordinates, error codes, HTTP statuses), never vague words such as fast, quickly, friendly, easy, intuitive, appropriate, reasonable or etc.
     - At most 7 requirements per change.

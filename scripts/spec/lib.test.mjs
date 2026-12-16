@@ -21,14 +21,14 @@ Orders the stops of a trip so the route is as short as possible.
 
 ## ADDED Requirements
 
-### Requirement: ROUTE-1 Order stops by distance
+### Requirement: PBI-1 Order stops by distance
 WHEN a trip has 3 or more stops, the system SHALL order them by nearest neighbour from the first stop.
 
 #### Scenario: Three stops
 - **WHEN** stops are A(0,0), C(0,2), B(0,1)
 - **THEN** the order is A, B, C
 
-### Requirement: ROUTE-2 Keep a single stop
+### Requirement: PBI-2 Keep a single stop
 The system SHALL return a one-stop trip unchanged.
 
 #### Scenario: One stop
@@ -37,14 +37,14 @@ The system SHALL return a one-stop trip unchanged.
 
 ## REMOVED Requirements
 
-### Requirement: ROUTE-0 Old ordering
+### Requirement: PBI-0 Old ordering
 **Reason**: replaced
 **Migration**: none
 `;
 
 const requirement = (overrides) => ({
-  header: 'ROUTE-1 Order stops',
-  id: 'ROUTE-1',
+  header: 'PBI-1 Order stops',
+  id: 'PBI-1',
   line: 3,
   section: 'added',
   description: 'The system SHALL order stops.',
@@ -65,15 +65,23 @@ describe('parseSpec', () => {
         line,
       })),
       [
-        { id: 'ROUTE-1', section: 'added', scenarios: 1, line: 9 },
-        { id: 'ROUTE-2', section: 'added', scenarios: 1, line: 16 },
-        { id: 'ROUTE-0', section: 'removed', scenarios: 0, line: 25 },
+        { id: 'PBI-1', section: 'added', scenarios: 1, line: 9 },
+        { id: 'PBI-2', section: 'added', scenarios: 1, line: 16 },
+        { id: 'PBI-0', section: 'removed', scenarios: 0, line: 25 },
       ],
     );
     assert.equal(
       reqs[0].description,
       'WHEN a trip has 3 or more stops, the system SHALL order them by nearest neighbour from the first stop.',
     );
+  });
+
+  it('accepts only PBI-<number> IDs', () => {
+    const [plain, other] = parseSpec(
+      '## Requirements\n### Requirement: PBI-12 Order stops\nx\n### Requirement: ROUTE-1 Order stops\nx\n',
+    );
+    assert.equal(plain.id, 'PBI-12');
+    assert.equal(other.id, null);
   });
 
   it('leaves the ID empty when the header has none', () => {
@@ -165,8 +173,8 @@ describe('definedIds / removedIds', () => {
   const reqs = parseSpec(DELTA);
 
   it('splits defined and removed IDs', () => {
-    assert.deepEqual(definedIds(reqs), ['ROUTE-1', 'ROUTE-2']);
-    assert.deepEqual(removedIds(reqs), ['ROUTE-0']);
+    assert.deepEqual(definedIds(reqs), ['PBI-1', 'PBI-2']);
+    assert.deepEqual(removedIds(reqs), ['PBI-0']);
   });
 });
 
@@ -202,21 +210,19 @@ describe('checkIds', () => {
             file: 'a.md',
             requirements: [
               requirement(),
-              requirement({ id: 'ROUTE-2', line: 9 }),
+              requirement({ id: 'PBI-2', line: 9 }),
             ],
           },
         ],
       },
       {
         name: 'b',
-        specs: [
-          { file: 'b.md', requirements: [requirement({ id: 'ROUTE-2' })] },
-        ],
+        specs: [{ file: 'b.md', requirements: [requirement({ id: 'PBI-2' })] }],
       },
     ];
     assert.deepEqual(checkIds(main, changes), [
-      'a.md:3 ADDED ROUTE-1 already exists in specs/route/spec.md:3',
-      'b.md:3 duplicate ID ROUTE-2 (also added in a.md:9)',
+      'a.md:3 ADDED PBI-1 already exists in specs/route/spec.md:3',
+      'b.md:3 duplicate ID PBI-2 (also added in a.md:9)',
     ]);
   });
 
@@ -226,7 +232,7 @@ describe('checkIds', () => {
       [],
     );
     assert.deepEqual(errors, [
-      'x.md:7 duplicate ID ROUTE-1 (also in specs/route/spec.md:3)',
+      'x.md:7 duplicate ID PBI-1 (also in specs/route/spec.md:3)',
     ]);
   });
 });
@@ -238,7 +244,7 @@ describe('checkChange', () => {
     {
       file: 'd.md',
       requirements: Array.from({ length: count }, (_, i) =>
-        requirement({ id: `ROUTE-${i + 1}` }),
+        requirement({ id: `PBI-${i + 1}` }),
       ),
     },
   ];
@@ -272,20 +278,17 @@ describe('uncoveredIds', () => {
   const tests = [
     {
       file: 'a.test.ts',
-      text: "describe('ROUTE-1 order', () => {}); it('ROUTE-10: x')",
+      text: "describe('PBI-1 order', () => {}); it('PBI-10: x')",
     },
   ];
 
   it('returns IDs no test cites, without prefix matches', () => {
-    assert.deepEqual(uncoveredIds(['ROUTE-1', 'ROUTE-10', 'ROUTE-2'], tests), [
-      'ROUTE-2',
+    assert.deepEqual(uncoveredIds(['PBI-1', 'PBI-10', 'PBI-2'], tests), [
+      'PBI-2',
     ]);
     assert.deepEqual(
-      uncoveredIds(
-        ['ROUTE-1'],
-        [{ file: 'b.test.ts', text: 'XROUTE-1 ROUTE-11' }],
-      ),
-      ['ROUTE-1'],
+      uncoveredIds(['PBI-1'], [{ file: 'b.test.ts', text: 'XPBI-1 PBI-11' }]),
+      ['PBI-1'],
     );
   });
 });

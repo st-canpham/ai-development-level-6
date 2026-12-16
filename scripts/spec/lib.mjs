@@ -5,7 +5,8 @@
 
 export const MAX_REQUIREMENTS_PER_CHANGE = 7;
 
-export const ID_PATTERN = /^([A-Z][A-Z0-9]*-\d+)\s+\S/;
+// Requirement IDs are PBI-<number> (PBI-1, PBI-2, ...), unique and never reused.
+export const ID_PATTERN = /^(PBI-\d+)\s+\S/;
 
 // WHEN/WHILE/WHERE clauses (any order), an optional IF ..., THEN ...,
 // then "the system SHALL". "The system SHALL ..." alone is the ubiquitous form.
@@ -138,7 +139,7 @@ export const checkRequirements = (file, requirements) => {
     const where = `${file}:${req.line}`;
     if (!req.id) {
       errors.push(
-        `${where} requirement "${req.header}" has no ID (expected "### Requirement: ROUTE-1 <name>")`,
+        `${where} requirement "${req.header}" has no ID (expected "### Requirement: PBI-1 <name>")`,
       );
     }
     if (!isEars(req.description)) {
