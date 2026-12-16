@@ -17,6 +17,7 @@
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/swagger": "^11.2.0",
     "@travel/core": "workspace:*",
+    "@travel/db": "workspace:*",
     "@travel/shared": "workspace:*",
     "nestjs-zod": "^5.5.0",
     "reflect-metadata": "^0.2.2",

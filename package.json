@@ -13,7 +13,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
-    "format": "prettier --write . && eslint . --fix"
+    "format": "prettier --write . && eslint . --fix",
+    "services:up": "docker compose -f .devcontainer/docker-compose.yml up -d postgres",
+    "services:down": "docker compose -f .devcontainer/docker-compose.yml stop postgres"
   },
   "devDependencies": {
     "@travel/config": "workspace:*",

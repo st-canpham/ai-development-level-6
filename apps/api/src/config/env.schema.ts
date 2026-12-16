@@ -6,6 +6,10 @@ export const EnvSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .default('postgres://travel:travel@localhost:5432/travel'),
   GOONG_API_KEY: z.string().optional(),
 });
 
