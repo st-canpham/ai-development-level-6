@@ -51,7 +51,7 @@ Team conventions come from the boilerplate `st-fe-rd/b-react-vite-ts`: `.editorc
 
 ## Dependencies
 
-- pnpm enforces a 21-day minimum release age: use caret ranges that allow older releases; never bypass the policy.
+- pnpm enforces a 21-day minimum release age: use caret ranges that allow older releases; never bypass the policy on your own. The only exception is a security fix the repo owner approves: exclude the exact `name@version` in `minimumReleaseAgeExclude`, pin it in `overrides`, and write the reason and removal date next to it (current one: `tar@8.0.2`, remove after 2026-12-19).
 - Pinned majors on purpose: TypeScript `~6.0` (typescript-eslint and eslint-config-next support `<6.1`), NestJS 11 (nestjs-zod peer range), ESLint 9 (team boilerplate). Shared versions live in the `catalog:` of `pnpm-workspace.yaml`.
 
 ## Sandbox (L2)
