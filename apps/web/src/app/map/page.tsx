@@ -5,10 +5,8 @@ const MapPage = () => {
   const t = useTranslations('map');
 
   return (
-    <section className="map-page">
-      <div className="page-heading">
-        <h2 className="page-title">{t('title')}</h2>
-      </div>
+    <section className="flex flex-1 flex-col gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
       <TravelMap />
     </section>
   );

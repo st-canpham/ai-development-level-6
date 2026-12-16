@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { MapPinned } from 'lucide-react';
+import { cn } from '@shared/utils/cn';
 
 const NAV_ITEMS = [
   { href: '/', labelKey: 'header.home' },
@@ -13,29 +15,33 @@ export const Header = () => {
   const pathname = usePathname();
   const t = useTranslations('common');
 
-  const getNavLinkClass = (href: string) =>
-    pathname === href ? 'nav-link nav-link-active' : 'nav-link';
-
   return (
-    <header className="header">
-      <div className="container">
-        <nav className="navbar">
-          <Link href="/" className="navbar-brand">
-            {t('appName')}
-          </Link>
-          <div className="navbar-collapse">
-            <ul className="navbar-nav d-flex">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.href} className="nav-item">
-                  <Link href={item.href} className={getNavLinkClass(item.href)}>
-                    {t(item.labelKey)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
-      </div>
+    <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+      <nav className="container mx-auto flex h-14 items-center justify-between px-4">
+        <Link href="/" className="flex items-center gap-2 font-semibold">
+          <MapPinned className="size-5 text-primary" aria-hidden />
+          {t('appName')}
+        </Link>
+        <ul className="flex items-center gap-1">
+          {NAV_ITEMS.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+                    isActive && 'text-primary',
+                  )}
+                >
+                  {t(item.labelKey)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </header>
   );
 };

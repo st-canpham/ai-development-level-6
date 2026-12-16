@@ -1,18 +1,23 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { MapIcon } from 'lucide-react';
+import { Button } from '@shared/components/ui/button';
 
 const HomePage = () => {
   const t = useTranslations('home');
 
   return (
-    <section className="home-page">
-      <div className="page-inner">
-        <h1>{t('title')}</h1>
-        <p className="desc">{t('desc')}</p>
-        <Link href="/map" className="btn btn-primary">
+    <section className="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center gap-6 text-center">
+      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+        {t('title')}
+      </h1>
+      <p className="text-lg text-muted-foreground">{t('desc')}</p>
+      <Button asChild size="lg">
+        <Link href="/map">
+          <MapIcon aria-hidden />
           {t('openMap')}
         </Link>
-      </div>
+      </Button>
     </section>
   );
 };

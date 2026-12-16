@@ -5,7 +5,7 @@ Replaces the boilerplate's custom `react-router-dom` layer.
 ## Route files
 
 - A route is a folder under `src/app/` with a `page.tsx` that **default-exports** a PascalCase `const` component (same export style as boilerplate route containers).
-- Shared shells go in `layout.tsx`. The root layout renders `Header`, `<main className="main">` and `Footer`.
+- Shared shells go in `layout.tsx`. The root layout imports `./globals.css` and renders `Header`, `<main>` and `Footer`.
 - Use `loading.tsx` / `error.tsx` / `not-found.tsx` for route-level states instead of ad-hoc wrappers. `error.tsx` must be a Client Component.
 - Route groups `(group)` may be used to give auth pages a different shell (boilerplate `Auth` shell = HeaderBasic + FooterBasic).
 

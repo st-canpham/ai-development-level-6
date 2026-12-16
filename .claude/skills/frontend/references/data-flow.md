@@ -29,10 +29,10 @@ const ArticleList = () => {
   const { posts, isLoading, error } = useArticleList();
 
   if (isLoading) return <Spinner />;
-  if (error) return <p className="msg-error">Unable to load articles.</p>;
+  if (error) return <Alert variant="destructive">{t('loadError')}</Alert>;
 
   return (
-    <ul className="article-list row">
+    <ul className="grid gap-4 sm:grid-cols-2">
       {posts?.posts.map((post) => (
         <ArticleCard key={post.id} post={post} />
       ))}
@@ -169,4 +169,4 @@ When adding a feature, identify:
 4. Service class in `shared/services/<feature>.service.ts` for API calls and response shaping; endpoint in `config/endpoint.ts`.
 5. Request/response types from `@travel/shared` (Zod); web-only view models in `shared/models/`.
 6. Presentation components in `app/<route>/_components/` if feature-local, or `shared/components/` if reusable.
-7. Text in `messages/<locale>/<namespace>.json` for every locale; SCSS partial registered in its `_all.scss`.
+7. Text in `messages/<locale>/<namespace>.json` for every locale; UI built from `shared/components/ui` + Tailwind tokens.

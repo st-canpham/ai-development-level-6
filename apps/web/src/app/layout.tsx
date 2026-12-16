@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
 import { Footer, Header } from '@shared/components/layout';
-import '@stylesheet/styles.scss';
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Travel Map Planner',
@@ -19,10 +19,12 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
 
   return (
     <html lang={locale}>
-      <body>
+      <body className="flex min-h-svh flex-col">
         <NextIntlClientProvider>
           <Header />
-          <main className="main">{children}</main>
+          <main className="container mx-auto flex w-full flex-1 flex-col px-4 py-8">
+            {children}
+          </main>
           <Footer />
         </NextIntlClientProvider>
       </body>
