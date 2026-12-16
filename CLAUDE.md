@@ -127,3 +127,18 @@ None configured. Add an MCP server only when a task keeps needing outside data, 
 - Stage files by explicit path; never `git add -A` / `git add .`. Check `git diff --cached --stat` before every commit (a `git add -A` once committed the 41k-file `.pnpm-store`, including a third-party token).
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 - PRs use `.github/pull_request_template.md`.
+
+## Labels
+
+Three groups, defined in `.github/labels.json` (the only place to add or change a label; `pnpm labels:sync` shows the difference with GitHub, `--apply` makes it). Every issue and PR has exactly one label of each group; the agent sets them with `gh`, no workflow does.
+
+- `type:` from the Conventional Commits prefix: `feat` -> feature (enhancement when it improves an existing feature), `fix` -> bug, `perf` -> enhancement, `refactor` -> refactor, `docs` -> docs, `test` -> test, `chore`/`ci`/`build` -> chore.
+- `priority:` p0 critical (app broken, drop other work), p1 high (next), p2 medium (default), p3 low. Take it from the linked issue, or ask the user if there is none and it is not p2.
+- `claude-review` (action label, not a group): adding it to a PR runs the Claude review workflow; it is removed when the review ends.
+- `status:` triage (new) -> ready (scope or spec approved) -> in progress (branch or worktree exists) -> in review (PR open), or blocked (reason in a comment). Closed means done.
+
+When to set them:
+
+- Opening a PR: `gh pr create --label "type: ..." --label "priority: ..." --label "status: in review"`; move the linked issue to `status: in review` too.
+- Creating an issue: `status: triage` plus its type and priority. Starting work on one: `status: in progress`.
+- Changing a status: replace it, never add a second one: `gh issue edit <n> --remove-label "status: ready" --add-label "status: in progress"`.
