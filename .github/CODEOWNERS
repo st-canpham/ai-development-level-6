@@ -1,0 +1,39 @@
+# Files that set the rules for code checks.
+# The main-protection ruleset requires a code owner's approval for any PR that changes them.
+# A line with several owners needs one approval from any of them, and an author cannot
+# approve their own PR, so with two owners each one reviews the other's changes.
+# Owners must have write access to the repo, or GitHub ignores them.
+
+# Lint, type, format, test and runtime config
+/eslint.config.mjs               @st-canpham @st-vietnguyen
+/packages/config/                @st-canpham @st-vietnguyen
+/.prettierrc                     @st-canpham @st-vietnguyen
+/.prettierignore                 @st-canpham @st-vietnguyen
+/.editorconfig                   @st-canpham @st-vietnguyen
+/package.json                    @st-canpham @st-vietnguyen
+/pnpm-workspace.yaml             @st-canpham @st-vietnguyen
+/turbo.json                      @st-canpham @st-vietnguyen
+/.nvmrc                          @st-canpham @st-vietnguyen
+/apps/*/package.json             @st-canpham @st-vietnguyen
+/apps/*/tsconfig*.json           @st-canpham @st-vietnguyen
+/apps/*/vitest.config.*          @st-canpham @st-vietnguyen
+/packages/*/package.json         @st-canpham @st-vietnguyen
+/packages/*/tsconfig*.json       @st-canpham @st-vietnguyen
+/packages/*/vitest.config.*      @st-canpham @st-vietnguyen
+
+# Ignore files of the security scanners (files may not exist yet)
+/.semgrepignore                  @st-canpham @st-vietnguyen
+/.gitleaks.toml                  @st-canpham @st-vietnguyen
+/.gitleaksignore                 @st-canpham @st-vietnguyen
+/osv-scanner.toml                @st-canpham @st-vietnguyen
+
+# Agent hooks, git hooks, CI, sandbox
+/.claude/                        @st-canpham @st-vietnguyen
+/lefthook.yml                    @st-canpham @st-vietnguyen
+/.github/                        @st-canpham @st-vietnguyen
+/.devcontainer/                  @st-canpham @st-vietnguyen
+
+# Instructions that steer the agents
+/CLAUDE.md                       @st-canpham @st-vietnguyen
+/AGENTS.md                       @st-canpham @st-vietnguyen
+/apps/*/AGENTS.md                @st-canpham @st-vietnguyen

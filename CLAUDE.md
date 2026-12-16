@@ -1,6 +1,6 @@
 # Travel Map Planner - Development Guide
 
-Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L4). Mobile apps come later, so every business rule must be reachable through the HTTP API.
+Web app to plan trips on a map: place suggestions, trending places, ordered routes, quick check-in and social sharing. Built as a lab for the company "AI-Driven Development" playbook (currently at L5). Mobile apps come later, so every business rule must be reachable through the HTTP API.
 
 ## Commands
 
@@ -75,6 +75,17 @@ pnpm wt:prune                    # forget deleted folders, drop their orphan dat
 - Start web with the root `pnpm dev` (or `pnpm --filter @travel/web dev`): the web script reads `WEB_PORT` from `.worktree.env`.
 - Git stores absolute worktree paths: create, use and remove a worktree in the same environment (host or devcontainer). The devcontainer shares the postgres network, so `localhost:5432` works in both.
 - Never commit from one worktree to another's branch, and never use bare `git stash` (the stash is shared by all worktrees).
+
+## Enforcement (L5)
+
+Checks are enforced by tools, not by discipline. Fix the code; never weaken a check to get past it.
+
+- **Agent hooks** (`.claude/settings.json`, `.claude/hooks/`): block reading env files, recursive deletes, skipping git hooks (`--no-verify`) and editing `.git/hooks`. A Bash command that only mentions an env file name or a forbidden command is blocked too: edit files with the Edit tool, commit with `git commit -F <file>`. Self-test: `bash .claude/hooks/test-guards.sh`.
+- **Git hooks** (Lefthook, installed by `pnpm install`): pre-commit runs prettier, eslint and gitleaks on staged files; pre-push runs `pnpm typecheck` and `pnpm test`. gitleaks must be installed (`brew install gitleaks`; the devcontainer installs it).
+- **CI** (`.github/workflows/ci.yml`): lint (with format), typecheck, test, build, gitleaks, semgrep, dependency-review. Each job is a required check of the `main-protection` ruleset; merging needs green CI and one approval, plus a code owner's for files in `.github/CODEOWNERS`.
+- `eslint-disable` and `@ts-*` comments do not work (ESLint `noInlineConfig`, `ban-ts-comment`); `nosemgrep` and `gitleaks:allow` are ignored too.
+- Supply chain: pnpm 21-day release age, `trustPolicy: no-downgrade` (rejects a release that lost its provenance) and `blockExoticSubdeps`. Pick an older trusted version instead of excluding a package.
+- Every package with a `test` script must have tests (no `passWithNoTests`). `packages/core` gets its `test` script back with its first feature at L6.
 
 ## MCP
 
