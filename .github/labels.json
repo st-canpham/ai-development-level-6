@@ -90,6 +90,11 @@
       "description": "Nice to have"
     },
     {
+      "name": "claude-review",
+      "color": "d97757",
+      "description": "Add to ask Claude for a review; removed when the review ends"
+    },
+    {
       "name": "duplicate",
       "color": "cfd3d7",
       "description": "This issue or pull request already exists"

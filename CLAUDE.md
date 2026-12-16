@@ -133,6 +133,7 @@ Three groups, defined in `.github/labels.json` (the only place to add or change 
 
 - `type:` from the Conventional Commits prefix: `feat` -> feature (enhancement when it improves an existing feature), `fix` -> bug, `perf` -> enhancement, `refactor` -> refactor, `docs` -> docs, `test` -> test, `chore`/`ci`/`build` -> chore.
 - `priority:` p0 critical (app broken, drop other work), p1 high (next), p2 medium (default), p3 low. Take it from the linked issue, or ask the user if there is none and it is not p2.
+- `claude-review` (action label, not a group): adding it to a PR runs the Claude review workflow; it is removed when the review ends.
 - `status:` triage (new) -> ready (scope or spec approved) -> in progress (branch or worktree exists) -> in review (PR open), or blocked (reason in a comment). Closed means done.
 
 When to set them:
