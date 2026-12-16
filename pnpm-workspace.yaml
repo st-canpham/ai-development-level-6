@@ -16,6 +16,11 @@ catalog:
 minimumReleaseAge: 30240
 minimumReleaseAgeExclude:
   - pnpm
+# Refuse a version whose publish trust is weaker than an earlier one (for
+# example provenance dropped): a sign of a hijacked package.
+trustPolicy: no-downgrade
+# Sub-dependencies may only come from the registry, never a git repo or tarball URL.
+blockExoticSubdeps: true
 
 onlyBuiltDependencies:
   - '@nestjs/core'
@@ -24,3 +29,7 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+ignoredBuiltDependencies:
+  # Git hooks are installed by the "prepare" script instead.
+  - lefthook

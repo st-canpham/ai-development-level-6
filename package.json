@@ -3,11 +3,12 @@
   "private": true,
   "version": "0.0.1",
   "description": "Travel plan on map: suggestions, trending, route ordering, check-in, share",
-  "packageManager": "pnpm@10.24.0",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "prepare": "lefthook install",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
@@ -15,6 +16,7 @@
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write . && eslint . --fix",
+    "format:check": "prettier --check .",
     "services:up": "docker compose -f .devcontainer/docker-compose.yml up -d postgres",
     "services:down": "docker compose -f .devcontainer/docker-compose.yml stop postgres",
     "wt:new": "node scripts/worktree.mjs new",
@@ -27,6 +29,7 @@
     "@travel/config": "workspace:*",
     "eslint": "catalog:",
     "eslint-config-next": "^16.4.0",
+    "lefthook": "^2.2.1",
     "prettier": "catalog:",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "turbo": "catalog:",
