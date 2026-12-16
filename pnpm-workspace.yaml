@@ -11,6 +11,12 @@ catalog:
   vitest: ^5.1.0
   zod: ^4.1.0
 
+# Supply-chain guard: only install releases older than 21 days (same as the
+# developer machines' global pnpm config, enforced here for sandbox and CI).
+minimumReleaseAge: 30240
+minimumReleaseAgeExclude:
+  - pnpm
+
 onlyBuiltDependencies:
   - '@nestjs/core'
   - '@parcel/watcher'
