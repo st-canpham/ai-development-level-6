@@ -2,13 +2,26 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { CircleAlert } from 'lucide-react';
 import { environment } from '@config/environment';
 import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   GOONG_STYLE_URL,
 } from '@config/map';
+import { Alert, AlertDescription } from '@shared/components/ui/alert';
 import '@goongmaps/goong-js/dist/goong-js.css';
+
+interface MapNoticeProps {
+  message: string;
+}
+
+const MapNotice = ({ message }: MapNoticeProps) => (
+  <Alert variant="destructive">
+    <CircleAlert aria-hidden />
+    <AlertDescription>{message}</AlertDescription>
+  </Alert>
+);
 
 export const TravelMap = () => {
   const t = useTranslations('map');
@@ -47,13 +60,16 @@ export const TravelMap = () => {
   }, [hasMapKey]);
 
   if (!hasMapKey) {
-    return <p className="map-notice">{t('missingKey')}</p>;
+    return <MapNotice message={t('missingKey')} />;
   }
 
   return (
     <>
-      {hasLoadError && <p className="map-notice">{t('loadError')}</p>}
-      <div ref={containerRef} className="map-canvas" />
+      {hasLoadError && <MapNotice message={t('loadError')} />}
+      <div
+        ref={containerRef}
+        className="h-[70vh] w-full overflow-hidden rounded-lg border"
+      />
     </>
   );
 };

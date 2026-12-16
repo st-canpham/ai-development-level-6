@@ -25,7 +25,6 @@
       "@core/*": ["./src/core/*"],
       "@shared/*": ["./src/shared/*"],
       "@config/*": ["./src/config/*"],
-      "@stylesheet/*": ["./src/stylesheet/*"],
       "@i18n/*": ["./src/i18n/*"]
     }
   },

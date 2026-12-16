@@ -20,6 +20,7 @@
     "eslint": "catalog:",
     "eslint-config-next": "^16.4.0",
     "prettier": "catalog:",
+    "prettier-plugin-tailwindcss": "^0.8.1",
     "turbo": "catalog:",
     "typescript": "catalog:"
   }
