@@ -32,6 +32,13 @@ rules:
     - 'Write the requirement text as one EARS sentence: "The system SHALL ...", "WHEN <trigger>, the system SHALL ...", "WHILE <state>, the system SHALL ...", "IF <unwanted condition>, THEN the system SHALL ...", or "WHERE <feature is included>, the system SHALL ...".'
     - Every scenario uses concrete, measurable values (numbers, coordinates, error codes, HTTP statuses), never vague words such as fast, quickly, friendly, easy, intuitive, appropriate, reasonable or etc.
     - At most 7 requirements per change.
+  design:
+    - 'Make the design readable at a glance: diagrams and tables first, prose last and short. A text-only design.md is hard to review.'
+    - 'Right after "## Context" and "## Goals / Non-Goals", add a "## Design at a glance" section holding a table with the columns Topic | Choice | Rejected: one row per key decision, naming the alternatives that were rejected.'
+    - 'Draw the design with Mermaid code blocks (```mermaid), which GitHub renders in the PR: a component flowchart (clients, modules, ports, external services, test doubles as dashed lines); one sequenceDiagram or flowchart per main flow, with the HTTP status and error code of each branch; a decision flowchart for every branching business rule; a stateDiagram-v2 for every lifecycle (sessions, orders, statuses); an erDiagram when tables or columns change.'
+    - 'Put reference data in tables, not paragraphs: endpoints (auth, success status, error codes), config and env vars, and risks as "Risk | Mitigation".'
+    - 'Keep diagram labels short (no more than 6 words per line, use <br/> for a second line) and avoid ";" and unquoted special characters in labels so Mermaid parses them.'
+    - 'After the diagrams and tables, a "## Decisions (details)" section gives each decision a few lines of rationale; do not repeat what a diagram or table already shows.'
   tasks:
     - 'Order the tasks as TDD commits: (1) stub commit with the function or endpoint signature that throws "not implemented" (source files only); (2) test commit, written by the test-writer subagent, that cites requirement IDs and fails at an assertion or the not-implemented throw (test files only); (3) implementation commit(s), by the implementer subagent, that make the tests green without touching test files; (4) archive.'
     - Under the test task, paste the failing vitest summary (red) that proves the tests fail for the right reason.

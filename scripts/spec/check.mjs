@@ -60,10 +60,14 @@ const changes = existsSync(changesDir)
       .map(({ name }) => {
         const dir = path.join(changesDir, name);
         const proposalPath = path.join(dir, 'proposal.md');
+        const designPath = path.join(dir, 'design.md');
         return {
           name,
           proposal: existsSync(proposalPath)
             ? readFileSync(proposalPath, 'utf8')
+            : null,
+          design: existsSync(designPath)
+            ? readFileSync(designPath, 'utf8')
             : null,
           specs: loadSpecs(path.join(dir, 'specs')),
         };
