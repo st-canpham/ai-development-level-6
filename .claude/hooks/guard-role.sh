@@ -75,6 +75,15 @@ case "$file_n" in
   *) rel="$file_n" ;;
 esac
 
+# An L4 worktree (.claude/worktrees/<slug>/) is a full checkout inside the
+# main one, which stays CLAUDE_PROJECT_DIR: check its files by their path in
+# that checkout, so the rules below apply there too. Only one level: a nested
+# worktree path keeps its .claude/ prefix and is blocked below.
+worktree_re='^\.claude/worktrees/[^/]+/(.+)$'
+if [[ "$rel" =~ $worktree_re ]]; then
+  rel="${BASH_REMATCH[1]}"
+fi
+
 # Files that set the rules for tests, mutation, hooks and CI: no subagent edits them.
 if [[ "$rel" =~ (^|/)(vitest|stryker)\.config\. ]] ||
   [[ "$rel" =~ ^(\.claude|\.github|\.agents|\.husky|\.git)/ ]] ||
