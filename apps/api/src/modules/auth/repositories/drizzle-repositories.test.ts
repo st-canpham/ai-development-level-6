@@ -38,6 +38,13 @@ const AN: GoogleIdentity = {
   name: 'An Nguyen',
   picture: 'https://lh3.googleusercontent.com/a/an.png',
 };
+const BA: GoogleIdentity = {
+  sub: 'g-300',
+  email: 'ba@example.com',
+  emailVerified: true,
+  name: 'Ba Tran',
+  picture: null,
+};
 
 // Errors can carry their inputs as `cause` (the stubs do, with the db); vitest
 // would then try to print the PGlite WASM heap and hang. Rethrow them with the
@@ -214,7 +221,74 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     expect(updated.email).toBe('admin@example.com');
   });
 
-  it('PBI-3: mergeGuestInto runs transfers in the transaction, then deletes the guest and its sessions', async () => {
+  it('PBI-3: upgradeGuest links g-200 to the guest and revokes only its active sessions', async () => {
+    const guest = await userRepo.createGuest(T0);
+    const other = await userRepo.createFromGoogle(AN, T0);
+    const r1 = await newSession(guest.id, 'hash-g1');
+    const s1 = await newSession(guest.id, 'hash-g2');
+    const ended = await newSession(guest.id, 'hash-ge');
+    await sessionRepo.revoke(ended.id, T1);
+    const otherSession = await newSession(other.id, 'hash-u');
+
+    const upgraded = await userRepo.upgradeGuest(
+      guest.id,
+      { ...AN, sub: 'g-200' },
+      T2,
+    );
+
+    expect(upgraded).toEqual({
+      id: guest.id,
+      role: 'user',
+      googleSub: 'g-200',
+      email: 'an@example.com',
+      displayName: 'An Nguyen',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      createdAt: T0,
+      updatedAt: T2,
+    });
+    await expect(userRepo.findById(guest.id)).resolves.toEqual(upgraded);
+    await expect(sessionRepo.findById(r1.id)).resolves.toEqual({
+      ...r1,
+      revokedAt: T2,
+    });
+    await expect(sessionRepo.findById(s1.id)).resolves.toEqual({
+      ...s1,
+      revokedAt: T2,
+    });
+    await expect(sessionRepo.findById(ended.id)).resolves.toEqual({
+      ...ended,
+      revokedAt: T1,
+    });
+    await expect(sessionRepo.findById(otherSession.id)).resolves.toEqual(
+      otherSession,
+    );
+    await expect(userRepo.findById(other.id)).resolves.toEqual(other);
+  });
+
+  it('PBI-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
+    const guest = await userRepo.createGuest(T0);
+    const holder = await userRepo.createFromGoogle(AN, T0);
+    const guestSession = await newSession(guest.id, 'hash-g');
+
+    await expect(userRepo.upgradeGuest(guest.id, AN, T1)).rejects.toThrow();
+
+    await expect(userRepo.findById(guest.id)).resolves.toEqual(guest);
+    await expect(sessionRepo.findById(guestSession.id)).resolves.toEqual(
+      guestSession,
+    );
+    await expect(userRepo.findById(holder.id)).resolves.toEqual(holder);
+    // The guest can still be upgraded to an account nobody holds.
+    await expect(
+      userRepo.upgradeGuest(guest.id, { ...AN, sub: 'g-200' }, T2),
+    ).resolves.toMatchObject({
+      id: guest.id,
+      role: 'user',
+      googleSub: 'g-200',
+      updatedAt: T2,
+    });
+  });
+
+  it('PBI-3: mergeGuestInto runs transfers in the transaction, deletes the guest and its sessions, and returns U with the new profile', async () => {
     const guest = await userRepo.createGuest(T0);
     const user = await userRepo.createFromGoogle(AN, T0);
     const guestSession = await newSession(guest.id, 'hash-g');
@@ -231,37 +305,140 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
       },
     };
 
-    await userRepo.mergeGuestInto(guest.id, user.id, [transfer, transfer]);
+    const merged = await userRepo.mergeGuestInto(
+      guest.id,
+      user.id,
+      [transfer, transfer],
+      { ...AN, name: 'An N.', picture: null },
+      T1,
+    );
 
+    expect(merged).toEqual({
+      id: user.id,
+      role: 'user',
+      googleSub: 'g-100',
+      email: 'an@example.com',
+      displayName: 'An N.',
+      avatarUrl: null,
+      createdAt: T0,
+      updatedAt: T1,
+    });
     expect(calls).toEqual([
       [guest.id, user.id, false, 1],
       [guest.id, user.id, false, 1],
     ]);
+    await expect(userRepo.findById(user.id)).resolves.toEqual(merged);
     await expect(userRepo.findById(guest.id)).resolves.toBeNull();
-    await expect(userRepo.findById(user.id)).resolves.toEqual(user);
     await expect(sessionRepo.findById(guestSession.id)).resolves.toBeNull();
     await expect(sessionRepo.findById(userSession.id)).resolves.toEqual(
       userSession,
     );
+    expect(await db.select().from(users)).toHaveLength(1);
   });
 
-  it('PBI-3: a failing transfer rolls the merge back', async () => {
+  it('PBI-3: mergeGuestInto keeps the admin role of U', async () => {
+    const guest = await userRepo.createGuest(T0);
+    const [admin] = await db
+      .insert(users)
+      .values({ role: 'admin', googleSub: 'g-900', createdAt: T0 })
+      .returning();
+    if (admin === undefined) {
+      throw new Error('admin row not inserted');
+    }
+
+    const merged = await userRepo.mergeGuestInto(
+      guest.id,
+      admin.id,
+      [],
+      { ...AN, sub: 'g-900', email: 'admin@example.com', name: 'Admin' },
+      T1,
+    );
+
+    expect(merged).toEqual({
+      ...admin,
+      role: 'admin',
+      googleSub: 'g-900',
+      email: 'admin@example.com',
+      displayName: 'Admin',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      updatedAt: T1,
+    });
+    await expect(userRepo.findById(guest.id)).resolves.toBeNull();
+  });
+
+  it('PBI-3: a throwing transfer rolls the whole merge back', async () => {
     const guest = await userRepo.createGuest(T0);
     const user = await userRepo.createFromGoogle(AN, T0);
     const guestSession = await newSession(guest.id, 'hash-g');
+    const userSession = await newSession(user.id, 'hash-u');
+    const writing: OwnedResourceTransfer = {
+      name: 'lists',
+      transfer: async (from, to, tx: DbExecutor | null) => {
+        if (tx === null) {
+          throw new Error('no transaction');
+        }
+        await tx
+          .update(users)
+          .set({ displayName: 'moved' })
+          .where(eq(users.id, from));
+        await tx
+          .update(users)
+          .set({ email: 'moved@example.com' })
+          .where(eq(users.id, to));
+      },
+    };
     const failing: OwnedResourceTransfer = {
       name: 'trips',
       transfer: () => Promise.reject(new Error('transfer failed')),
     };
 
     await expect(
-      userRepo.mergeGuestInto(guest.id, user.id, [failing]),
+      userRepo.mergeGuestInto(
+        guest.id,
+        user.id,
+        [writing, failing],
+        { ...AN, name: 'An N.', picture: null },
+        T1,
+      ),
     ).rejects.toThrow('transfer failed');
 
     await expect(userRepo.findById(guest.id)).resolves.toEqual(guest);
     await expect(sessionRepo.findById(guestSession.id)).resolves.toEqual(
       guestSession,
     );
+    await expect(userRepo.findById(user.id)).resolves.toEqual(user);
+    await expect(sessionRepo.findById(userSession.id)).resolves.toEqual(
+      userSession,
+    );
+  });
+
+  it('PBI-3: when linking the profile fails, mergeGuestInto keeps the guest and its sessions', async () => {
+    const guest = await userRepo.createGuest(T0);
+    const user = await userRepo.createFromGoogle(AN, T0);
+    const third = await userRepo.createFromGoogle(BA, T0);
+    const guestSession = await newSession(guest.id, 'hash-g');
+
+    await expect(
+      userRepo.mergeGuestInto(
+        guest.id,
+        user.id,
+        [],
+        { ...AN, sub: 'g-300' },
+        T1,
+      ),
+    ).rejects.toThrow();
+
+    await expect(userRepo.findById(guest.id)).resolves.toEqual(guest);
+    await expect(sessionRepo.findById(guestSession.id)).resolves.toEqual(
+      guestSession,
+    );
+    await expect(userRepo.findById(user.id)).resolves.toEqual(user);
+    await expect(userRepo.findById(third.id)).resolves.toEqual(third);
+    // With the right identity the same merge goes through.
+    await expect(
+      userRepo.mergeGuestInto(guest.id, user.id, [], AN, T2),
+    ).resolves.toEqual({ ...user, updatedAt: T2 });
+    await expect(userRepo.findById(guest.id)).resolves.toBeNull();
   });
 });
 

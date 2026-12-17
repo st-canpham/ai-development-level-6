@@ -99,6 +99,9 @@ describe('AuthService', () => {
   let sessions: InMemorySessionRepository;
   let users: InMemoryUserRepository;
   let transferCalls: unknown[][];
+  /** How many of the next transfer calls reject with "transfer failed". */
+  let failTransfers: number;
+  let transfer: OwnedResourceTransfer;
   let tokens: TokenService;
   let service: AuthService;
 
@@ -126,12 +129,20 @@ describe('AuthService', () => {
       return new Uint8Array(size).fill(call);
     };
     sessions = new InMemorySessionRepository();
-    users = new InMemoryUserRepository((id) => sessions.deleteAllForUser(id));
+    users = new InMemoryUserRepository(
+      (id) => sessions.deleteAllForUser(id),
+      (id, at) => void sessions.revokeAllForUser(id, at),
+    );
     transferCalls = [];
-    const transfer: OwnedResourceTransfer = {
+    failTransfers = 0;
+    transfer = {
       name: 'trips',
       transfer: (from, to, tx) => {
         transferCalls.push([from, to, tx]);
+        if (failTransfers > 0) {
+          failTransfers -= 1;
+          return Promise.reject(new Error('transfer failed'));
+        }
         return Promise.resolve();
       },
     };
@@ -388,6 +399,202 @@ describe('AuthService', () => {
       await expect(service.refresh(u1.refreshToken)).resolves.toMatchObject({
         user: { id: u1.user.id },
       });
+    });
+    it('PBI-3: the upgrade of G1 is one upgradeGuest call with g-200 and the sign-in time', async () => {
+      const g1 = await service.startGuest();
+      const caller = await principalOf(g1.accessToken);
+      now = new Date('2026-01-02T00:00:00Z');
+      const upgradeGuest = vi.spyOn(users, 'upgradeGuest');
+      const linkGoogleProfile = vi.spyOn(users, 'linkGoogleProfile');
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+        caller,
+      );
+
+      expect(upgradeGuest).toHaveBeenCalledTimes(1);
+      expect(upgradeGuest).toHaveBeenCalledWith(
+        g1.user.id,
+        { ...AN, sub: 'g-200' },
+        new Date('2026-01-02T00:00:00Z'),
+      );
+      expect(linkGoogleProfile).not.toHaveBeenCalled();
+      expect(pair.user).toEqual({
+        id: g1.user.id,
+        role: 'user',
+        email: 'an@example.com',
+        displayName: 'An Nguyen',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      });
+    });
+
+    it('PBI-3: the transfer of G2 to U1 is one mergeGuestInto call with the transfers, g-100 and the sign-in time', async () => {
+      const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const g2 = await service.startGuest();
+      const caller = await principalOf(g2.accessToken);
+      now = new Date('2026-01-03T00:00:00Z');
+      const mergeGuestInto = vi.spyOn(users, 'mergeGuestInto');
+      const linkGoogleProfile = vi.spyOn(users, 'linkGoogleProfile');
+      const revokeAllForUser = vi.spyOn(sessions, 'revokeAllForUser');
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, name: 'An N.' }),
+        caller,
+      );
+
+      expect(mergeGuestInto).toHaveBeenCalledTimes(1);
+      expect(mergeGuestInto).toHaveBeenCalledWith(
+        g2.user.id,
+        u1.user.id,
+        [transfer],
+        { ...AN, name: 'An N.' },
+        new Date('2026-01-03T00:00:00Z'),
+      );
+      expect(linkGoogleProfile).not.toHaveBeenCalled();
+      expect(revokeAllForUser).not.toHaveBeenCalled();
+      expect(pair.user).toEqual({ ...u1.user, displayName: 'An N.' });
+      expect(users.users.get(u1.user.id)?.updatedAt).toEqual(
+        new Date('2026-01-03T00:00:00Z'),
+      );
+    });
+
+    it('PBI-3: when the upgrade is rejected (g-200 linked meanwhile to U2), no session opens and G1 stays a signed-in guest', async () => {
+      const g1 = await service.startGuest();
+      const caller = await principalOf(g1.accessToken);
+      const u2 = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+        null,
+      );
+      const g1Before = users.users.get(g1.user.id);
+      // The lookup ran before U2 was linked, so the plan is still an upgrade.
+      vi.spyOn(users, 'findByGoogleSub').mockResolvedValueOnce(null);
+
+      const outcome = await Promise.resolve()
+        .then(() =>
+          service.signInWithGoogle(
+            fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+            caller,
+          ),
+        )
+        .then(
+          () => 'resolved',
+          () => 'rejected',
+        );
+
+      expect(outcome).toBe('rejected');
+      expect(sessions.sessions.size).toBe(2);
+      expect(users.users.get(g1.user.id)).toEqual(g1Before);
+      expect(users.users.get(u2.user.id)?.googleSub).toBe('g-200');
+      await expect(
+        sessions.findById(sessionIdOf(g1.refreshToken)),
+      ).resolves.toMatchObject({ revokedAt: null });
+      // G1 is not signed out: its session works and it can sign in to g-400.
+      const refreshed = await service.refresh(g1.refreshToken);
+      expect(refreshed.user).toEqual({ ...g1.user, role: 'guest' });
+      await expect(
+        service.signInWithGoogle(
+          fakeGoogleIdToken({ ...AN, sub: 'g-400' }),
+          caller,
+        ),
+      ).resolves.toMatchObject({ user: { id: g1.user.id, role: 'user' } });
+    });
+
+    it('PBI-3: guests G1 and G2 signing in to new account g-200 at once: one is upgraded, the other stays a signed-in guest', async () => {
+      const g1 = await service.startGuest();
+      const g2 = await service.startGuest();
+      const guestsBefore = new Map(
+        [g1, g2].map((pair) => [pair.user.id, users.users.get(pair.user.id)]),
+      );
+      const callers = [
+        await principalOf(g1.accessToken),
+        await principalOf(g2.accessToken),
+      ];
+      now = new Date('2026-01-02T00:00:00Z');
+      // Both look up g-200 before either links it.
+      const lookUp = users.findByGoogleSub.bind(users);
+      let lookups = 0;
+      let release: () => void = () => undefined;
+      const bothLookedUp = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      vi.spyOn(users, 'findByGoogleSub').mockImplementation(async (sub) => {
+        const found = await lookUp(sub);
+        lookups += 1;
+        if (lookups >= 2) {
+          release();
+        }
+        await bothLookedUp;
+        return found;
+      });
+
+      const results = await Promise.allSettled(
+        callers.map((caller) =>
+          service.signInWithGoogle(
+            fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+            caller,
+          ),
+        ),
+      );
+
+      expect(results.map((result) => result.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      const winner = results.find((result) => result.status === 'fulfilled');
+      if (winner?.status !== 'fulfilled') {
+        throw new Error('expected one fulfilled sign-in');
+      }
+      const upgraded = winner.value.user.id;
+      const loser = upgraded === g1.user.id ? g2 : g1;
+      expect([g1.user.id, g2.user.id]).toContain(upgraded);
+      expect(winner.value.user).toMatchObject({ id: upgraded, role: 'user' });
+      expect(users.users.get(upgraded)?.googleSub).toBe('g-200');
+      expect(users.users.get(loser.user.id)).toEqual(
+        guestsBefore.get(loser.user.id),
+      );
+      // Two guest sessions plus the winner's new one; the loser got none.
+      expect(sessions.sessions.size).toBe(3);
+      await expect(
+        sessions.findById(sessionIdOf(loser.refreshToken)),
+      ).resolves.toMatchObject({ revokedAt: null });
+      await expect(service.refresh(loser.refreshToken)).resolves.toMatchObject({
+        user: { id: loser.user.id, role: 'guest' },
+      });
+    });
+
+    it('PBI-3: when a transfer fails, G2 keeps its session and can sign in to g-100 again', async () => {
+      const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const g2 = await service.startGuest();
+      const caller = await principalOf(g2.accessToken);
+      const u1Before = users.users.get(u1.user.id);
+      failTransfers = 1;
+      now = new Date('2026-01-02T00:00:00Z');
+
+      await expect(
+        service.signInWithGoogle(
+          fakeGoogleIdToken({ ...AN, name: 'An N.' }),
+          caller,
+        ),
+      ).rejects.toThrow('transfer failed');
+
+      expect(sessions.sessions.size).toBe(2);
+      expect(users.users.get(u1.user.id)).toEqual(u1Before);
+      expect(users.users.get(g2.user.id)?.role).toBe('guest');
+      await expect(service.refresh(g2.refreshToken)).resolves.toMatchObject({
+        user: { id: g2.user.id, role: 'guest' },
+      });
+
+      const retry = await service.signInWithGoogle(
+        fakeGoogleIdToken(AN),
+        caller,
+      );
+
+      expect(retry.user).toEqual(u1.user);
+      expect(transferCalls).toEqual([
+        [g2.user.id, u1.user.id, null],
+        [g2.user.id, u1.user.id, null],
+      ]);
+      await expect(users.findById(g2.user.id)).resolves.toBeNull();
     });
   });
 

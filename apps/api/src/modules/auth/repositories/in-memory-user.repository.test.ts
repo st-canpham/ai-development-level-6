@@ -14,14 +14,30 @@ const AN: GoogleIdentity = {
   name: 'An Nguyen',
   picture: 'https://lh3.googleusercontent.com/a/an.png',
 };
+const BA: GoogleIdentity = {
+  sub: 'g-300',
+  email: 'ba@example.com',
+  emailVerified: true,
+  name: 'Ba Tran',
+  picture: null,
+};
 
 describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
   let deleted: string[];
+  let revoked: [string, Date][];
   let repo: InMemoryUserRepository;
 
   beforeEach(() => {
     deleted = [];
-    repo = new InMemoryUserRepository((id) => deleted.push(id));
+    revoked = [];
+    repo = new InMemoryUserRepository(
+      (id) => {
+        deleted.push(id);
+      },
+      (id, now) => {
+        revoked.push([id, now]);
+      },
+    );
   });
 
   it('PBI-1: createGuest makes a guest with a UUID and no profile', async () => {
@@ -147,7 +163,64 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(updated.displayName).toBe('Admin 2');
   });
 
-  it('PBI-3: mergeGuestInto runs every transfer, then deletes the guest', async () => {
+  it('PBI-3: linkGoogleProfile to g-100, linked to another user, rejects and changes nothing', async () => {
+    const holder = await repo.createFromGoogle(AN, T0);
+    const other = await repo.createFromGoogle(BA, T0);
+
+    await expect(
+      repo.linkGoogleProfile(other.id, { ...BA, sub: 'g-100' }, T1),
+    ).rejects.toThrow();
+
+    await expect(repo.findById(other.id)).resolves.toEqual(other);
+    await expect(repo.findByGoogleSub('g-100')).resolves.toEqual(holder);
+    await expect(repo.findByGoogleSub('g-300')).resolves.toEqual(other);
+  });
+
+  it('PBI-3: upgradeGuest links g-200 to the guest and revokes the sessions of the guest only', async () => {
+    const guest = await repo.createGuest(T0);
+    const other = await repo.createFromGoogle(AN, T0);
+
+    const upgraded = await repo.upgradeGuest(
+      guest.id,
+      { ...AN, sub: 'g-200' },
+      T1,
+    );
+
+    expect(upgraded).toEqual({
+      id: guest.id,
+      role: 'user',
+      googleSub: 'g-200',
+      email: 'an@example.com',
+      displayName: 'An Nguyen',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      createdAt: T0,
+      updatedAt: T1,
+    });
+    await expect(repo.findById(guest.id)).resolves.toEqual(upgraded);
+    await expect(repo.findById(other.id)).resolves.toEqual(other);
+    expect(revoked).toEqual([[guest.id, T1]]);
+    expect(deleted).toEqual([]);
+    expect(repo.users.size).toBe(2);
+  });
+
+  it('PBI-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
+    const guest = await repo.createGuest(T0);
+    const holder = await repo.createFromGoogle(AN, T0);
+
+    await expect(repo.upgradeGuest(guest.id, AN, T1)).rejects.toThrow();
+
+    await expect(repo.findById(guest.id)).resolves.toEqual(guest);
+    await expect(repo.findById(holder.id)).resolves.toEqual(holder);
+    await expect(repo.findByGoogleSub('g-100')).resolves.toEqual(holder);
+    expect(revoked).toEqual([]);
+    // The guest can still be upgraded to an account nobody holds.
+    await expect(
+      repo.upgradeGuest(guest.id, { ...AN, sub: 'g-200' }, T1),
+    ).resolves.toMatchObject({ id: guest.id, googleSub: 'g-200' });
+    expect(revoked).toEqual([[guest.id, T1]]);
+  });
+
+  it('PBI-3: mergeGuestInto runs every transfer, deletes the guest and returns U with the new profile', async () => {
     const guest = await repo.createGuest(T0);
     const user = await repo.createFromGoogle(AN, T0);
     const calls: unknown[][] = [];
@@ -159,18 +232,32 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
       },
     });
 
-    await repo.mergeGuestInto(guest.id, user.id, [
-      transfer('trips'),
-      transfer('lists'),
-    ]);
+    const merged = await repo.mergeGuestInto(
+      guest.id,
+      user.id,
+      [transfer('trips'), transfer('lists')],
+      { ...AN, name: 'An N.', picture: null },
+      T1,
+    );
 
+    expect(merged).toEqual({
+      id: user.id,
+      role: 'user',
+      googleSub: 'g-100',
+      email: 'an@example.com',
+      displayName: 'An N.',
+      avatarUrl: null,
+      createdAt: T0,
+      updatedAt: T1,
+    });
     expect(calls).toEqual([
       ['trips', guest.id, user.id, null, true],
       ['lists', guest.id, user.id, null, true],
     ]);
     await expect(repo.findById(guest.id)).resolves.toBeNull();
-    await expect(repo.findById(user.id)).resolves.toEqual(user);
+    await expect(repo.findById(user.id)).resolves.toEqual(merged);
     expect(deleted).toEqual([guest.id]);
+    expect(revoked).toEqual([]);
     expect(repo.users.size).toBe(1);
   });
 
@@ -178,9 +265,42 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     const guest = await repo.createGuest(T0);
     const user = await repo.createFromGoogle(AN, T0);
 
-    await repo.mergeGuestInto(guest.id, user.id, []);
+    await expect(
+      repo.mergeGuestInto(guest.id, user.id, [], AN, T1),
+    ).resolves.toEqual({ ...user, updatedAt: T1 });
 
     await expect(repo.findById(guest.id)).resolves.toBeNull();
+    expect(deleted).toEqual([guest.id]);
+  });
+
+  it('PBI-3: mergeGuestInto keeps the admin role of U', async () => {
+    const guest = await repo.createGuest(T0);
+    const adminRecord: UserRecord = {
+      id: 'a0000000-0000-4000-8000-000000000001',
+      role: 'admin',
+      googleSub: 'g-900',
+      email: 'admin@example.com',
+      displayName: 'Admin',
+      avatarUrl: null,
+      createdAt: T0,
+      updatedAt: T0,
+    };
+    repo.users.set(adminRecord.id, adminRecord);
+
+    await expect(
+      repo.mergeGuestInto(
+        guest.id,
+        adminRecord.id,
+        [],
+        { ...AN, sub: 'g-900', email: 'admin@example.com', name: 'Admin 2' },
+        T1,
+      ),
+    ).resolves.toEqual({
+      ...adminRecord,
+      displayName: 'Admin 2',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      updatedAt: T1,
+    });
     expect(deleted).toEqual([guest.id]);
   });
 
@@ -193,7 +313,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     };
 
     await expect(
-      repo.mergeGuestInto(guest.id, user.id, [failing]),
+      repo.mergeGuestInto(guest.id, user.id, [failing], AN, T1),
     ).rejects.toThrow('transfer failed');
 
     await expect(repo.findById(guest.id)).resolves.toEqual(guest);

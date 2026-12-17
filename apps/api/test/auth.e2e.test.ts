@@ -218,7 +218,10 @@ describe('auth API (e2e)', () => {
   beforeEach(async () => {
     clock = { now: new Date('2026-01-01T00:00:00Z') };
     sessions = new InMemorySessionRepository();
-    users = new InMemoryUserRepository((id) => sessions.deleteAllForUser(id));
+    users = new InMemoryUserRepository(
+      (id) => sessions.deleteAllForUser(id),
+      (id, now) => void sessions.revokeAllForUser(id, now),
+    );
     transferCalls = [];
     resources.clear();
     app = await createApp();
