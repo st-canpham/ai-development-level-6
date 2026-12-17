@@ -22,6 +22,14 @@ export const EnvSchema = z
      * Required in production; elsewhere the fake verifier is used without it.
      */
     GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+    /**
+     * Explicit opt-in to the fake Google ID token verifier (local dev, tests,
+     * browser e2e): `true` or `false`, default `false`.
+     */
+    AUTH_FAKE_GOOGLE_VERIFIER: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   })

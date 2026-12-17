@@ -1,21 +1,33 @@
-import { Global, Logger, Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createRemoteJWKSet } from 'jose';
 import type { Env } from '../../config/env.schema';
 import { CLOCK, type Clock } from '../clock/clock.interface';
-import { FakeGoogleIdTokenVerifier } from './fake-google-id-token-verifier';
 import {
   GOOGLE_ID_TOKEN_VERIFIER,
   type GoogleIdTokenVerifier,
 } from './google-id-token-verifier.interface';
-import {
-  GOOGLE_JWKS_URL,
-  JoseGoogleIdTokenVerifier,
-} from './jose-google-id-token-verifier';
 
-// With GOOGLE_OAUTH_CLIENT_ID set, Google ID tokens are verified against
-// Google's JWKS (sign-in is free). Without it (local dev, tests), the fake
-// verifier is used; env validation makes the client ID required in production.
+/** The two env values that pick the Google ID token verifier. */
+export interface GoogleVerifierSettings {
+  /** `AUTH_FAKE_GOOGLE_VERIFIER`: explicit opt-in to the fake verifier. */
+  useFakeVerifier: boolean;
+  /** `GOOGLE_OAUTH_CLIENT_ID`. */
+  clientId: string | undefined;
+}
+
+/**
+ * Picks the verifier: the fake one only on the explicit opt-in, otherwise
+ * Google's JWKS with the client ID.
+ */
+export const createGoogleIdTokenVerifier = (
+  settings: GoogleVerifierSettings,
+  clock: Clock,
+): GoogleIdTokenVerifier => {
+  void settings;
+  void clock;
+  throw new Error('not implemented');
+};
+
 @Global()
 @Module({
   providers: [
@@ -25,20 +37,16 @@ import {
       useFactory: (
         config: ConfigService<Env, true>,
         clock: Clock,
-      ): GoogleIdTokenVerifier => {
-        const clientId = config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true });
-        if (clientId === undefined) {
-          new Logger('GoogleIdentity').warn(
-            'GOOGLE_OAUTH_CLIENT_ID is not set: using the fake Google verifier',
-          );
-          return new FakeGoogleIdTokenVerifier();
-        }
-        return new JoseGoogleIdTokenVerifier(
-          clientId,
-          createRemoteJWKSet(new URL(GOOGLE_JWKS_URL)),
+      ): GoogleIdTokenVerifier =>
+        createGoogleIdTokenVerifier(
+          {
+            useFakeVerifier: config.get('AUTH_FAKE_GOOGLE_VERIFIER', {
+              infer: true,
+            }),
+            clientId: config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true }),
+          },
           clock,
-        );
-      },
+        ),
     },
   ],
   exports: [GOOGLE_ID_TOKEN_VERIFIER],

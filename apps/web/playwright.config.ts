@@ -40,9 +40,9 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      // Started from the repo root so apps/api/.env is not loaded: no
-      // GOOGLE_OAUTH_CLIENT_ID means the fake Google verifier, and Google is
-      // never called. `pnpm test:e2e` builds the api first.
+      // Started from the repo root so apps/api/.env is not loaded; the fake
+      // Google verifier is opted into below, so Google is never called.
+      // `pnpm test:e2e` builds the api first.
       command: 'node apps/api/dist/main.js',
       cwd: REPO_ROOT,
       url: `${API_URL}/health`,
@@ -54,6 +54,7 @@ export default defineConfig({
         PORT: String(API_PORT),
         CORS_ORIGIN: WEB_URL,
         DATABASE_URL,
+        AUTH_FAKE_GOOGLE_VERIFIER: 'true',
       },
     },
     {
