@@ -133,6 +133,12 @@ WHEN a client calls `POST /auth/refresh` with the latest refresh token of a sess
 - **WHEN** a client calls `POST /auth/refresh` with the header `X-Auth-Client: web`, no body, and the cookie `refresh_token=R1`
 - **THEN** the system answers `200`, sets the cookie `refresh_token` to a new value, and the body has no `refreshToken` field
 
+#### Scenario: Two refreshes with the same token at once
+
+- **WHEN** two `POST /auth/refresh` calls carry the same valid refresh token `R1` and both read the session before either stores a new hash
+- **THEN** exactly one answers `200` with a new token pair and the other answers `401` with code `REFRESH_TOKEN_INVALID`
+- **AND** the session is ended, so a refresh with the token from the `200` answer gets `401` with code `REFRESH_TOKEN_INVALID`
+
 #### Scenario: Unknown or missing refresh token
 
 - **WHEN** a client calls `POST /auth/refresh` with `{ "refreshToken": "not-a-token" }`, or with no body and no cookie

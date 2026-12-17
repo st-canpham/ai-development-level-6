@@ -86,13 +86,16 @@ Expected green (declarative or unchanged behavior):
 - [x] 4.2 Repositories (in-memory and Drizzle), token service, Google verifiers; verify their api tests are green.
 - [x] 4.3 `AuthService`, controllers, guard, `assertOwned()`, cookie transport and CORS; verify `pnpm --filter @travel/api test` is green, including `auth.e2e.test.ts`.
 - [x] 4.4 Web: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `.env.example`, `ApiService` (`withCredentials`, `X-Auth-Client: web`, Bearer header, one retry after refresh on `401 AUTH_TOKEN_EXPIRED`), `AuthProvider`, GIS button, sign-out menu, non-blocking "Đăng nhập để lưu" banner, `next-intl` messages; verify `pnpm --filter @travel/web test` and a manual run with `pnpm dev` (guest session, sign-in with the dev OAuth client, sign-out).
-- [ ] 4.5 Commit each step (`feat(auth): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+- [x] 4.5 Commit each step (`feat(auth): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
 
 ## 5. Review and gates
 
-- [ ] 5.1 Run the `reviewer` subagent on the branch and fix every blocking finding.
-- [ ] 5.2 Run `pnpm spec:check` and `pnpm test:mutation` for packages/core, packages/shared and apps/api; verify every score is at least 70%.
+- [x] 5.1 Run the `reviewer` subagent on the branch and fix every blocking finding.
+- [x] 5.2 Run `pnpm spec:check` and `pnpm test:mutation` for packages/core, packages/shared and apps/api; verify every score is at least 70%.
 - [ ] 5.3 Open the PR with `.github/pull_request_template.md`, `Closes #13`, labels `type: feature`, `priority: p1 high`, `status: in review`; add `claude-review` and answer or fix every comment; verify CI is green.
+- [ ] 5.4 Claude review: refresh rotation as a compare-and-set. Spec scenario "Two refreshes with the same token at once" (PBI-5) and design note; signature commit (`SessionRepository.rotate` takes the expected hash and returns whether it rotated); red tests by the `test-writer`; implementation by the `implementer`.
+- [ ] 5.5 Claude review: access tokens after sign-out stay valid until they expire; documented as an accepted risk in `design.md` (no code change); reply on the comment.
+- [ ] 5.6 `dependency-review`: `drizzle-orm` `^0.44.7` has GHSA-gpj5-g38j-94v9 (high); raise it to `^0.45.2` in `packages/db` and `apps/api`; verify `pnpm test` and the Drizzle PGlite tests.
 
 ## 6. Archive
 
