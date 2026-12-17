@@ -19,12 +19,13 @@ export const EnvSchema = z
     AUTH_JWT_SECRET: z.string().min(32).optional(),
     /**
      * OAuth client ID (Web application) whose Google ID tokens are accepted.
-     * Required in production; elsewhere the fake verifier is used without it.
+     * Required in every NODE_ENV unless AUTH_FAKE_GOOGLE_VERIFIER=true.
      */
     GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
     /**
      * Explicit opt-in to the fake Google ID token verifier (local dev, tests,
-     * browser e2e): `true` or `false`, default `false`.
+     * browser e2e): `true` or `false`, default `false`. It wins over
+     * GOOGLE_OAUTH_CLIENT_ID and is rejected in production.
      */
     AUTH_FAKE_GOOGLE_VERIFIER: z
       .enum(['true', 'false'])
@@ -34,15 +35,31 @@ export const EnvSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   })
   .superRefine((env, ctx) => {
+    if (
+      !env.AUTH_FAKE_GOOGLE_VERIFIER &&
+      env.GOOGLE_OAUTH_CLIENT_ID === undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_OAUTH_CLIENT_ID'],
+        message:
+          'GOOGLE_OAUTH_CLIENT_ID is required unless AUTH_FAKE_GOOGLE_VERIFIER=true',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
-    for (const key of ['AUTH_JWT_SECRET', 'GOOGLE_OAUTH_CLIENT_ID'] as const) {
-      if (env[key] === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [key],
-          message: `${key} is required in production`,
-        });
-      }
+    if (env.AUTH_FAKE_GOOGLE_VERIFIER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_FAKE_GOOGLE_VERIFIER'],
+        message: 'AUTH_FAKE_GOOGLE_VERIFIER=true is not allowed in production',
+      });
+    }
+    if (env.AUTH_JWT_SECRET === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_JWT_SECRET'],
+        message: 'AUTH_JWT_SECRET is required in production',
+      });
     }
   });
 
