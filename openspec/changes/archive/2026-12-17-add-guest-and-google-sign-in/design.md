@@ -267,5 +267,5 @@ Web and API sit on the same site (`localhost:3000`/`:3001`, later `app.` and `ap
 ## Migration Plan
 
 1. Merge with the new migration; run `pnpm --filter @travel/db db:migrate` (worktrees: `pnpm wt:setup`).
-2. The user creates a Web OAuth client ID in the dev Google Cloud project (JavaScript origins `http://localhost:3000` and the worktree ports in use) and sets `GOOGLE_OAUTH_CLIENT_ID`, `AUTH_JWT_SECRET` in `apps/api/.env` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `apps/web/.env.local`. Without a client ID, local dev sets `AUTH_FAKE_GOOGLE_VERIFIER=true` (as in `apps/api/.env.example`) to use the fake verifier, and the web hides the Google button.
+2. The user creates a Web OAuth client ID in the dev Google Cloud project (JavaScript origins `http://localhost:3000` and the worktree ports in use) and sets `GOOGLE_OAUTH_CLIENT_ID`, `AUTH_JWT_SECRET` in `apps/api/.env` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `apps/web/.env.local`. Without a client ID, local dev sets `AUTH_FAKE_GOOGLE_VERIFIER=true` in its own env file (commented out in `apps/api/.env.example`, so a deploy that copies the example never turns it on) to use the fake verifier, and the web hides the Google button.
 3. Rollback: revert the PR and drop `sessions` and `users` (nothing else references them yet).
