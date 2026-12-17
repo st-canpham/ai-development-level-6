@@ -11,9 +11,9 @@ Replaces the boilerplate's custom `react-router-dom` layer.
 
 ## Server vs client
 
-- Default to Server Components. Add `'use client'` only for state, effects, event handlers or browser APIs (the Goong map, geolocation, Web Share).
+- Default to Server Components. Add `'use client'` only for state, effects, event handlers or browser APIs (the Google map, geolocation, Web Share).
 - Keep `'use client'` at the leaf: a server `page.tsx` renders a client `_components/X.tsx`.
-- Libraries that touch `window` (goong-js) are imported dynamically inside `useEffect`.
+- The Google map uses `@vis.gl/react-google-maps` (`APIProvider` + `Map`) inside a client component; it loads the Maps script itself. Other libraries that touch `window` are imported dynamically inside `useEffect`.
 
 ## Navigation and protection
 

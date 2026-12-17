@@ -47,7 +47,7 @@ Tokens live in `src/app/globals.css` (`:root` and `.dark`). `--primary` is the t
 
 ## Map styles
 
-Goong's own CSS is imported in the map component (`@goongmaps/goong-js/dist/goong-js.css`). Size the map container with Tailwind (`h-[70vh] w-full rounded-lg`); do not restyle Goong internals with global CSS unless a feature requires it.
+Google Maps brings its own styles. Size the map with Tailwind through the `Map` component's `className` (`h-[70vh] w-full rounded-lg`); do not restyle Google's map controls or attribution with global CSS (the terms require them to stay visible).
 
 ## Do not
 

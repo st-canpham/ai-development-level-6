@@ -2,7 +2,7 @@
 
 Use this reference when implementing or reviewing a feature end to end.
 
-Ported from the team boilerplate and adapted to Next.js App Router. All data comes from `apps/api` (NestJS) through `ApiService`; the web app never talks to a database or to the Goong REST API. Client-side reads use a feature hook (Pattern A); Server Components may call the same service class directly when the data is needed for the first render or for SEO/OG tags.
+Ported from the team boilerplate and adapted to Next.js App Router. All data comes from `apps/api` (NestJS) through `ApiService`; the web app never talks to a database or to Google Places/Routes. Client-side reads use a feature hook (Pattern A); Server Components may call the same service class directly when the data is needed for the first render or for SEO/OG tags.
 
 ## Patterns In Use
 
