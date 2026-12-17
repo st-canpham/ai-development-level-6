@@ -3,7 +3,7 @@
 See proposal.md (Why). What exists today and shapes the design:
 
 - No tables yet (`packages/db` has only the PostGIS migration).
-- CI has no PostgreSQL: unit, e2e and mutation tests run without a database.
+- CI has no PostgreSQL: unit, e2e and mutation tests run without a database. (Later in this PR the browser e2e job added a PostGIS service; the tests above still run without one.)
 - The web calls the API from the browser with axios; CORS allows one origin, no credentials.
 - Native mobile apps come later, so every rule must be reachable over HTTP.
 
@@ -59,7 +59,7 @@ flowchart LR
   end
 
   Google[("Google JWKS")]
-  Fake["Fake verifier<br/>(tests, dev without client ID)"]
+  Fake["Fake verifier<br/>(explicit opt-in · tests · dev)"]
   PG[("PostgreSQL<br/>users · sessions")]
   Mem["In-memory repos<br/>(tests)"]
 
@@ -120,8 +120,8 @@ sequenceDiagram
   else valid
     A->>DB: find user by google_sub
     A->>A: planGuestMerge (see next diagram)
-    A->>DB: apply plan in one transaction
-    A->>DB: end guest session, create new session
+    A->>DB: apply plan in one transaction<br/>(revoke guest sessions, link profile)
+    A->>DB: create new session
     A-->>W: 200 token pair + user
   end
 ```
@@ -243,9 +243,9 @@ Web and API sit on the same site (`localhost:3000`/`:3001`, later `app.` and `ap
 
 ## Decisions (details)
 
-1. **Verify ID tokens in the API.** Checks: signature (Google JWKS, cached by `createRemoteJWKSet`), `iss` is `accounts.google.com` or `https://accounts.google.com`, `aud` = `GOOGLE_OAUTH_CLIENT_ID`, `exp`. Users are matched by `sub` (stable when the email changes). No client secret needed. The verifier is a port in `apps/api/src/providers/google-identity`, like `MAP_PROVIDER`; the fake accepts only tokens made by `fakeGoogleIdToken(identity)`: `fake.` followed by the identity as base64url JSON.
+1. **Verify ID tokens in the API.** Checks: signature (Google JWKS, cached by `createRemoteJWKSet`), `iss` is `accounts.google.com` or `https://accounts.google.com`, `aud` = `GOOGLE_OAUTH_CLIENT_ID`, `exp`. Users are matched by `sub` (stable when the email changes). No client secret needed. The verifier is a port in `apps/api/src/providers/google-identity`, like `MAP_PROVIDER`; the fake accepts only tokens made by `fakeGoogleIdToken(identity)`: `fake.` followed by the identity as base64url JSON. The fake is chosen only with `AUTH_FAKE_GOOGLE_VERIFIER=true` (local dev, api tests, browser e2e), which production rejects; without it the API needs `GOOGLE_OAUTH_CLIENT_ID` to start (changed after review: a missing client ID used to select the fake).
 2. **Rotation with reuse detection.** One row per device session holds only the latest hash. A mismatching secret for an existing session means an old token was reused, so the session ends for both holders. The update is a compare-and-set on the stored hash (`WHERE id = ? AND refresh_token_hash = ? AND revoked_at IS NULL`): when two calls race with the same token, the one that changes no row is treated as reuse.
-3. **Merge in one transaction.** Transfer handlers are a Nest multi-provider (`OWNED_RESOURCE_TRANSFERS`), each running `UPDATE ... SET owner_id = U WHERE owner_id = G`. This change ships with none and tests with a fake; #15 adds trips.
+3. **Merge in one transaction.** Upgrade (`UserRepository.upgradeGuest`) revokes the guest's sessions and links the Google profile in one transaction; transfer (`mergeGuestInto`) runs the transfers, deletes the guest and links the profile to the existing user in one transaction. If a step fails, for example two guests signing in with the same new Google account at once (unique `google_sub`), nothing changes and the guest stays signed in. Only the new session is opened after the transaction. Transfer handlers are a Nest multi-provider (`OWNED_RESOURCE_TRANSFERS`), each running `UPDATE ... SET owner_id = U WHERE owner_id = G`. This change ships with none and tests with a fake; #15 adds trips.
 4. **Ownership.** `checkOwnership(ownerId | undefined, principal)` in core returns `ok` or `RESOURCE_NOT_FOUND`; the API helper `assertOwned()` throws `NotFoundException({ code, message: 'Resource not found' })`.
 5. **Guard per route, not global.** `/health` stays public without changes.
 6. **Deterministic tests.** `CLOCK` and `RANDOM_BYTES` providers in the API; core functions take `now` as an argument.
@@ -261,11 +261,11 @@ Web and API sit on the same site (`localhost:3000`/`:3001`, later `app.` and `ap
 | `AUTH_JWT_SECRET` leaks | At least 32 chars (env validation), only in `apps/api/.env`; rotating it signs everyone out within 900 s |
 | Access token valid up to 900 s after logout or merge | Accepted: access tokens are stateless (no session lookup per request). `GET /me` loads the user, so a deleted guest gets `401 AUTH_TOKEN_INVALID` at once; owner checks compare ids only |
 | Web and API on different sites in a deployment | Constraint: one registrable domain for both; native clients unaffected |
-| PGlite differs from PostgreSQL + PostGIS | Only plain tables are tested there; the real DB runs in `pnpm dev` and the devcontainer |
+| PGlite differs from PostgreSQL + PostGIS | Only plain tables are tested there; the real DB runs in `pnpm dev`, the devcontainer and the browser e2e job |
 | Two tabs refresh at once | One in-flight refresh promise in the web |
 
 ## Migration Plan
 
 1. Merge with the new migration; run `pnpm --filter @travel/db db:migrate` (worktrees: `pnpm wt:setup`).
-2. The user creates a Web OAuth client ID in the dev Google Cloud project (JavaScript origins `http://localhost:3000` and the worktree ports in use) and sets `GOOGLE_OAUTH_CLIENT_ID`, `AUTH_JWT_SECRET` in `apps/api/.env` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `apps/web/.env.local`. Without them, development uses the fake verifier and the web hides the Google button.
+2. The user creates a Web OAuth client ID in the dev Google Cloud project (JavaScript origins `http://localhost:3000` and the worktree ports in use) and sets `GOOGLE_OAUTH_CLIENT_ID`, `AUTH_JWT_SECRET` in `apps/api/.env` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `apps/web/.env.local`. Without a client ID, local dev sets `AUTH_FAKE_GOOGLE_VERIFIER=true` (as in `apps/api/.env.example`) to use the fake verifier, and the web hides the Google button.
 3. Rollback: revert the PR and drop `sessions` and `users` (nothing else references them yet).
