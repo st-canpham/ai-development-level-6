@@ -6,14 +6,11 @@ import type {
   Principal,
 } from './auth.types';
 
-// Stub (L6 commit order): replaced by the implementation commit.
-const notImplemented = (...args: unknown[]): never => {
-  throw new Error('not implemented', { cause: args });
-};
-
 /** PBI-2: only a Google account with a verified email may sign in. */
 export const checkGoogleIdentity = (identity: GoogleIdentity): IdentityCheck =>
-  notImplemented(identity);
+  identity.emailVerified
+    ? { ok: true }
+    : { ok: false, code: 'GOOGLE_EMAIL_NOT_VERIFIED' };
 
 /**
  * PBI-3: what happens to the caller's data when it signs in with Google.
@@ -24,7 +21,15 @@ export const checkGoogleIdentity = (identity: GoogleIdentity): IdentityCheck =>
 export const planGuestMerge = (
   caller: Principal | null,
   linkedUserId: string | null,
-): GuestMergePlan => notImplemented(caller, linkedUserId);
+): GuestMergePlan => {
+  if (caller?.role !== 'guest') {
+    return { kind: 'none' };
+  }
+  if (linkedUserId === null) {
+    return { kind: 'upgrade', guestId: caller.userId };
+  }
+  return { kind: 'transfer', guestId: caller.userId, userId: linkedUserId };
+};
 
 /**
  * PBI-7: a resource is reachable only by its owner. A missing resource
@@ -34,4 +39,7 @@ export const planGuestMerge = (
 export const checkOwnership = (
   ownerId: string | undefined,
   principal: Principal,
-): OwnershipCheck => notImplemented(ownerId, principal);
+): OwnershipCheck =>
+  ownerId === principal.userId
+    ? { ok: true }
+    : { ok: false, code: 'RESOURCE_NOT_FOUND' };

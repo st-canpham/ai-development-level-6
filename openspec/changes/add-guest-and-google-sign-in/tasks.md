@@ -82,7 +82,7 @@ Expected green (declarative or unchanged behavior):
 
 ## 4. Implementation (implementer subagent, source files only)
 
-- [ ] 4.1 Core rules in `packages/core/src/auth/`; verify `pnpm --filter @travel/core test` is green.
+- [x] 4.1 Core rules in `packages/core/src/auth/`; verify `pnpm --filter @travel/core test` is green.
 - [ ] 4.2 Repositories (in-memory and Drizzle), token service, Google verifiers; verify their api tests are green.
 - [ ] 4.3 `AuthService`, controllers, guard, `assertOwned()`, cookie transport and CORS; verify `pnpm --filter @travel/api test` is green, including `auth.e2e.test.ts`.
 - [ ] 4.4 Web: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `.env.example`, `ApiService` (`withCredentials`, `X-Auth-Client: web`, Bearer header, one retry after refresh on `401 AUTH_TOKEN_EXPIRED`), `AuthProvider`, GIS button, sign-out menu, non-blocking "Đăng nhập để lưu" banner, `next-intl` messages; verify `pnpm --filter @travel/web test` and a manual run with `pnpm dev` (guest session, sign-in with the dev OAuth client, sign-out).
