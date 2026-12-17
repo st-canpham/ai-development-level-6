@@ -4,12 +4,12 @@
 
 ## 2. Stub commit (source files only)
 
-- [ ] 2.1 Add dependencies (`jose`, `cookie-parser`, `@types/cookie-parser`, dev `@electric-sql/pglite` in apps/api; dev `vitest` and Stryker packages in packages/core with `test`, `test:mutation` scripts and `stryker.config.mjs` like apps/api); verify `pnpm install` respects the 21-day release age without exclusions.
-- [ ] 2.2 `packages/db`: `users` and `sessions` tables in `schema.ts` and the migration from `drizzle-kit generate`; verify `pnpm --filter @travel/db db:migrate` applies it on the worktree database.
-- [ ] 2.3 `packages/shared`: Zod schemas `GoogleSignInRequest`, `RefreshRequest`, `LogoutRequest`, `TokenPairResponse`, `MeResponse`, `UserRole`, `AuthErrorCode`; verify `pnpm --filter @travel/shared build`.
-- [ ] 2.4 `packages/core/src/auth/`: signatures that throw `not implemented` for `refreshTokenExpiry`, `evaluateRefresh` (valid / reused / expired / revoked), `planGuestMerge` (upgrade / transfer / none), `checkOwnership`; verify `pnpm --filter @travel/core typecheck`.
-- [ ] 2.5 `apps/api`: env vars in `env.schema.ts` and `.env.example`; `GOOGLE_ID_TOKEN_VERIFIER` port with fake and jose adapters; `CLOCK` and `RANDOM_BYTES` providers; `USER_REPOSITORY`, `SESSION_REPOSITORY` ports with in-memory and Drizzle implementations; `OWNED_RESOURCE_TRANSFERS` token; `AuthModule` with `AuthController`, `MeController`, `AuthService`, `TokenService`, `AccessTokenGuard`, `@CurrentUser()`, `assertOwned()`; CORS `credentials: true` and `cookie-parser` in `setupApp()`. Method bodies throw `not implemented`; verify `pnpm typecheck` and that `GET /health` tests still pass.
-- [ ] 2.6 Commit (`feat(auth): stub auth API, domain and storage`) with source files only; check `git diff --cached --stat`.
+- [x] 2.1 Add dependencies (`jose`, `cookie-parser`, `@types/cookie-parser`, dev `@electric-sql/pglite` in apps/api; dev `vitest` and Stryker packages in packages/core with `test`, `test:mutation` scripts and `stryker.config.mjs` like apps/api); verify `pnpm install` respects the 21-day release age without exclusions.
+- [x] 2.2 `packages/db`: `users` and `sessions` tables in `schema.ts` and the migration from `drizzle-kit generate`; verify `pnpm --filter @travel/db db:migrate` applies it on the worktree database.
+- [x] 2.3 `packages/shared`: Zod schemas `GoogleSignInRequest`, `RefreshRequest`, `LogoutRequest`, `TokenPairResponse`, `MeResponse`, `UserRole`, `AuthErrorCode`; verify `pnpm --filter @travel/shared build`.
+- [x] 2.4 `packages/core/src/auth/`: signatures that throw `not implemented` for `refreshTokenExpiry`, `evaluateRefresh` (valid / reused / expired / revoked), `planGuestMerge` (upgrade / transfer / none), `checkOwnership`; verify `pnpm --filter @travel/core typecheck`.
+- [x] 2.5 `apps/api`: env vars in `env.schema.ts` and `.env.example`; `GOOGLE_ID_TOKEN_VERIFIER` port with fake and jose adapters; `CLOCK` and `RANDOM_BYTES` providers; `USER_REPOSITORY`, `SESSION_REPOSITORY` ports with in-memory and Drizzle implementations; `OWNED_RESOURCE_TRANSFERS` token; `AuthModule` with `AuthController`, `MeController`, `AuthService`, `TokenService`, `AccessTokenGuard`, `@CurrentUser()`, `assertOwned()`; CORS `credentials: true` and `cookie-parser` in `setupApp()`. Method bodies throw `not implemented`; verify `pnpm typecheck` and that `GET /health` tests still pass.
+- [x] 2.6 Commit (`feat(auth): stub auth API, domain and storage`) with source files only; check `git diff --cached --stat`.
 
 ## 3. Red tests (test-writer subagent, test files only)
 

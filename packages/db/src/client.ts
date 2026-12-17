@@ -4,6 +4,14 @@ import * as schema from './schema';
 
 export type Database = NodePgDatabase<typeof schema>;
 
+/** The `tx` handed to a `db.transaction()` callback. */
+export type DbTransaction = Parameters<
+  Parameters<Database['transaction']>[0]
+>[0];
+
+/** Runs queries either directly or inside a transaction. */
+export type DbExecutor = Database | DbTransaction;
+
 export interface DbConnection {
   db: Database;
   pool: Pool;

@@ -1,17 +1,42 @@
 import { z } from 'zod';
 
-export const EnvSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
-  PORT: z.coerce.number().int().positive().default(3001),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
-  DATABASE_URL: z
-    .string()
-    .url()
-    .default('postgres://travel:travel@localhost:5432/travel'),
-  GOOGLE_MAPS_API_KEY: z.string().optional(),
-});
+export const EnvSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().positive().default(3001),
+    CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    DATABASE_URL: z
+      .string()
+      .url()
+      .default('postgres://travel:travel@localhost:5432/travel'),
+    GOOGLE_MAPS_API_KEY: z.string().optional(),
+    /**
+     * HS256 key for access tokens. Required in production; elsewhere a random
+     * key is made at boot (access tokens then stop working after a restart).
+     */
+    AUTH_JWT_SECRET: z.string().min(32).optional(),
+    /**
+     * OAuth client ID (Web application) whose Google ID tokens are accepted.
+     * Required in production; elsewhere the fake verifier is used without it.
+     */
+    GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') return;
+    for (const key of ['AUTH_JWT_SECRET', 'GOOGLE_OAUTH_CLIENT_ID'] as const) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} is required in production`,
+        });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof EnvSchema>;
 
