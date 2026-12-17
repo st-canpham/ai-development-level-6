@@ -19,6 +19,7 @@ import { decodeJwt, SignJWT } from 'jose';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
+import { validateEnv, type Env } from '../src/config/env.schema';
 import { AccessTokenGuard } from '../src/modules/auth/access-token.guard';
 import { authError } from '../src/modules/auth/auth-errors';
 import type { AuthPrincipal } from '../src/modules/auth/auth.interface';
@@ -157,12 +158,11 @@ describe('auth API (e2e)', () => {
     return pair.refreshToken;
   };
 
-  beforeEach(async () => {
-    clock = { now: new Date('2026-01-01T00:00:00Z') };
-    sessions = new InMemorySessionRepository();
-    users = new InMemoryUserRepository((id) => sessions.deleteAllForUser(id));
-    transferCalls = [];
-    resources.clear();
+  // Boots AppModule with in-memory repositories; `config` replaces the
+  // ConfigService that AppModule validated from process.env at import time.
+  const createApp = async (
+    config?: ConfigService<Env, true>,
+  ): Promise<INestApplication> => {
     const ownedResourceTransfer: OwnedResourceTransfer = {
       name: 'test-resources',
       transfer: (from, to, tx) => {
@@ -175,7 +175,7 @@ describe('auth API (e2e)', () => {
         return Promise.resolve();
       },
     };
-    const moduleRef = await Test.createTestingModule({
+    let builder = Test.createTestingModule({
       imports: [AppModule, OwnedResourceTestModule],
     })
       .overrideProvider(DB_CONNECTION)
@@ -193,11 +193,35 @@ describe('auth API (e2e)', () => {
       .overrideProvider(CLOCK)
       .useValue(() => clock.now)
       .overrideProvider(OWNED_RESOURCE_TRANSFERS)
-      .useValue([ownedResourceTransfer])
-      .compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    setupApp(app);
-    await app.init();
+      .useValue([ownedResourceTransfer]);
+    if (config !== undefined) {
+      builder = builder.overrideProvider(ConfigService).useValue(config);
+    }
+    const moduleRef = await builder.compile();
+    const created = moduleRef.createNestApplication({ logger: false });
+    setupApp(created);
+    await created.init();
+    return created;
+  };
+
+  // The same env as this run (AUTH_FAKE_GOOGLE_VERIFIER from the vitest
+  // config included), only NODE_ENV differs.
+  const bootInDevelopment = async (): Promise<void> => {
+    await app.close();
+    app = await createApp(
+      new ConfigService<Env, true>(
+        validateEnv({ ...process.env, NODE_ENV: 'development' }),
+      ),
+    );
+  };
+
+  beforeEach(async () => {
+    clock = { now: new Date('2026-01-01T00:00:00Z') };
+    sessions = new InMemorySessionRepository();
+    users = new InMemoryUserRepository((id) => sessions.deleteAllForUser(id));
+    transferCalls = [];
+    resources.clear();
+    app = await createApp();
   });
 
   afterEach(async () => {
@@ -242,6 +266,25 @@ describe('auth API (e2e)', () => {
       expect(cookie).toContain('SameSite=Lax');
       expect(cookie).toContain('Path=/auth');
       expect(cookie).toContain('Max-Age=2592000');
+      expect(cookie).toContain('Secure');
+    });
+
+    describe('with NODE_ENV=development', () => {
+      beforeEach(bootInDevelopment);
+
+      it('PBI-1: a web guest gets the refresh cookie without Secure', async () => {
+        const response = await http()
+          .post('/auth/guest')
+          .set(WEB.name, WEB.value);
+
+        expect(response.status).toBe(201);
+        const cookie = refreshCookie(response.headers);
+        expect(cookie?.[0]).toMatch(/^refresh_token=[0-9a-f-]{36}\.[\w-]{43}$/);
+        expect(cookie).toContain('HttpOnly');
+        expect(cookie).toContain('SameSite=Lax');
+        expect(cookie).toContain('Path=/auth');
+        expect(cookie).not.toContain('Secure');
+      });
     });
   });
 
@@ -623,6 +666,29 @@ describe('auth API (e2e)', () => {
       expect(r2).not.toBe(r1);
       expect(r2).toMatch(/^[0-9a-f-]{36}\.[\w-]{43}$/);
       expect(refreshCookie(response.headers)).toContain('Max-Age=2592000');
+      expect(refreshCookie(response.headers)).toContain('Secure');
+    });
+
+    describe('with NODE_ENV=development', () => {
+      beforeEach(bootInDevelopment);
+
+      it('PBI-5: a web refresh sets the new cookie without Secure', async () => {
+        const guest = await http().post('/auth/guest').set(WEB.name, WEB.value);
+        const r1 = cookieValue(guest.headers);
+
+        const response = await http()
+          .post('/auth/refresh')
+          .set(WEB.name, WEB.value)
+          .set('Cookie', `refresh_token=${r1}`);
+
+        expect(response.status).toBe(200);
+        const r2 = cookieValue(response.headers);
+        expect(r2).not.toBe(r1);
+        const cookie = refreshCookie(response.headers);
+        expect(cookie).toContain('HttpOnly');
+        expect(cookie).toContain('Path=/auth');
+        expect(cookie).not.toContain('Secure');
+      });
     });
 
     it('PBI-5: { refreshToken: "not-a-token" } answers 401 REFRESH_TOKEN_INVALID', async () => {
