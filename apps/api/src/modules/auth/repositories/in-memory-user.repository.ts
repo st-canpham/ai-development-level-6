@@ -62,6 +62,41 @@ export class InMemoryUserRepository implements UserRepository {
     identity: GoogleIdentity,
     now: Date,
   ): Promise<UserRecord> {
+    this.assertSubFree(id, identity.sub);
+    return this.setGoogleProfile(id, identity, now);
+  }
+
+  async upgradeGuest(
+    guestId: string,
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    this.assertSubFree(guestId, identity.sub);
+    this.revokeSessions(guestId, now);
+    return this.setGoogleProfile(guestId, identity, now);
+  }
+
+  async mergeGuestInto(
+    guestId: string,
+    userId: string,
+    transfers: readonly OwnedResourceTransfer[],
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    this.assertSubFree(userId, identity.sub);
+    for (const transfer of transfers) {
+      await transfer.transfer(guestId, userId, null);
+    }
+    this.users.delete(guestId);
+    this.onDelete(guestId);
+    return this.setGoogleProfile(userId, identity, now);
+  }
+
+  private setGoogleProfile(
+    id: string,
+    identity: GoogleIdentity,
+    now: Date,
+  ): UserRecord {
     const user = this.users.get(id);
     if (user === undefined) {
       throw new Error(`user ${id} not found`);
@@ -76,32 +111,13 @@ export class InMemoryUserRepository implements UserRepository {
     return updated;
   }
 
-  upgradeGuest(
-    guestId: string,
-    identity: GoogleIdentity,
-    now: Date,
-  ): Promise<UserRecord> {
-    void guestId;
-    void identity;
-    void now;
-    void this.revokeSessions;
-    throw new Error('not implemented');
-  }
-
-  mergeGuestInto(
-    guestId: string,
-    userId: string,
-    transfers: readonly OwnedResourceTransfer[],
-    identity: GoogleIdentity,
-    now: Date,
-  ): Promise<UserRecord> {
-    void guestId;
-    void userId;
-    void transfers;
-    void identity;
-    void now;
-    void this.onDelete;
-    throw new Error('not implemented');
+  /** Like the unique `google_sub` index: `sub` may only belong to `id`. */
+  private assertSubFree(id: string, sub: string): void {
+    for (const user of this.users.values()) {
+      if (user.googleSub === sub && user.id !== id) {
+        throw new Error(`google sub ${sub} is linked to another user`);
+      }
+    }
   }
 
   private insert(fields: Omit<UserRecord, 'id'>): Promise<UserRecord> {
