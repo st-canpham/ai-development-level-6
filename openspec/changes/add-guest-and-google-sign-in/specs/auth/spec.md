@@ -2,13 +2,13 @@
 
 Identifies who is calling the API, as a guest who has not signed up or as a user signed in with Google, so every trip and other personal data has an owner that only that caller can reach, from the web app now and native mobile apps later.
 
+Token pair responses (PBI-1, PBI-2 and PBI-5) carry `accessToken`, `accessTokenExpiresIn` (seconds), `refreshTokenExpiresAt` (ISO 8601) and `user` (`id`, `role`, `email`, `displayName`, `avatarUrl`). The refresh token is sent in the body field `refreshToken`, except for requests with the header `X-Auth-Client: web`, where it is sent only as the cookie `refresh_token` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Secure` outside development) and the body has no `refreshToken`.
+
 ## ADDED Requirements
 
 ### Requirement: PBI-1 Guest session without sign-up
 
 WHEN a client calls `POST /auth/guest`, the system SHALL create a user with role `guest` and answer `201` with a token pair: an access token valid for 900 seconds and a refresh token valid for 30 days.
-
-Token pair responses (here and in PBI-2 and PBI-5) carry `accessToken`, `accessTokenExpiresIn` (seconds), `refreshTokenExpiresAt` (ISO 8601) and `user` (`id`, `role`, `email`, `displayName`, `avatarUrl`). The refresh token is sent in the body field `refreshToken`, except for requests with the header `X-Auth-Client: web`, where it is sent only as the cookie `refresh_token` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Secure` outside development) and the body has no `refreshToken`.
 
 #### Scenario: Guest gets a token pair
 
