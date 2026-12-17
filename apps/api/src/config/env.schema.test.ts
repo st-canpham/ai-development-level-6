@@ -3,14 +3,44 @@ import { validateEnv } from './env.schema';
 
 const SECRET_32 = 'x'.repeat(32);
 const CLIENT_ID = 'dev-client.apps.googleusercontent.com';
+const CLIENT_ID_REQUIRED =
+  'GOOGLE_OAUTH_CLIENT_ID is required unless AUTH_FAKE_GOOGLE_VERIFIER=true';
+const FAKE_NOT_IN_PRODUCTION =
+  'AUTH_FAKE_GOOGLE_VERIFIER=true is not allowed in production';
+const SECRET_REQUIRED = 'AUTH_JWT_SECRET is required in production';
+/** A local run with the explicit opt-in to the fake Google verifier. */
+const LOCAL = { AUTH_FAKE_GOOGLE_VERIFIER: 'true' };
+
+const errorMessageOf = (config: Record<string, unknown>): string => {
+  try {
+    validateEnv(config);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return 'no error';
+};
 
 describe('validateEnv', () => {
-  it('fills defaults for a local run', () => {
-    expect(validateEnv({})).toEqual({
+  it('fills defaults for a local run with the fake Google verifier', () => {
+    expect(validateEnv(LOCAL)).toEqual({
       NODE_ENV: 'development',
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:3000',
       DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      AUTH_FAKE_GOOGLE_VERIFIER: true,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+    });
+  });
+
+  it('fills defaults for a local run with a Google client ID', () => {
+    expect(validateEnv({ GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID })).toEqual({
+      NODE_ENV: 'development',
+      PORT: 3001,
+      CORS_ORIGIN: 'http://localhost:3000',
+      DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+      AUTH_FAKE_GOOGLE_VERIFIER: false,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
     });
@@ -37,6 +67,7 @@ describe('validateEnv', () => {
       GOOGLE_MAPS_API_KEY: 'k',
       AUTH_JWT_SECRET: SECRET_32,
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+      AUTH_FAKE_GOOGLE_VERIFIER: false,
       ACCESS_TOKEN_TTL_SECONDS: 60,
       REFRESH_TOKEN_TTL_DAYS: 7,
     });
@@ -50,17 +81,38 @@ describe('validateEnv', () => {
         AUTH_JWT_SECRET: SECRET_32,
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
       }),
-    ).toMatchObject({
+    ).toEqual({
       NODE_ENV: 'production',
       PORT: 1,
+      CORS_ORIGIN: 'http://localhost:3000',
+      DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
       AUTH_JWT_SECRET: SECRET_32,
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+      AUTH_FAKE_GOOGLE_VERIFIER: false,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+    });
+  });
+
+  it("accepts production with AUTH_FAKE_GOOGLE_VERIFIER: 'false'", () => {
+    expect(
+      validateEnv({
+        NODE_ENV: 'production',
+        AUTH_JWT_SECRET: SECRET_32,
+        GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+        AUTH_FAKE_GOOGLE_VERIFIER: 'false',
+      }),
+    ).toMatchObject({
+      NODE_ENV: 'production',
+      GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+      AUTH_FAKE_GOOGLE_VERIFIER: false,
     });
   });
 
   it('accepts the smallest TTLs (1 second, 1 day)', () => {
     expect(
       validateEnv({
+        ...LOCAL,
         ACCESS_TOKEN_TTL_SECONDS: '1',
         REFRESH_TOKEN_TTL_DAYS: '1',
       }),
@@ -68,38 +120,34 @@ describe('validateEnv', () => {
   });
 
   it('accepts an AUTH_JWT_SECRET of 32 characters outside production', () => {
-    expect(validateEnv({ AUTH_JWT_SECRET: SECRET_32 })).toMatchObject({
-      AUTH_JWT_SECRET: SECRET_32,
-    });
+    expect(validateEnv({ ...LOCAL, AUTH_JWT_SECRET: SECRET_32 })).toMatchObject(
+      { AUTH_JWT_SECRET: SECRET_32 },
+    );
   });
 
-  it.each([
-    [
-      'production without AUTH_JWT_SECRET',
-      'AUTH_JWT_SECRET',
-      {
+  it('rejects production without AUTH_JWT_SECRET and names the variable', () => {
+    expect(() =>
+      validateEnv({
         NODE_ENV: 'production',
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
-      },
-    ],
-    [
-      'production without GOOGLE_OAUTH_CLIENT_ID',
-      'GOOGLE_OAUTH_CLIENT_ID',
-      {
-        NODE_ENV: 'production',
-        AUTH_JWT_SECRET: SECRET_32,
-      },
-    ],
-  ])('rejects %s and names the variable', (_label, key, config) => {
-    expect(() => validateEnv(config)).toThrow(
-      `${key} is required in production`,
-    );
+      }),
+    ).toThrow(SECRET_REQUIRED);
   });
 
-  it('rejects production without any auth value', () => {
-    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
-      /AUTH_JWT_SECRET is required in production[\s\S]*GOOGLE_OAUTH_CLIENT_ID is required in production/,
-    );
+  it('rejects production without GOOGLE_OAUTH_CLIENT_ID and names the variable', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        AUTH_JWT_SECRET: SECRET_32,
+      }),
+    ).toThrow(CLIENT_ID_REQUIRED);
+  });
+
+  it('rejects production without any auth value and names both variables', () => {
+    const message = errorMessageOf({ NODE_ENV: 'production' });
+
+    expect(message).toContain(SECRET_REQUIRED);
+    expect(message).toContain(CLIENT_ID_REQUIRED);
   });
 
   it.each([
@@ -112,11 +160,18 @@ describe('validateEnv', () => {
     { CORS_ORIGIN: 3000 },
     { GOOGLE_MAPS_API_KEY: 123 },
     { AUTH_JWT_SECRET: 'x'.repeat(31) },
-    { GOOGLE_OAUTH_CLIENT_ID: '' },
     { ACCESS_TOKEN_TTL_SECONDS: '0' },
     { ACCESS_TOKEN_TTL_SECONDS: '900.5' },
     { REFRESH_TOKEN_TTL_DAYS: '0' },
     { REFRESH_TOKEN_TTL_DAYS: '-30' },
+  ])('rejects %o on a local run with the fake verifier', (config) => {
+    expect(() => validateEnv({ ...LOCAL, ...config })).toThrow(
+      /^Invalid environment variables: /,
+    );
+  });
+
+  it.each([
+    { GOOGLE_OAUTH_CLIENT_ID: '' },
     {
       NODE_ENV: 'production',
       AUTH_JWT_SECRET: 'x'.repeat(31),
@@ -125,6 +180,136 @@ describe('validateEnv', () => {
   ])('rejects %o', (config) => {
     expect(() => validateEnv(config)).toThrow(
       /^Invalid environment variables: /,
+    );
+  });
+
+  describe('PBI-2 fake Google verifier only on explicit opt-in', () => {
+    it.each(['1', 'yes', 'TRUE', ''])(
+      'PBI-2: rejects AUTH_FAKE_GOOGLE_VERIFIER=%j',
+      (value) => {
+        const message = errorMessageOf({
+          GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+          AUTH_FAKE_GOOGLE_VERIFIER: value,
+        });
+
+        expect(message).toMatch(/^Invalid environment variables: /);
+        expect(message).toContain('AUTH_FAKE_GOOGLE_VERIFIER');
+      },
+    );
+
+    it("PBI-2: parses AUTH_FAKE_GOOGLE_VERIFIER 'false' to false", () => {
+      expect(
+        validateEnv({
+          GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+          AUTH_FAKE_GOOGLE_VERIFIER: 'false',
+        }),
+      ).toMatchObject({ AUTH_FAKE_GOOGLE_VERIFIER: false });
+    });
+
+    it.each([
+      ['development', { NODE_ENV: 'development' }],
+      ['test', { NODE_ENV: 'test' }],
+      ['production', { NODE_ENV: 'production', AUTH_JWT_SECRET: SECRET_32 }],
+      ['unset NODE_ENV', {}],
+    ])(
+      'PBI-2: rejects %s without the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
+      (_label, config) => {
+        expect(() => validateEnv(config)).toThrow(CLIENT_ID_REQUIRED);
+      },
+    );
+
+    it.each([
+      ['development', { NODE_ENV: 'development' }],
+      ['test', { NODE_ENV: 'test' }],
+      ['production', { NODE_ENV: 'production', AUTH_JWT_SECRET: SECRET_32 }],
+      ['unset NODE_ENV', {}],
+    ])(
+      "PBI-2: rejects %s with AUTH_FAKE_GOOGLE_VERIFIER 'false' and without GOOGLE_OAUTH_CLIENT_ID",
+      (_label, config) => {
+        expect(() =>
+          validateEnv({ ...config, AUTH_FAKE_GOOGLE_VERIFIER: 'false' }),
+        ).toThrow(CLIENT_ID_REQUIRED);
+      },
+    );
+
+    it.each([
+      ['development', 'development', { NODE_ENV: 'development' }],
+      ['test', 'test', { NODE_ENV: 'test' }],
+      ['unset NODE_ENV', 'development', {}],
+    ])(
+      'PBI-2: accepts %s with the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
+      (_label, nodeEnv, config) => {
+        const env = validateEnv({ ...config, ...LOCAL });
+
+        expect(env.NODE_ENV).toBe(nodeEnv);
+        expect(env.AUTH_FAKE_GOOGLE_VERIFIER).toBe(true);
+        expect(env.GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
+      },
+    );
+
+    it('PBI-2: accepts the opt-in together with a client ID in development', () => {
+      expect(
+        validateEnv({
+          NODE_ENV: 'development',
+          GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+          ...LOCAL,
+        }),
+      ).toMatchObject({
+        NODE_ENV: 'development',
+        GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+        AUTH_FAKE_GOOGLE_VERIFIER: true,
+      });
+    });
+
+    it('PBI-2: rejects the opt-in in production with the secret and client ID', () => {
+      const message = errorMessageOf({
+        NODE_ENV: 'production',
+        AUTH_JWT_SECRET: SECRET_32,
+        GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+        ...LOCAL,
+      });
+
+      expect(message).toMatch(/^Invalid environment variables: /);
+      expect(message).toContain(FAKE_NOT_IN_PRODUCTION);
+      expect(message).not.toContain(SECRET_REQUIRED);
+      expect(message).not.toContain(CLIENT_ID_REQUIRED);
+    });
+
+    it('PBI-2: rejects the opt-in in production without the client ID', () => {
+      const message = errorMessageOf({
+        NODE_ENV: 'production',
+        AUTH_JWT_SECRET: SECRET_32,
+        ...LOCAL,
+      });
+
+      expect(message).toContain(FAKE_NOT_IN_PRODUCTION);
+      expect(message).not.toContain(SECRET_REQUIRED);
+    });
+
+    it('PBI-2: still requires AUTH_JWT_SECRET in production next to the opt-in error', () => {
+      const message = errorMessageOf({
+        NODE_ENV: 'production',
+        GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+        ...LOCAL,
+      });
+
+      expect(message).toContain(FAKE_NOT_IN_PRODUCTION);
+      expect(message).toContain(SECRET_REQUIRED);
+    });
+
+    it.each([
+      ['development', { NODE_ENV: 'development' }],
+      ['test', { NODE_ENV: 'test' }],
+    ])(
+      'PBI-2: does not report the production-only errors in %s',
+      (_label, config) => {
+        const message = errorMessageOf({ ...config, PORT: '0', ...LOCAL });
+
+        expect(message).toMatch(/^Invalid environment variables: /);
+        expect(message).not.toContain(FAKE_NOT_IN_PRODUCTION);
+        expect(message).not.toContain(SECRET_REQUIRED);
+        expect(message).not.toContain(CLIENT_ID_REQUIRED);
+      },
     );
   });
 });
