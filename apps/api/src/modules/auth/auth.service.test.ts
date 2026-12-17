@@ -1,0 +1,525 @@
+import { HttpException } from '@nestjs/common';
+import { parseRefreshToken, type GoogleIdentity } from '@travel/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  FakeGoogleIdTokenVerifier,
+  fakeGoogleIdToken,
+} from '../../providers/google-identity/fake-google-id-token-verifier';
+import type { AuthConfig, AuthPrincipal } from './auth.interface';
+import { AuthService } from './auth.service';
+import { InMemorySessionRepository } from './repositories/in-memory-session.repository';
+import { InMemoryUserRepository } from './repositories/in-memory-user.repository';
+import type { OwnedResourceTransfer } from './repositories/owned-resource-transfer.interface';
+import { TokenService } from './token.service';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const KEY = new TextEncoder().encode('k'.repeat(32));
+const CONFIG: AuthConfig = {
+  accessTokenTtlSeconds: 900,
+  refreshTokenTtlDays: 30,
+  secureCookie: false,
+};
+const AN: GoogleIdentity = {
+  sub: 'g-100',
+  email: 'an@example.com',
+  emailVerified: true,
+  name: 'An Nguyen',
+  picture: 'https://lh3.googleusercontent.com/a/an.png',
+};
+const BA: GoogleIdentity = {
+  sub: 'g-300',
+  email: 'ba@example.com',
+  emailVerified: true,
+  name: 'Ba Tran',
+  picture: null,
+};
+
+const rejection = async (
+  run: () => Promise<unknown>,
+): Promise<{ status: number; body: unknown }> => {
+  const error = await Promise.resolve()
+    .then(run)
+    .then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+  if (!(error instanceof HttpException)) {
+    throw new Error(`expected an HttpException, got ${String(error)}`, {
+      cause: error,
+    });
+  }
+  return { status: error.getStatus(), body: error.getResponse() };
+};
+
+const unauthorized = (code: string) => ({
+  status: 401,
+  body: expect.objectContaining({ statusCode: 401, code }),
+});
+
+describe('AuthService', () => {
+  let now: Date;
+  let sessions: InMemorySessionRepository;
+  let users: InMemoryUserRepository;
+  let transferCalls: unknown[][];
+  let tokens: TokenService;
+  let service: AuthService;
+
+  const principalOf = async (accessToken: string): Promise<AuthPrincipal> => {
+    const check = await tokens.verifyAccessToken(accessToken);
+    if (!check.ok) {
+      throw new Error(`access token rejected: ${check.code}`);
+    }
+    return check.principal;
+  };
+  const sessionIdOf = (refreshToken: string): string => {
+    const parsed = parseRefreshToken(refreshToken);
+    if (parsed === null) {
+      throw new Error(`not a refresh token: ${refreshToken}`);
+    }
+    return parsed.sessionId;
+  };
+
+  beforeEach(() => {
+    now = new Date('2026-01-01T00:00:00Z');
+    const clock = () => now;
+    let call = 0;
+    const randomBytes = (size: number): Uint8Array => {
+      call += 1;
+      return new Uint8Array(size).fill(call);
+    };
+    sessions = new InMemorySessionRepository();
+    users = new InMemoryUserRepository((id) => sessions.deleteAllForUser(id));
+    transferCalls = [];
+    const transfer: OwnedResourceTransfer = {
+      name: 'trips',
+      transfer: (from, to, tx) => {
+        transferCalls.push([from, to, tx]);
+        return Promise.resolve();
+      },
+    };
+    tokens = new TokenService(KEY, CONFIG, clock, randomBytes);
+    service = new AuthService(
+      users,
+      sessions,
+      [transfer],
+      new FakeGoogleIdTokenVerifier(),
+      CONFIG,
+      clock,
+      tokens,
+    );
+  });
+
+  describe('PBI-1 guest session without sign-up', () => {
+    it('PBI-1: a guest at 2026-01-01T00:00:00Z gets 900 s and 2026-01-31T00:00:00.000Z', async () => {
+      const pair = await service.startGuest();
+
+      expect(pair).toEqual({
+        accessToken: expect.any(String),
+        accessTokenExpiresIn: 900,
+        refreshToken: expect.any(String),
+        refreshTokenExpiresAt: new Date('2026-01-31T00:00:00.000Z'),
+        user: {
+          id: expect.stringMatching(UUID),
+          role: 'guest',
+          email: null,
+          displayName: null,
+          avatarUrl: null,
+        },
+      });
+      expect(users.users.get(pair.user.id)?.role).toBe('guest');
+    });
+
+    it('PBI-1: stores only the sha256 of the refresh secret, expiring in 30 days', async () => {
+      const pair = await service.startGuest();
+      const parsed = parseRefreshToken(pair.refreshToken);
+
+      expect(parsed).not.toBeNull();
+      await expect(
+        sessions.findById(parsed?.sessionId ?? ''),
+      ).resolves.toMatchObject({
+        userId: pair.user.id,
+        refreshTokenHash: tokens.hashRefreshSecret(parsed?.secret ?? ''),
+        expiresAt: new Date('2026-01-31T00:00:00Z'),
+        revokedAt: null,
+      });
+    });
+
+    it('PBI-1: the access token names the guest and its session', async () => {
+      const pair = await service.startGuest();
+
+      await expect(principalOf(pair.accessToken)).resolves.toEqual({
+        userId: pair.user.id,
+        role: 'guest',
+        sessionId: sessionIdOf(pair.refreshToken),
+      });
+    });
+
+    it('PBI-1: two guests are two users', async () => {
+      const first = await service.startGuest();
+      const second = await service.startGuest();
+
+      expect(first.user.id).not.toBe(second.user.id);
+      expect(first.refreshToken).not.toBe(second.refreshToken);
+      expect(users.users.size).toBe(2);
+    });
+  });
+
+  describe('PBI-2 Google sign-in creates or reuses a user', () => {
+    it('PBI-2: the first sign-in for g-100 creates a user', async () => {
+      const pair = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+
+      expect(pair).toEqual({
+        accessToken: expect.any(String),
+        accessTokenExpiresIn: 900,
+        refreshToken: expect.any(String),
+        refreshTokenExpiresAt: new Date('2026-01-31T00:00:00.000Z'),
+        user: {
+          id: expect.stringMatching(UUID),
+          role: 'user',
+          email: 'an@example.com',
+          displayName: 'An Nguyen',
+          avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+        },
+      });
+      await expect(principalOf(pair.accessToken)).resolves.toEqual({
+        userId: pair.user.id,
+        role: 'user',
+        sessionId: sessionIdOf(pair.refreshToken),
+      });
+    });
+
+    it('PBI-2: a later sign-in reuses U1 and updates the name to "An N."', async () => {
+      const first = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      now = new Date('2026-01-05T00:00:00Z');
+
+      const later = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, name: 'An N.' }),
+        null,
+      );
+
+      expect(later.user).toEqual({ ...first.user, displayName: 'An N.' });
+      const linked = [...users.users.values()].filter(
+        (user) => user.googleSub === 'g-100',
+      );
+      expect(linked).toHaveLength(1);
+      expect(users.users.size).toBe(1);
+    });
+
+    it('PBI-2: an unverified email is rejected with GOOGLE_EMAIL_NOT_VERIFIED and creates no user', async () => {
+      expect(
+        await rejection(() =>
+          service.signInWithGoogle(
+            fakeGoogleIdToken({ ...AN, emailVerified: false }),
+            null,
+          ),
+        ),
+      ).toEqual(unauthorized('GOOGLE_EMAIL_NOT_VERIFIED'));
+      expect(users.users.size).toBe(0);
+      expect(sessions.sessions.size).toBe(0);
+    });
+
+    it('PBI-2: an invalid ID token is rejected with GOOGLE_TOKEN_INVALID and creates no user', async () => {
+      expect(
+        await rejection(() => service.signInWithGoogle('garbage', null)),
+      ).toEqual(unauthorized('GOOGLE_TOKEN_INVALID'));
+      expect(users.users.size).toBe(0);
+      expect(sessions.sessions.size).toBe(0);
+    });
+
+    it('PBI-2: an unverified email from a guest leaves the guest as it was', async () => {
+      const guest = await service.startGuest();
+      const caller = await principalOf(guest.accessToken);
+
+      expect(
+        await rejection(() =>
+          service.signInWithGoogle(
+            fakeGoogleIdToken({ ...AN, emailVerified: false }),
+            caller,
+          ),
+        ),
+      ).toEqual(unauthorized('GOOGLE_EMAIL_NOT_VERIFIED'));
+      expect(users.users.get(guest.user.id)?.role).toBe('guest');
+      expect(transferCalls).toEqual([]);
+      await expect(service.refresh(guest.refreshToken)).resolves.toMatchObject({
+        user: { id: guest.user.id },
+      });
+    });
+  });
+
+  describe('PBI-3 guest data moves to the signed-in account', () => {
+    it('PBI-3: guest G1 signing in to new account g-200 keeps its id and becomes a user', async () => {
+      const g1 = await service.startGuest();
+      const caller = await principalOf(g1.accessToken);
+      now = new Date('2026-01-02T00:00:00Z');
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+        caller,
+      );
+
+      expect(pair.user).toEqual({
+        id: g1.user.id,
+        role: 'user',
+        email: 'an@example.com',
+        displayName: 'An Nguyen',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      });
+      expect(users.users.size).toBe(1);
+      expect(users.users.get(g1.user.id)?.googleSub).toBe('g-200');
+      expect(transferCalls).toEqual([]);
+      expect(pair.refreshTokenExpiresAt).toEqual(
+        new Date('2026-02-01T00:00:00Z'),
+      );
+    });
+
+    it('PBI-3: the upgraded guest session R1 is ended, the new one works', async () => {
+      const g1 = await service.startGuest();
+      const caller = await principalOf(g1.accessToken);
+      now = new Date('2026-01-02T00:00:00Z');
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken({ ...AN, sub: 'g-200' }),
+        caller,
+      );
+
+      expect(await rejection(() => service.refresh(g1.refreshToken))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+      await expect(
+        sessions.findById(sessionIdOf(g1.refreshToken)),
+      ).resolves.toMatchObject({ revokedAt: new Date('2026-01-02T00:00:00Z') });
+      expect(sessionIdOf(pair.refreshToken)).not.toBe(
+        sessionIdOf(g1.refreshToken),
+      );
+      await expect(principalOf(pair.accessToken)).resolves.toEqual({
+        userId: g1.user.id,
+        role: 'user',
+        sessionId: sessionIdOf(pair.refreshToken),
+      });
+      await expect(service.refresh(pair.refreshToken)).resolves.toMatchObject({
+        user: { id: g1.user.id, role: 'user' },
+      });
+    });
+
+    it('PBI-3: guest G2 signing in to g-100 (user U1) moves its data to U1 and is deleted', async () => {
+      const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const g2 = await service.startGuest();
+      const caller = await principalOf(g2.accessToken);
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken(AN),
+        caller,
+      );
+
+      expect(pair.user).toEqual(u1.user);
+      expect(transferCalls).toEqual([[g2.user.id, u1.user.id, null]]);
+      await expect(users.findById(g2.user.id)).resolves.toBeNull();
+      expect(users.users.size).toBe(1);
+    });
+
+    it('PBI-3: after the transfer, G2 refresh and profile are rejected', async () => {
+      await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const g2 = await service.startGuest();
+      const caller = await principalOf(g2.accessToken);
+
+      await service.signInWithGoogle(fakeGoogleIdToken(AN), caller);
+
+      expect(await rejection(() => service.refresh(g2.refreshToken))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+      expect(await rejection(() => service.getProfile(caller))).toEqual(
+        unauthorized('AUTH_TOKEN_INVALID'),
+      );
+    });
+
+    it('PBI-3: a signed-in user U1 signing in to g-300 (U3) gets U3 and merges nothing', async () => {
+      const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const u3 = await service.signInWithGoogle(fakeGoogleIdToken(BA), null);
+      const u1Before = users.users.get(u1.user.id);
+      const caller = await principalOf(u1.accessToken);
+
+      const pair = await service.signInWithGoogle(
+        fakeGoogleIdToken(BA),
+        caller,
+      );
+
+      expect(pair.user).toEqual(u3.user);
+      expect(transferCalls).toEqual([]);
+      expect(users.users.get(u1.user.id)).toEqual(u1Before);
+      expect(users.users.size).toBe(2);
+      await expect(service.refresh(u1.refreshToken)).resolves.toMatchObject({
+        user: { id: u1.user.id },
+      });
+    });
+  });
+
+  describe('PBI-4 current user profile', () => {
+    it('PBI-4: U1 gets its profile', async () => {
+      const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+
+      await expect(
+        service.getProfile(await principalOf(u1.accessToken)),
+      ).resolves.toEqual({
+        id: u1.user.id,
+        role: 'user',
+        email: 'an@example.com',
+        displayName: 'An Nguyen',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/an.png',
+      });
+    });
+
+    it('PBI-4: a guest gets its profile', async () => {
+      const guest = await service.startGuest();
+
+      await expect(
+        service.getProfile(await principalOf(guest.accessToken)),
+      ).resolves.toEqual(guest.user);
+    });
+
+    it('PBI-4: a principal of a user that does not exist is AUTH_TOKEN_INVALID', async () => {
+      expect(
+        await rejection(() =>
+          service.getProfile({
+            userId: '0b0e5d0a-4f6e-4c1e-9a7b-2f3c4d5e6f70',
+            role: 'guest',
+            sessionId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          }),
+        ),
+      ).toEqual(unauthorized('AUTH_TOKEN_INVALID'));
+    });
+  });
+
+  describe('PBI-5 refresh token rotation', () => {
+    it('PBI-5: R1 refreshed at 2026-01-10 gives R2 expiring 2026-02-09T00:00:00.000Z', async () => {
+      const first = await service.startGuest();
+      now = new Date('2026-01-10T00:00:00Z');
+
+      const second = await service.refresh(first.refreshToken);
+
+      expect(second).toEqual({
+        accessToken: expect.any(String),
+        accessTokenExpiresIn: 900,
+        refreshToken: expect.any(String),
+        refreshTokenExpiresAt: new Date('2026-02-09T00:00:00.000Z'),
+        user: first.user,
+      });
+      expect(second.refreshToken).not.toBe(first.refreshToken);
+      expect(second.accessToken).not.toBe(first.accessToken);
+      expect(sessionIdOf(second.refreshToken)).toBe(
+        sessionIdOf(first.refreshToken),
+      );
+      await expect(
+        sessions.findById(sessionIdOf(first.refreshToken)),
+      ).resolves.toMatchObject({
+        expiresAt: new Date('2026-02-09T00:00:00Z'),
+        revokedAt: null,
+      });
+    });
+
+    it('PBI-5: reusing rotated R1 ends the session, so R2 fails too', async () => {
+      const first = await service.startGuest();
+      now = new Date('2026-01-10T00:00:00Z');
+      const second = await service.refresh(first.refreshToken);
+
+      expect(
+        await rejection(() => service.refresh(first.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+      expect(
+        await rejection(() => service.refresh(second.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+      await expect(
+        sessions.findById(sessionIdOf(first.refreshToken)),
+      ).resolves.toMatchObject({ revokedAt: now });
+    });
+
+    it('PBI-5: a token issued 2026-01-01 still works at 2026-01-30T23:59:59Z', async () => {
+      const first = await service.startGuest();
+      now = new Date('2026-01-30T23:59:59Z');
+
+      await expect(service.refresh(first.refreshToken)).resolves.toMatchObject({
+        refreshTokenExpiresAt: new Date('2026-03-01T23:59:59.000Z'),
+      });
+    });
+
+    it('PBI-5: a token issued 2026-01-01 fails at 2026-01-31T00:00:00Z', async () => {
+      const first = await service.startGuest();
+      now = new Date('2026-01-31T00:00:00Z');
+
+      expect(
+        await rejection(() => service.refresh(first.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+    });
+
+    it.each([
+      ['not-a-token', 'not-a-token'],
+      ['no token', undefined],
+      [
+        'a well-formed token of an unknown session',
+        'a0000000-0000-4000-8000-0000000000ff.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
+      ],
+    ])('PBI-5: %s is REFRESH_TOKEN_INVALID', async (_label, token) => {
+      await service.startGuest();
+
+      expect(await rejection(() => service.refresh(token))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+    });
+
+    it('PBI-5: a wrong secret for a known session is a reuse and ends that session', async () => {
+      const first = await service.startGuest();
+      const forged = `${sessionIdOf(first.refreshToken)}.${'A'.repeat(42)}E`;
+
+      expect(await rejection(() => service.refresh(forged))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+      expect(
+        await rejection(() => service.refresh(first.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+    });
+  });
+
+  describe('PBI-6 sign-out ends the session', () => {
+    it('PBI-6: refresh with R1 fails after logout with R1', async () => {
+      const first = await service.startGuest();
+
+      await expect(service.logout(first.refreshToken)).resolves.toBeUndefined();
+
+      expect(
+        await rejection(() => service.refresh(first.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+      await expect(
+        sessions.findById(sessionIdOf(first.refreshToken)),
+      ).resolves.toMatchObject({ revokedAt: now });
+    });
+
+    it.each([
+      ['not-a-token', 'not-a-token'],
+      ['no token', undefined],
+      [
+        'a well-formed token of an unknown session',
+        'a0000000-0000-4000-8000-0000000000ff.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
+      ],
+    ])('PBI-6: logout with %s succeeds', async (_label, token) => {
+      await expect(service.logout(token)).resolves.toBeUndefined();
+    });
+
+    it('PBI-6: signing out twice succeeds', async () => {
+      const first = await service.startGuest();
+
+      await service.logout(first.refreshToken);
+
+      await expect(service.logout(first.refreshToken)).resolves.toBeUndefined();
+    });
+
+    it('PBI-6: U1 signing out with R1 keeps device S1 signed in', async () => {
+      const r1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+      const s1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
+
+      await service.logout(r1.refreshToken);
+
+      await expect(service.refresh(s1.refreshToken)).resolves.toMatchObject({
+        user: { id: r1.user.id },
+      });
+    });
+  });
+});

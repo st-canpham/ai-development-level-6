@@ -13,13 +13,71 @@
 
 ## 3. Red tests (test-writer subagent, test files only)
 
-- [ ] 3.1 Write tests citing PBI-1..PBI-7: core unit tests (`refreshTokenExpiry`, `evaluateRefresh`, `planGuestMerge`, `checkOwnership` with exact boundaries 2026-01-30T23:59:59Z / 2026-01-31T00:00:00Z), api service tests with in-memory repositories and the fake verifier, e2e tests `apps/api/test/auth.e2e.test.ts` booting `AppModule` through `setupApp()` (fixed clock 10:14:59 / 10:15:00, `X-Auth-Client: web` cookie cases), Drizzle repository tests on PGlite, shared schema tests; plus an unchanged-behavior test that `GET /health` needs no token. Verify every test fails at an assertion or at `not implemented`, and paste the red vitest summary below.
-- [ ] 3.2 Commit (`test(auth): PBI-1..PBI-7 failing tests`) with test files and this `tasks.md` only; do not push.
+- [x] 3.1 Write tests citing PBI-1..PBI-7: core unit tests (`refreshTokenExpiry`, `evaluateRefresh`, `planGuestMerge`, `checkOwnership` with exact boundaries 2026-01-30T23:59:59Z / 2026-01-31T00:00:00Z), api service tests with in-memory repositories and the fake verifier, e2e tests `apps/api/test/auth.e2e.test.ts` booting `AppModule` through `setupApp()` (fixed clock 10:14:59 / 10:15:00, `X-Auth-Client: web` cookie cases), Drizzle repository tests on PGlite, shared schema tests; plus an unchanged-behavior test that `GET /health` needs no token. Verify every test fails at an assertion or at `not implemented`, and paste the red vitest summary below.
+- [x] 3.2 Commit (`test(auth): PBI-1..PBI-7 failing tests`) with test files and this `tasks.md` only; do not push.
 
 Red summary:
 
 ```
-(pasted by the test-writer)
+packages/core  (pnpm --filter @travel/core exec vitest run)
+ Test Files  2 failed (2)
+      Tests  60 failed (60)
+ ❯ src/auth/session.test.ts  (45 tests | 45 failed)
+ ❯ src/auth/identity.test.ts (15 tests | 15 failed)
+ × PBI-1 PBI-5 refresh token expiry > PBI-1: a token issued at 2026-01-01T00:00:00Z with 30 days expires at 2026-01-31T00:00:00.000Z
+   Error: not implemented  (refreshTokenExpiry src/auth/session.ts:17)
+ × PBI-5 refresh token format > PBI-5: rejects a 44-character secret
+   Error: not implemented  (parseRefreshToken src/auth/session.ts:28)
+ × PBI-5 refresh decision > PBI-5: rejects as expired exactly at expiresAt (2026-01-31T00:00:00Z)
+   Error: not implemented  (evaluateRefresh src/auth/session.ts:39)
+ × PBI-3 guest merge plan > PBI-3: a guest G2 signing in to the account of U1 transfers to U1
+   Error: not implemented  (planGuestMerge src/auth/identity.ts:27)
+ × PBI-7 owner-only access > PBI-7: guest G1 gets RESOURCE_NOT_FOUND for a resource of guest G2
+   Error: not implemented  (checkOwnership src/auth/identity.ts:37)
+
+apps/api  (pnpm --filter @travel/api exec vitest run)
+ Test Files  11 failed | 4 passed (15)
+      Tests  191 failed | 42 passed (233)
+ ❯ src/modules/auth/token.service.test.ts                                (22 | 22 failed)
+ ❯ src/modules/auth/auth-errors.test.ts                                  ( 7 |  7 failed)
+ ❯ src/modules/auth/ownership.test.ts                                    ( 3 |  3 failed)
+ ❯ src/modules/auth/auth-transport.test.ts                               (15 | 15 failed)
+ ❯ src/modules/auth/auth.service.test.ts                                 (31 | 31 failed)
+ ❯ src/modules/auth/repositories/in-memory-user.repository.test.ts       (11 | 11 failed)
+ ❯ src/modules/auth/repositories/in-memory-session.repository.test.ts    ( 9 |  9 failed)
+ ❯ src/modules/auth/repositories/drizzle-repositories.test.ts (PGlite)   (17 | 17 failed)
+ ❯ src/providers/google-identity/fake-google-id-token-verifier.test.ts   (23 | 23 failed)
+ ❯ src/providers/google-identity/jose-google-id-token-verifier.test.ts   (16 | 16 failed)
+ ❯ test/auth.e2e.test.ts                                                 (39 | 37 failed)
+ × TokenService > PBI-4: a token issued at 10:00:00 is expired at 10:15:00
+   Error: not implemented  (TokenService.signAccessToken)
+ × PBI-7 resource not found response > PBI-7: RESOURCE_NOT_FOUND is a 404 with message "Resource not found"
+   Error: not implemented  (authError)
+ × auth transport > sendTokens > PBI-1: a web client gets the refresh token only as an HttpOnly cookie
+   AssertionError: expected 500 to be 200
+ × AuthService > PBI-3: guest G2 signing in to g-100 (user U1) moves its data to U1 and is deleted
+   Error: not implemented  (InMemoryUserRepository.createFromGoogle)
+ × DrizzleUserRepository on PGlite > PBI-3: mergeGuestInto runs transfers in the transaction, then deletes the guest and its sessions
+   Error: not implemented  (DrizzleUserRepository.createGuest)
+ × Google ID token verifier (jose) > PBI-2: rejects an audience other than this client ID
+   Error: not implemented  (JoseGoogleIdTokenVerifier.verify)
+ × auth API (e2e) > PBI-2: the body {} answers 400
+   AssertionError: expected 500 to be 400
+ × auth API (e2e) > PBI-4: a token issued at 10:00:00 answers 200 at 10:14:59 and 401 AUTH_TOKEN_EXPIRED at 10:15:00
+   AssertionError: expected 500 to be 201
+ × auth API (e2e) > PBI-5: no body and no cookie answers 401 REFRESH_TOKEN_INVALID
+   AssertionError: expected 400 to be 401   (the global ZodValidationPipe rejects a missing body today)
+ × auth API (e2e) > PBI-6: a web logout answers 204 and clears the cookie (Max-Age=0, Path=/auth)
+   Error: no refresh_token cookie
+ × auth API (e2e) > PBI-7: guest G1 requesting a resource of guest G2 gets 404 RESOURCE_NOT_FOUND
+   AssertionError: expected 500 to be 201
+
+Expected green (declarative or unchanged behavior):
+ ✓ packages/shared/src/schemas/auth.schema.test.ts  (55 shared tests pass, 3 files incl. geo/health)
+ ✓ apps/api/src/config/env.schema.test.ts           (23, updated for the auth env vars)
+ ✓ apps/api/test/auth.e2e.test.ts > unchanged behavior > GET /health needs no access token
+ ✓ apps/api/test/auth.e2e.test.ts > unchanged behavior > CORS allows credentials for the configured web origin only
+ ✓ existing: health.service.test.ts, health.e2e.test.ts, fake-map.provider.test.ts
 ```
 
 ## 4. Implementation (implementer subagent, source files only)
