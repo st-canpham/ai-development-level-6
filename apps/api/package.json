@@ -2,7 +2,7 @@
   "name": "@travel/api",
   "private": true,
   "version": "0.0.1",
-  "description": "NestJS API: business use cases, auth, Goong integration",
+  "description": "NestJS API: business use cases, auth, Google Maps integration",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",

@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CircleAlert } from 'lucide-react';
-import { environment } from '@config/environment';
 import {
-  DEFAULT_MAP_CENTER,
-  DEFAULT_MAP_ZOOM,
-  GOONG_STYLE_URL,
-} from '@config/map';
+  APILoadingStatus,
+  APIProvider,
+  Map as GoogleMap,
+  useApiLoadingStatus,
+} from '@vis.gl/react-google-maps';
+import { environment } from '@config/environment';
+import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '@config/map';
 import { Alert, AlertDescription } from '@shared/components/ui/alert';
-import '@goongmaps/goong-js/dist/goong-js.css';
 
 interface MapNoticeProps {
   message: string;
@@ -23,53 +24,51 @@ const MapNotice = ({ message }: MapNoticeProps) => (
   </Alert>
 );
 
-export const TravelMap = () => {
+const FAILED_STATUSES: string[] = [
+  APILoadingStatus.FAILED,
+  APILoadingStatus.AUTH_FAILURE,
+];
+
+// Google calls this global when it rejects the key (invalid, wrong referrer,
+// API not enabled); the library only reports a script that fails to load.
+const AUTH_FAILURE_CALLBACK = 'gm_authFailure';
+type WindowWithAuthFailure = Window &
+  Partial<Record<typeof AUTH_FAILURE_CALLBACK, () => void>>;
+
+const MapLoadNotice = () => {
   const t = useTranslations('map');
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [hasLoadError, setHasLoadError] = useState(false);
-  const hasMapKey = environment.goongMapKey.length > 0;
+  const status = useApiLoadingStatus();
+  const [hasAuthFailure, setHasAuthFailure] = useState(false);
 
   useEffect(() => {
-    if (!hasMapKey || !containerRef.current) {
-      return undefined;
-    }
-
-    let map: { remove: () => void } | null = null;
-    let isCancelled = false;
-
-    // goong-js touches `window`, so it is loaded only in the browser.
-    import('@goongmaps/goong-js').then(({ default: goongjs }) => {
-      if (isCancelled || !containerRef.current) {
-        return;
-      }
-      goongjs.accessToken = environment.goongMapKey;
-      const instance = new goongjs.Map({
-        container: containerRef.current,
-        style: GOONG_STYLE_URL,
-        center: DEFAULT_MAP_CENTER,
-        zoom: DEFAULT_MAP_ZOOM,
-      });
-      instance.on('error', () => setHasLoadError(true));
-      map = instance;
-    });
-
+    const target = window as WindowWithAuthFailure;
+    target[AUTH_FAILURE_CALLBACK] = () => setHasAuthFailure(true);
     return () => {
-      isCancelled = true;
-      map?.remove();
+      delete target[AUTH_FAILURE_CALLBACK];
     };
-  }, [hasMapKey]);
+  }, []);
 
-  if (!hasMapKey) {
+  if (!hasAuthFailure && !FAILED_STATUSES.includes(status)) {
+    return null;
+  }
+  return <MapNotice message={t('loadError')} />;
+};
+
+export const TravelMap = () => {
+  const t = useTranslations('map');
+
+  if (environment.googleMapsKey.length === 0) {
     return <MapNotice message={t('missingKey')} />;
   }
 
   return (
-    <>
-      {hasLoadError && <MapNotice message={t('loadError')} />}
-      <div
-        ref={containerRef}
+    <APIProvider apiKey={environment.googleMapsKey}>
+      <MapLoadNotice />
+      <GoogleMap
         className="h-[70vh] w-full overflow-hidden rounded-lg border"
+        defaultCenter={DEFAULT_MAP_CENTER}
+        defaultZoom={DEFAULT_MAP_ZOOM}
       />
-    </>
+    </APIProvider>
   );
 };

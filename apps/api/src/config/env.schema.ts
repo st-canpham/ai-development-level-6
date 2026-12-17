@@ -10,7 +10,7 @@ export const EnvSchema = z.object({
     .string()
     .url()
     .default('postgres://travel:travel@localhost:5432/travel'),
-  GOONG_API_KEY: z.string().optional(),
+  GOOGLE_MAPS_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
