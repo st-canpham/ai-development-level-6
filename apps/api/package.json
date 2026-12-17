@@ -21,7 +21,7 @@
     "@travel/db": "workspace:*",
     "@travel/shared": "workspace:*",
     "cookie-parser": "^1.4.7",
-    "drizzle-orm": "^0.44.7",
+    "drizzle-orm": "^0.45.2",
     "jose": "^6.2.18",
     "nestjs-zod": "^5.5.0",
     "reflect-metadata": "^0.2.2",
