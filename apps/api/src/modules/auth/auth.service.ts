@@ -139,6 +139,7 @@ export class AuthService {
       this.tokens.hashRefreshSecret(secret),
       expiresAt,
       now,
+      session.refreshTokenHash,
     );
     return this.issue(user, session.id, secret, expiresAt);
   }

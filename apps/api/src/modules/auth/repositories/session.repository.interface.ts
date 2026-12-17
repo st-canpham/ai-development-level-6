@@ -19,13 +19,18 @@ export interface SessionRepository {
   /** Stores a session; its generated `id` is the first part of the refresh token. */
   create(session: NewSession): Promise<SessionRecord>;
   findById(id: string): Promise<SessionRecord | null>;
-  /** Replaces the stored hash and expiry after a refresh. */
+  /**
+   * Replaces the stored hash and expiry after a refresh, only while the
+   * session is active and still holds `expectedHash` (compare-and-set).
+   * Answers whether the session was rotated.
+   */
   rotate(
     id: string,
     refreshTokenHash: string,
     expiresAt: Date,
     now: Date,
-  ): Promise<void>;
+    expectedHash: string,
+  ): Promise<boolean>;
   /** Ends one session; no effect when it is unknown or already ended. */
   revoke(id: string, now: Date): Promise<void>;
   /** Ends every active session of a user. */

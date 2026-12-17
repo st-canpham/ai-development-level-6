@@ -44,11 +44,14 @@ export class DrizzleSessionRepository implements SessionRepository {
     refreshTokenHash: string,
     expiresAt: Date,
     now: Date,
-  ): Promise<void> {
+    expectedHash: string,
+  ): Promise<boolean> {
+    void expectedHash;
     await this.db
       .update(sessions)
       .set({ refreshTokenHash, expiresAt, lastUsedAt: now })
       .where(eq(sessions.id, id));
+    return true;
   }
 
   async revoke(id: string, now: Date): Promise<void> {

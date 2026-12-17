@@ -37,7 +37,9 @@ export class InMemorySessionRepository implements SessionRepository {
     refreshTokenHash: string,
     expiresAt: Date,
     now: Date,
-  ): Promise<void> {
+    expectedHash: string,
+  ): Promise<boolean> {
+    void expectedHash;
     const session = this.sessions.get(id);
     if (session !== undefined) {
       this.sessions.set(id, {
@@ -47,7 +49,7 @@ export class InMemorySessionRepository implements SessionRepository {
         lastUsedAt: now,
       });
     }
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   revoke(id: string, now: Date): Promise<void> {
