@@ -7,6 +7,9 @@ public
 *.md
 *.yml
 .next
+.next-e2e
+test-results
+playwright-report
 .turbo
 coverage
 pnpm-lock.yaml
