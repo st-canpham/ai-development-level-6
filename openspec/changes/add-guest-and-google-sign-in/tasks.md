@@ -93,7 +93,7 @@ Expected green (declarative or unchanged behavior):
 - [x] 5.1 Run the `reviewer` subagent on the branch and fix every blocking finding.
 - [x] 5.2 Run `pnpm spec:check` and `pnpm test:mutation` for packages/core, packages/shared and apps/api; verify every score is at least 70%.
 - [ ] 5.3 Open the PR with `.github/pull_request_template.md`, `Closes #13`, labels `type: feature`, `priority: p1 high`, `status: in review`; add `claude-review` and answer or fix every comment; verify CI is green.
-- [ ] 5.4 Claude review: refresh rotation as a compare-and-set. Spec scenario "Two refreshes with the same token at once" (PBI-5) and design note; signature commit (`SessionRepository.rotate` takes the expected hash and returns whether it rotated); red tests by the `test-writer`; implementation by the `implementer`.
+- [x] 5.4 Claude review: refresh rotation as a compare-and-set. Spec scenario "Two refreshes with the same token at once" (PBI-5) and design note; signature commit (`SessionRepository.rotate` takes the expected hash and returns whether it rotated); red tests by the `test-writer`; implementation by the `implementer`.
 
   Red summary (`pnpm --filter @travel/api test`, against the signature commit where `rotate` still rotates unconditionally and answers `true`; `pnpm --filter @travel/api typecheck` passes):
 
@@ -122,8 +122,8 @@ Expected green (declarative or unchanged behavior):
   ```
 
   The race is deterministic in the service and e2e tests: a `findById` spy holds each read until both refreshes have read the session, so both reads happen before either write (e2e asserts 2 reads).
-- [ ] 5.5 Claude review: access tokens after sign-out stay valid until they expire; documented as an accepted risk in `design.md` (no code change); reply on the comment.
-- [ ] 5.6 `dependency-review`: `drizzle-orm` `^0.44.7` has GHSA-gpj5-g38j-94v9 (high); raise it to `^0.45.2` in `packages/db` and `apps/api`; verify `pnpm test` and the Drizzle PGlite tests.
+- [x] 5.5 Claude review: access tokens after sign-out stay valid until they expire; documented as an accepted risk in `design.md` (no code change); reply on the comment.
+- [x] 5.6 `dependency-review`: `drizzle-orm` `^0.44.7` has GHSA-gpj5-g38j-94v9 (high); raise it to `^0.45.2` in `packages/db` and `apps/api`; verify `pnpm test` and the Drizzle PGlite tests.
 
 ## 6. Archive
 
