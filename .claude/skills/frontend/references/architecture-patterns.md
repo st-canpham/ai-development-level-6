@@ -16,7 +16,7 @@ apps/web/
     ├── config/       # environment.ts, endpoint.ts, map.ts
     ├── i18n/         # next-intl request config and locale list
     ├── app/globals.css  # Tailwind entry + shadcn theme tokens (see ui-styling.md)
-    └── types/        # ambient declarations for untyped packages (e.g. goong-js)
+    └── types/        # ambient declarations for untyped packages (create when one is needed)
 ```
 
 Use path aliases for any cross-folder import: `@app/*`, `@core/*`, `@shared/*`, `@config/*`, `@i18n/*` (defined in `apps/web/tsconfig.json`).

@@ -18,14 +18,14 @@ describe('validateEnv', () => {
         PORT: '3011',
         CORS_ORIGIN: 'http://localhost:3010',
         DATABASE_URL: 'postgres://u:p@db:5432/travel_wt1',
-        GOONG_API_KEY: 'k',
+        GOOGLE_MAPS_API_KEY: 'k',
       }),
     ).toEqual({
       NODE_ENV: 'test',
       PORT: 3011,
       CORS_ORIGIN: 'http://localhost:3010',
       DATABASE_URL: 'postgres://u:p@db:5432/travel_wt1',
-      GOONG_API_KEY: 'k',
+      GOOGLE_MAPS_API_KEY: 'k',
     });
   });
 
@@ -44,7 +44,7 @@ describe('validateEnv', () => {
     { PORT: 'abc' },
     { DATABASE_URL: 'not a url' },
     { CORS_ORIGIN: 3000 },
-    { GOONG_API_KEY: 123 },
+    { GOOGLE_MAPS_API_KEY: 123 },
   ])('rejects %o', (config) => {
     expect(() => validateEnv(config)).toThrow(
       /^Invalid environment variables: /,

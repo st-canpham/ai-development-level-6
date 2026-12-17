@@ -11,5 +11,5 @@ paths:
 - Import across folders with aliases (`@core/*`, `@shared/*`, `@config/*`, `@i18n/*`), never `../../`.
 - Styling is Tailwind CSS v4 + shadcn/ui (a deliberate exception to the boilerplate's global SCSS). Use theme tokens (`bg-primary`, `text-muted-foreground`) rather than raw colors, merge classes with `cn()` from `@shared/utils/cn`, and add shadcn components only via `pnpm --filter @travel/web ui:add <name>`. No SCSS, CSS Modules or CSS-in-JS.
 - All user-facing text goes through next-intl; add each key to both `messages/vi` and `messages/en`.
-- Data comes only from apps/api via a service class on `ApiService`; no domain rules, no direct Goong REST calls, no secrets in `NEXT_PUBLIC_*`.
+- Data comes only from apps/api via a service class on `ApiService`; no domain rules, no direct Google Places/Routes calls, no secrets in `NEXT_PUBLIC_*`.
 - `'use client'` only on leaf components that need state, effects or browser APIs.

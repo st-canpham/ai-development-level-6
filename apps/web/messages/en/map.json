@@ -1,5 +1,5 @@
 {
   "title": "Map",
-  "missingKey": "NEXT_PUBLIC_GOONG_MAP_KEY is not set in apps/web/.env.local, so the map cannot be shown.",
+  "missingKey": "NEXT_PUBLIC_GOOGLE_MAPS_KEY is not set in apps/web/.env.local, so the map cannot be shown.",
   "loadError": "The map could not be loaded. Please try again."
 }

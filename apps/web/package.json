@@ -12,9 +12,9 @@
     "ui:add": "node scripts/ui-add.mjs"
   },
   "dependencies": {
-    "@goongmaps/goong-js": "^1.0.0",
     "@hookform/resolvers": "^5.1.0",
     "@travel/shared": "workspace:*",
+    "@vis.gl/react-google-maps": "^1.10.2",
     "axios": "^1.11.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

@@ -13,15 +13,15 @@ The repo is also a lab for the company "AI-Driven Development" playbook (current
 | Web        | Next.js 16 (App Router), React 19, Tailwind CSS v4, shadcn/ui        |
 | API        | NestJS 11, Zod (`nestjs-zod`), Swagger                               |
 | Database   | PostgreSQL 17 + PostGIS, Drizzle ORM                                 |
-| Maps       | Goong (map tiles in the web app, REST API behind the API's port)     |
+| Maps       | Google Maps (JS map in the web app, Places/Routes behind the API's port) |
 | Monorepo   | pnpm workspaces + Turborepo, TypeScript                              |
 | Quality    | ESLint, Prettier, Vitest, Stryker, OpenSpec, Lefthook, GitHub Actions |
 
 ## Repository layout
 
 ```
-apps/web/          Next.js app: UI, Goong map, share pages. No domain logic.
-apps/api/          NestJS API: use cases, validation, auth, Goong REST calls.
+apps/web/          Next.js app: UI, Google map, share pages. No domain logic.
+apps/api/          NestJS API: use cases, validation, auth, Google Maps Platform calls.
 packages/core/     Pure domain logic (route order, check-in, trending, suggestions).
 packages/shared/   Zod schemas + types for every HTTP request/response.
 packages/db/       Drizzle schema, migrations and createDb() (PostgreSQL + PostGIS).
@@ -35,7 +35,7 @@ scripts/           Worktree, spec-check and label tooling.
 - **Node.js 22** (see `.nvmrc`) and **pnpm 10** through Corepack: `corepack enable pnpm`. npm is not used in this repo.
 - **Docker**, for PostgreSQL + PostGIS (and the devcontainer).
 - **gitleaks**, used by the pre-commit hook: `brew install gitleaks` (the devcontainer installs it).
-- **Goong keys** from [Goong](https://goong.io): a REST API key for `apps/api` and a Map Tiles key for `apps/web`.
+- **Google Maps key** (optional), from a dev project in [Google Cloud](https://console.cloud.google.com/google/maps-apis) with the Maps JavaScript API enabled, restricted to `http://localhost:3000/*` and capped by a daily quota. Without it the map page shows a notice and nothing is billed. `apps/api` uses `FakeMapProvider` until the Google adapter lands (#11).
 
 ## Setup
 
@@ -49,7 +49,7 @@ The devcontainer runs builds, tests, dev servers and the Claude Code agent in a 
    ssh -T git@github.com                            # check
    ```
 2. Open the repo in VS Code and run **Dev Containers: Reopen in Container**. The first start installs dependencies, builds the packages and migrates the database.
-3. Create the env files and fill in the Goong keys (see [Environment variables](#environment-variables)).
+3. Create the env files and, if you have one, fill in the Google Maps key (see [Environment variables](#environment-variables)).
 4. Run `pnpm dev`.
 
 ### Option B: on the host
@@ -60,7 +60,7 @@ pnpm install                     # also installs the Lefthook git hooks
 pnpm services:up                 # PostGIS on 127.0.0.1:5432
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-# fill in GOONG_API_KEY and NEXT_PUBLIC_GOONG_MAP_KEY
+# optional: fill in NEXT_PUBLIC_GOOGLE_MAPS_KEY
 pnpm build                       # build packages before the apps use them
 pnpm --filter @travel/db db:migrate
 pnpm dev
@@ -75,11 +75,11 @@ Stop the database with `pnpm services:down`.
 | `apps/api/.env`       | `PORT`                      | `3001`                                           |
 |                       | `CORS_ORIGIN`               | `http://localhost:3000`                          |
 |                       | `DATABASE_URL`              | `postgres://travel:travel@localhost:5432/travel` |
-|                       | `GOONG_API_KEY`             | Goong REST key, server side only                 |
+|                       | `GOOGLE_MAPS_API_KEY`       | Google Places/Routes key, server side only; empty in local dev |
 | `apps/web/.env.local` | `NEXT_PUBLIC_API_BASE_URL`  | `http://localhost:3001`                          |
-|                       | `NEXT_PUBLIC_GOONG_MAP_KEY` | Goong Map Tiles key, public: restrict its domain |
+|                       | `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Maps JavaScript API key, public: restrict it by HTTP referrer |
 
-The database credentials are local throwaway values. Never commit env files other than `.env.example`, and never give the web app the Goong REST key.
+The database credentials are local throwaway values. Never commit env files other than `.env.example`, and never give the web app the server-side Google key. Use dev keys from a separate Google Cloud project with a daily quota, never the production key.
 
 ### Check that it runs
 

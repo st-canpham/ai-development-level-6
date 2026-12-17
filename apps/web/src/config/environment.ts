@@ -1,4 +1,4 @@
 export const environment = {
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? '',
-  goongMapKey: process.env.NEXT_PUBLIC_GOONG_MAP_KEY ?? '',
+  googleMapsKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? '',
 };

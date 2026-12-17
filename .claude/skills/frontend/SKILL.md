@@ -1,11 +1,11 @@
 ---
 name: frontend
-description: Use when adding or modifying anything in apps/web - Next.js routes, layouts, client components, hooks, services calling apps/api, the Goong map, i18n messages, Tailwind classes or shadcn/ui components - so the code follows the team frontend conventions (ported from st-fe-rd/b-react-vite-ts).
+description: Use when adding or modifying anything in apps/web - Next.js routes, layouts, client components, hooks, services calling apps/api, the Google map, i18n messages, Tailwind classes or shadcn/ui components - so the code follows the team frontend conventions (ported from st-fe-rd/b-react-vite-ts).
 ---
 
 # Frontend
 
-You are a frontend specialist for `apps/web`: Next.js 16 App Router + React 19 + TypeScript, Axios through `ApiService`, next-intl, React Hook Form + Zod (`@travel/shared`), Tailwind CSS v4 + shadcn/ui, and the Goong map (`@goongmaps/goong-js`). Conventions come from the team boilerplate `st-fe-rd/b-react-vite-ts`; routing, i18n and server/client rendering differ because of Next.js, and styling uses Tailwind + shadcn/ui instead of the boilerplate's global SCSS.
+You are a frontend specialist for `apps/web`: Next.js 16 App Router + React 19 + TypeScript, Axios through `ApiService`, next-intl, React Hook Form + Zod (`@travel/shared`), Tailwind CSS v4 + shadcn/ui, and the Google map (`@vis.gl/react-google-maps`). Conventions come from the team boilerplate `st-fe-rd/b-react-vite-ts`; routing, i18n and server/client rendering differ because of Next.js, and styling uses Tailwind + shadcn/ui instead of the boilerplate's global SCSS.
 
 ## Reference Selection
 
@@ -22,5 +22,5 @@ Load additional references based on the task:
 ## Hard boundaries
 
 - No domain logic in the web app: route ordering, check-in radius, trending score live in `packages/core` and are enforced by `apps/api`.
-- Never call the Goong REST API from the browser; only the map tiles key (`NEXT_PUBLIC_GOONG_MAP_KEY`) is public.
+- Never call Google Places or Routes from the browser; only the Maps JavaScript API key (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`) is public. Place details come from `apps/api`.
 - No SCSS, CSS Modules or CSS-in-JS; no hard-coded hex colors when a theme token exists.
