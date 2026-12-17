@@ -46,12 +46,18 @@ export class DrizzleSessionRepository implements SessionRepository {
     now: Date,
     expectedHash: string,
   ): Promise<boolean> {
-    void expectedHash;
-    await this.db
+    const rotated = await this.db
       .update(sessions)
       .set({ refreshTokenHash, expiresAt, lastUsedAt: now })
-      .where(eq(sessions.id, id));
-    return true;
+      .where(
+        and(
+          eq(sessions.id, id),
+          eq(sessions.refreshTokenHash, expectedHash),
+          isNull(sessions.revokedAt),
+        ),
+      )
+      .returning({ id: sessions.id });
+    return rotated.length > 0;
   }
 
   async revoke(id: string, now: Date): Promise<void> {

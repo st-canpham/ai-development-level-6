@@ -134,13 +134,18 @@ export class AuthService {
     );
     const secret = this.tokens.newRefreshSecret();
     const expiresAt = refreshTokenExpiry(now, this.config.refreshTokenTtlDays);
-    await this.sessions.rotate(
+    const rotated = await this.sessions.rotate(
       session.id,
       this.tokens.hashRefreshSecret(secret),
       expiresAt,
       now,
       session.refreshTokenHash,
     );
+    if (!rotated) {
+      // Another refresh with the same token won the compare-and-set: reuse.
+      await this.sessions.revoke(session.id, now);
+      throw authError('REFRESH_TOKEN_INVALID');
+    }
     return this.issue(user, session.id, secret, expiresAt);
   }
 

@@ -39,16 +39,20 @@ export class InMemorySessionRepository implements SessionRepository {
     now: Date,
     expectedHash: string,
   ): Promise<boolean> {
-    void expectedHash;
     const session = this.sessions.get(id);
-    if (session !== undefined) {
-      this.sessions.set(id, {
-        ...session,
-        refreshTokenHash,
-        expiresAt,
-        lastUsedAt: now,
-      });
+    if (
+      session === undefined ||
+      session.revokedAt !== null ||
+      session.refreshTokenHash !== expectedHash
+    ) {
+      return Promise.resolve(false);
     }
+    this.sessions.set(id, {
+      ...session,
+      refreshTokenHash,
+      expiresAt,
+      lastUsedAt: now,
+    });
     return Promise.resolve(true);
   }
 
