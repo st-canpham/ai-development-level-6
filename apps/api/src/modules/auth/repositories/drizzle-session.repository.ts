@@ -1,5 +1,6 @@
-import type { Database } from '@travel/db';
-import { notImplemented } from '../../../common/not-implemented';
+import { sessions, type Database } from '@travel/db';
+import { and, eq, isNull } from 'drizzle-orm';
+import { onlyRow } from './drizzle-rows';
 import type {
   NewSession,
   SessionRecord,
@@ -10,30 +11,57 @@ import type {
 export class DrizzleSessionRepository implements SessionRepository {
   constructor(private readonly db: Database) {}
 
-  create(session: NewSession): Promise<SessionRecord> {
-    return Promise.resolve(notImplemented(session, this.db));
+  async create({
+    userId,
+    refreshTokenHash,
+    expiresAt,
+    now,
+  }: NewSession): Promise<SessionRecord> {
+    return onlyRow(
+      await this.db
+        .insert(sessions)
+        .values({
+          userId,
+          refreshTokenHash,
+          expiresAt,
+          createdAt: now,
+          lastUsedAt: now,
+        })
+        .returning(),
+    );
   }
 
-  findById(id: string): Promise<SessionRecord | null> {
-    return Promise.resolve(notImplemented(id));
+  async findById(id: string): Promise<SessionRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, id));
+    return row ?? null;
   }
 
-  rotate(
+  async rotate(
     id: string,
     refreshTokenHash: string,
     expiresAt: Date,
     now: Date,
   ): Promise<void> {
-    return Promise.resolve(
-      notImplemented(id, refreshTokenHash, expiresAt, now),
-    );
+    await this.db
+      .update(sessions)
+      .set({ refreshTokenHash, expiresAt, lastUsedAt: now })
+      .where(eq(sessions.id, id));
   }
 
-  revoke(id: string, now: Date): Promise<void> {
-    return Promise.resolve(notImplemented(id, now));
+  async revoke(id: string, now: Date): Promise<void> {
+    await this.db
+      .update(sessions)
+      .set({ revokedAt: now })
+      .where(and(eq(sessions.id, id), isNull(sessions.revokedAt)));
   }
 
-  revokeAllForUser(userId: string, now: Date): Promise<void> {
-    return Promise.resolve(notImplemented(userId, now));
+  async revokeAllForUser(userId: string, now: Date): Promise<void> {
+    await this.db
+      .update(sessions)
+      .set({ revokedAt: now })
+      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
   }
 }

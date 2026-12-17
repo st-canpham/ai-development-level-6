@@ -1,7 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import type { GoogleIdentity } from '@travel/core';
-import { notImplemented } from '../../../common/not-implemented';
 import type { OwnedResourceTransfer } from './owned-resource-transfer.interface';
 import type { UserRecord, UserRepository } from './user.repository.interface';
+
+const googleProfile = (identity: GoogleIdentity) => ({
+  googleSub: identity.sub,
+  email: identity.email,
+  displayName: identity.name,
+  avatarUrl: identity.picture,
+});
 
 /**
  * UserRepository kept in memory, for service and e2e tests (CI has no
@@ -11,39 +18,74 @@ import type { UserRecord, UserRepository } from './user.repository.interface';
 export class InMemoryUserRepository implements UserRepository {
   readonly users = new Map<string, UserRecord>();
 
-  constructor(
-    private readonly onDelete: (userId: string) => void = () => undefined,
-  ) {}
+  constructor(private readonly onDelete: (userId: string) => void) {}
 
   createGuest(now: Date): Promise<UserRecord> {
-    return Promise.resolve(notImplemented(now, this.onDelete));
+    return this.insert({
+      role: 'guest',
+      googleSub: null,
+      email: null,
+      displayName: null,
+      avatarUrl: null,
+      createdAt: now,
+      updatedAt: now,
+    });
   }
 
   createFromGoogle(identity: GoogleIdentity, now: Date): Promise<UserRecord> {
-    return Promise.resolve(notImplemented(identity, now));
+    return this.insert({
+      role: 'user',
+      ...googleProfile(identity),
+      createdAt: now,
+      updatedAt: now,
+    });
   }
 
   findById(id: string): Promise<UserRecord | null> {
-    return Promise.resolve(notImplemented(id));
+    return Promise.resolve(this.users.get(id) ?? null);
   }
 
   findByGoogleSub(sub: string): Promise<UserRecord | null> {
-    return Promise.resolve(notImplemented(sub));
+    const found = [...this.users.values()].find(
+      (user) => user.googleSub === sub,
+    );
+    return Promise.resolve(found ?? null);
   }
 
-  linkGoogleProfile(
+  async linkGoogleProfile(
     id: string,
     identity: GoogleIdentity,
     now: Date,
   ): Promise<UserRecord> {
-    return Promise.resolve(notImplemented(id, identity, now));
+    const user = this.users.get(id);
+    if (user === undefined) {
+      throw new Error(`user ${id} not found`);
+    }
+    const updated: UserRecord = {
+      ...user,
+      role: user.role === 'admin' ? 'admin' : 'user',
+      ...googleProfile(identity),
+      updatedAt: now,
+    };
+    this.users.set(id, updated);
+    return updated;
   }
 
-  mergeGuestInto(
+  async mergeGuestInto(
     guestId: string,
     userId: string,
     transfers: readonly OwnedResourceTransfer[],
   ): Promise<void> {
-    return Promise.resolve(notImplemented(guestId, userId, transfers));
+    for (const transfer of transfers) {
+      await transfer.transfer(guestId, userId, null);
+    }
+    this.users.delete(guestId);
+    this.onDelete(guestId);
+  }
+
+  private insert(fields: Omit<UserRecord, 'id'>): Promise<UserRecord> {
+    const user: UserRecord = { id: randomUUID(), ...fields };
+    this.users.set(user.id, user);
+    return Promise.resolve(user);
   }
 }

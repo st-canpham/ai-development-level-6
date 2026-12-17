@@ -1,6 +1,5 @@
 import type { GoogleIdentity } from '@travel/core';
-import type { JWTVerifyGetKey } from 'jose';
-import { notImplemented } from '../../common/not-implemented';
+import { jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { Clock } from '../clock/clock.interface';
 import type { GoogleIdTokenVerifier } from './google-id-token-verifier.interface';
 
@@ -9,6 +8,9 @@ export const GOOGLE_ISSUERS = [
   'accounts.google.com',
   'https://accounts.google.com',
 ];
+
+const stringOrNull = (value: unknown): string | null =>
+  typeof value === 'string' ? value : null;
 
 /**
  * Verifies Google ID tokens with `jose`: signature against `keys` (Google's
@@ -23,9 +25,26 @@ export class JoseGoogleIdTokenVerifier implements GoogleIdTokenVerifier {
     private readonly clock: Clock,
   ) {}
 
-  verify(idToken: string): Promise<GoogleIdentity | null> {
-    return Promise.resolve(
-      notImplemented(idToken, this.clientId, this.keys, this.clock),
-    );
+  async verify(idToken: string): Promise<GoogleIdentity | null> {
+    try {
+      const { payload } = await jwtVerify(idToken, this.keys, {
+        issuer: GOOGLE_ISSUERS,
+        audience: this.clientId,
+        currentDate: this.clock(),
+      });
+      const email = payload['email'];
+      if (payload.sub === undefined || typeof email !== 'string') {
+        return null;
+      }
+      return {
+        sub: payload.sub,
+        email,
+        emailVerified: payload['email_verified'] === true,
+        name: stringOrNull(payload['name']),
+        picture: stringOrNull(payload['picture']),
+      };
+    } catch {
+      return null;
+    }
   }
 }

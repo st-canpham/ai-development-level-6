@@ -19,8 +19,12 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { notImplemented } from '../../common/not-implemented';
 import { OptionalAccessTokenGuard } from './access-token.guard';
+import {
+  clearRefreshCookie,
+  readRefreshToken,
+  sendTokens,
+} from './auth-transport';
 import {
   AuthErrorResponseDto,
   GoogleSignInRequestDto,
@@ -32,6 +36,7 @@ import {
   AUTH_CONFIG,
   type AuthConfig,
   type AuthPrincipal,
+  type IssuedTokens,
 } from './auth.interface';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -59,9 +64,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TokenPairResponseDto> {
-    return Promise.resolve(
-      notImplemented(request, response, this.auth, this.config),
-    );
+    return this.send(request, response, this.auth.startGuest());
   }
 
   @Post('google')
@@ -81,7 +84,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TokenPairResponseDto> {
-    return Promise.resolve(notImplemented(body, caller, request, response));
+    return this.send(
+      request,
+      response,
+      this.auth.signInWithGoogle(body.idToken, caller),
+    );
   }
 
   @Post('refresh')
@@ -96,17 +103,30 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TokenPairResponseDto> {
-    return Promise.resolve(notImplemented(body, request, response));
+    return this.send(
+      request,
+      response,
+      this.auth.refresh(readRefreshToken(request, body.refreshToken)),
+    );
   }
 
   @Post('logout')
   @HttpCode(204)
   @ApiNoContentResponse({ description: 'Session ended (or already gone)' })
-  logout(
+  async logout(
     @Body() body: LogoutRequestDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    return Promise.resolve(notImplemented(body, request, response));
+    await this.auth.logout(readRefreshToken(request, body.refreshToken));
+    clearRefreshCookie(response, this.config);
+  }
+
+  private async send(
+    request: Request,
+    response: Response,
+    tokens: Promise<IssuedTokens>,
+  ): Promise<TokenPairResponseDto> {
+    return sendTokens(request, response, await tokens, this.config);
   }
 }

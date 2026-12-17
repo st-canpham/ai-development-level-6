@@ -11,8 +11,14 @@ import { createZodDto } from 'nestjs-zod';
 export class GoogleSignInRequestDto extends createZodDto(
   GoogleSignInRequestSchema,
 ) {}
-export class RefreshRequestDto extends createZodDto(RefreshRequestSchema) {}
-export class LogoutRequestDto extends createZodDto(LogoutRequestSchema) {}
+// Web clients send no body at all (the token is in the cookie), and Express 5
+// leaves `req.body` undefined then: read a missing body as `{}`.
+export class RefreshRequestDto extends createZodDto(
+  RefreshRequestSchema.default({}),
+) {}
+export class LogoutRequestDto extends createZodDto(
+  LogoutRequestSchema.default({}),
+) {}
 export class TokenPairResponseDto extends createZodDto(
   TokenPairResponseSchema,
 ) {}

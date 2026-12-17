@@ -1,11 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { UserProfile } from '@travel/shared';
-import { notImplemented } from '../../common/not-implemented';
+import {
+  checkGoogleIdentity,
+  evaluateRefresh,
+  formatRefreshToken,
+  parseRefreshToken,
+  planGuestMerge,
+  refreshTokenExpiry,
+  type GoogleIdentity,
+  type GuestMergePlan,
+  type ParsedRefreshToken,
+} from '@travel/core';
+import type { AuthErrorCode, UserProfile } from '@travel/shared';
 import { CLOCK, type Clock } from '../../providers/clock/clock.interface';
 import {
   GOOGLE_ID_TOKEN_VERIFIER,
   type GoogleIdTokenVerifier,
 } from '../../providers/google-identity/google-id-token-verifier.interface';
+import { authError } from './auth-errors';
 import {
   AUTH_CONFIG,
   type AuthConfig,
@@ -22,9 +33,21 @@ import {
 } from './repositories/session.repository.interface';
 import {
   USER_REPOSITORY,
+  type UserRecord,
   type UserRepository,
 } from './repositories/user.repository.interface';
 import { TokenService } from './token.service';
+
+const toProfile = (user: UserRecord): UserProfile => ({
+  id: user.id,
+  role: user.role,
+  email: user.email,
+  displayName: user.displayName,
+  avatarUrl: user.avatarUrl,
+});
+
+const parseToken = (token: string | undefined): ParsedRefreshToken | null =>
+  token === undefined ? null : parseRefreshToken(token);
 
 /**
  * Auth use cases (OpenSpec change add-guest-and-google-sign-in). Domain rules
@@ -45,10 +68,9 @@ export class AuthService {
   ) {}
 
   /** PBI-1: a guest user and a new session. */
-  startGuest(): Promise<IssuedTokens> {
-    return Promise.resolve(
-      notImplemented(this.users, this.sessions, this.config, this.clock),
-    );
+  async startGuest(): Promise<IssuedTokens> {
+    const now = this.clock();
+    return this.openSession(await this.users.createGuest(now), now);
   }
 
   /**
@@ -57,27 +79,152 @@ export class AuthService {
    * sessions and opens a new session. `caller` comes from an optional Bearer
    * access token.
    */
-  signInWithGoogle(
+  async signInWithGoogle(
     idToken: string,
     caller: AuthPrincipal | null,
   ): Promise<IssuedTokens> {
-    return Promise.resolve(
-      notImplemented(idToken, caller, this.google, this.transfers, this.tokens),
+    const identity = await this.google.verify(idToken);
+    if (identity === null) {
+      throw authError('GOOGLE_TOKEN_INVALID');
+    }
+    const check = checkGoogleIdentity(identity);
+    if (!check.ok) {
+      throw authError(check.code);
+    }
+    // The role comes from the database, not the token: a guest upgraded a
+    // moment ago may still hold an access token that says `guest`.
+    const callerUser =
+      caller === null
+        ? null
+        : await this.requireUser(caller.userId, 'AUTH_TOKEN_INVALID');
+    const now = this.clock();
+    const linked = await this.users.findByGoogleSub(identity.sub);
+    const plan = planGuestMerge(
+      callerUser === null
+        ? null
+        : { userId: callerUser.id, role: callerUser.role },
+      linked?.id ?? null,
     );
+    const user = await this.applyMerge(plan, linked, identity, now);
+    return this.openSession(user, now);
   }
 
   /** PBI-5: rotates the refresh token (evaluateRefresh) or throws REFRESH_TOKEN_INVALID. */
-  refresh(refreshToken: string | undefined): Promise<IssuedTokens> {
-    return Promise.resolve(notImplemented(refreshToken));
+  async refresh(refreshToken: string | undefined): Promise<IssuedTokens> {
+    const parsed = parseToken(refreshToken);
+    if (parsed === null) {
+      throw authError('REFRESH_TOKEN_INVALID');
+    }
+    const now = this.clock();
+    const session = await this.sessions.findById(parsed.sessionId);
+    const decision = evaluateRefresh(
+      session ?? undefined,
+      this.tokens.hashRefreshSecret(parsed.secret),
+      now,
+    );
+    if (decision.kind === 'reuse') {
+      await this.sessions.revoke(parsed.sessionId, now);
+    }
+    if (decision.kind !== 'rotate' || session === null) {
+      throw authError('REFRESH_TOKEN_INVALID');
+    }
+    const user = await this.requireUser(
+      session.userId,
+      'REFRESH_TOKEN_INVALID',
+    );
+    const secret = this.tokens.newRefreshSecret();
+    const expiresAt = refreshTokenExpiry(now, this.config.refreshTokenTtlDays);
+    await this.sessions.rotate(
+      session.id,
+      this.tokens.hashRefreshSecret(secret),
+      expiresAt,
+      now,
+    );
+    return this.issue(user, session.id, secret, expiresAt);
   }
 
   /** PBI-6: ends the token's session; never fails, also for unknown tokens. */
-  logout(refreshToken: string | undefined): Promise<void> {
-    return Promise.resolve(notImplemented(refreshToken));
+  async logout(refreshToken: string | undefined): Promise<void> {
+    const parsed = parseToken(refreshToken);
+    if (parsed !== null) {
+      await this.sessions.revoke(parsed.sessionId, this.clock());
+    }
   }
 
   /** PBI-4: the caller's profile; AUTH_TOKEN_INVALID when the user no longer exists. */
-  getProfile(principal: AuthPrincipal): Promise<UserProfile> {
-    return Promise.resolve(notImplemented(principal));
+  async getProfile(principal: AuthPrincipal): Promise<UserProfile> {
+    return toProfile(
+      await this.requireUser(principal.userId, 'AUTH_TOKEN_INVALID'),
+    );
+  }
+
+  /** PBI-2, PBI-3: carries out the merge plan and returns the signed-in user. */
+  private async applyMerge(
+    plan: GuestMergePlan,
+    linked: UserRecord | null,
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    switch (plan.kind) {
+      case 'upgrade':
+        await this.sessions.revokeAllForUser(plan.guestId, now);
+        return this.users.linkGoogleProfile(plan.guestId, identity, now);
+      case 'transfer':
+        await this.users.mergeGuestInto(
+          plan.guestId,
+          plan.userId,
+          this.transfers,
+        );
+        return this.users.linkGoogleProfile(plan.userId, identity, now);
+      default:
+        return linked === null
+          ? this.users.createFromGoogle(identity, now)
+          : this.users.linkGoogleProfile(linked.id, identity, now);
+    }
+  }
+
+  private async requireUser(
+    id: string,
+    code: AuthErrorCode,
+  ): Promise<UserRecord> {
+    const user = await this.users.findById(id);
+    if (user === null) {
+      throw authError(code);
+    }
+    return user;
+  }
+
+  private async openSession(
+    user: UserRecord,
+    now: Date,
+  ): Promise<IssuedTokens> {
+    const secret = this.tokens.newRefreshSecret();
+    const expiresAt = refreshTokenExpiry(now, this.config.refreshTokenTtlDays);
+    const session = await this.sessions.create({
+      userId: user.id,
+      refreshTokenHash: this.tokens.hashRefreshSecret(secret),
+      expiresAt,
+      now,
+    });
+    return this.issue(user, session.id, secret, expiresAt);
+  }
+
+  private async issue(
+    user: UserRecord,
+    sessionId: string,
+    secret: string,
+    expiresAt: Date,
+  ): Promise<IssuedTokens> {
+    return {
+      accessToken: await this.tokens.signAccessToken({
+        userId: user.id,
+        role: user.role,
+        sessionId,
+      }),
+      accessTokenExpiresIn: this.config.accessTokenTtlSeconds,
+      refreshToken: formatRefreshToken(sessionId, secret),
+      refreshTokenExpiresAt: expiresAt,
+      user: toProfile(user),
+    };
   }
 }

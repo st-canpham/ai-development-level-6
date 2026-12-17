@@ -5,8 +5,8 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { notImplemented } from '../../common/not-implemented';
 import { AccessTokenGuard } from './access-token.guard';
+import { authError } from './auth-errors';
 import { AuthErrorResponseDto, MeResponseDto } from './auth.dto';
 import type { AuthPrincipal } from './auth.interface';
 import { AuthService } from './auth.service';
@@ -28,6 +28,9 @@ export class MeController {
   getProfile(
     @CurrentUser() principal: AuthPrincipal | null,
   ): Promise<MeResponseDto> {
-    return Promise.resolve(notImplemented(principal, this.auth));
+    if (principal === null) {
+      throw authError('AUTH_REQUIRED');
+    }
+    return this.auth.getProfile(principal);
   }
 }

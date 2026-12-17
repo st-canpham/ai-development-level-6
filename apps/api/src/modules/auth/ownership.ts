@@ -1,5 +1,5 @@
-import type { Principal } from '@travel/core';
-import { notImplemented } from '../../common/not-implemented';
+import { checkOwnership, type Principal } from '@travel/core';
+import { authError } from './auth-errors';
 
 /**
  * PBI-7: returns `resource` when `principal` owns it; throws
@@ -9,4 +9,10 @@ import { notImplemented } from '../../common/not-implemented';
 export const assertOwned = <T extends { ownerId: string }>(
   resource: T | null | undefined,
   principal: Principal,
-): T => notImplemented(resource, principal);
+): T => {
+  const check = checkOwnership(resource?.ownerId, principal);
+  if (check.ok && resource) {
+    return resource;
+  }
+  throw authError('RESOURCE_NOT_FOUND');
+};

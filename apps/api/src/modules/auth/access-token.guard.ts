@@ -3,8 +3,35 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { notImplemented } from '../../common/not-implemented';
+import { authError } from './auth-errors';
+import type { AuthenticatedRequest } from './auth.interface';
 import { TokenService } from './token.service';
+
+const BEARER = 'Bearer ';
+
+/**
+ * Verifies the Bearer access token of the request, if it has an Authorization
+ * header, and stores its principal on the request. Returns false when there is
+ * no header; throws AUTH_TOKEN_EXPIRED or AUTH_TOKEN_INVALID for a bad token.
+ */
+const authenticate = async (
+  context: ExecutionContext,
+  tokens: TokenService,
+): Promise<boolean> => {
+  const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+  const header = request.get('authorization');
+  if (header === undefined) {
+    return false;
+  }
+  const check = await tokens.verifyAccessToken(
+    header.startsWith(BEARER) ? header.slice(BEARER.length) : '',
+  );
+  if (!check.ok) {
+    throw authError(check.code);
+  }
+  request.principal = check.principal;
+  return true;
+};
 
 /**
  * PBI-4: requires `Authorization: Bearer <access token>`. Missing header gives
@@ -15,8 +42,11 @@ import { TokenService } from './token.service';
 export class AccessTokenGuard implements CanActivate {
   constructor(private readonly tokens: TokenService) {}
 
-  canActivate(context: ExecutionContext): Promise<boolean> {
-    return Promise.resolve(notImplemented(context, this.tokens));
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (!(await authenticate(context, this.tokens))) {
+      throw authError('AUTH_REQUIRED');
+    }
+    return true;
   }
 }
 
@@ -29,7 +59,8 @@ export class AccessTokenGuard implements CanActivate {
 export class OptionalAccessTokenGuard implements CanActivate {
   constructor(private readonly tokens: TokenService) {}
 
-  canActivate(context: ExecutionContext): Promise<boolean> {
-    return Promise.resolve(notImplemented(context, this.tokens));
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    await authenticate(context, this.tokens);
+    return true;
   }
 }

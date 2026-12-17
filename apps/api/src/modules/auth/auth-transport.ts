@@ -1,11 +1,24 @@
-import type { TokenPairResponse } from '@travel/shared';
-import type { Request, Response } from 'express';
-import { notImplemented } from '../../common/not-implemented';
+import {
+  AUTH_CLIENT_HEADER,
+  AUTH_CLIENT_WEB,
+  REFRESH_TOKEN_COOKIE,
+  type TokenPairResponse,
+} from '@travel/shared';
+import type { CookieOptions, Request, Response } from 'express';
 import type { AuthConfig, IssuedTokens } from './auth.interface';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const cookieOptions = (config: AuthConfig): CookieOptions => ({
+  httpOnly: true,
+  sameSite: 'lax',
+  path: '/auth',
+  secure: config.secureCookie,
+});
 
 /** True when the request has `X-Auth-Client: web`. */
 export const isWebClient = (request: Request): boolean =>
-  notImplemented(request);
+  request.get(AUTH_CLIENT_HEADER) === AUTH_CLIENT_WEB;
 
 /**
  * The refresh token of a refresh or logout request: the body field
@@ -14,7 +27,14 @@ export const isWebClient = (request: Request): boolean =>
 export const readRefreshToken = (
   request: Request,
   bodyToken: string | undefined,
-): string | undefined => notImplemented(request, bodyToken);
+): string | undefined => {
+  if (bodyToken !== undefined || !isWebClient(request)) {
+    return bodyToken;
+  }
+  const cookies: Record<string, unknown> = request.cookies;
+  const cookie = cookies[REFRESH_TOKEN_COOKIE];
+  return typeof cookie === 'string' ? cookie : undefined;
+};
 
 /**
  * Sends `tokens` as the response body; for web clients the refresh token goes
@@ -26,10 +46,29 @@ export const sendTokens = (
   response: Response,
   tokens: IssuedTokens,
   config: AuthConfig,
-): TokenPairResponse => notImplemented(request, response, tokens, config);
+): TokenPairResponse => {
+  const { refreshToken, refreshTokenExpiresAt, ...rest } = tokens;
+  const body = {
+    ...rest,
+    refreshTokenExpiresAt: refreshTokenExpiresAt.toISOString(),
+  };
+  if (!isWebClient(request)) {
+    return { ...body, refreshToken };
+  }
+  response.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
+    ...cookieOptions(config),
+    maxAge: config.refreshTokenTtlDays * DAY_MS,
+  });
+  return body;
+};
 
 /** Clears the `refresh_token` cookie (Max-Age=0, Path=/auth). */
 export const clearRefreshCookie = (
   response: Response,
   config: AuthConfig,
-): void => notImplemented(response, config);
+): void => {
+  response.cookie(REFRESH_TOKEN_COOKIE, '', {
+    ...cookieOptions(config),
+    maxAge: 0,
+  });
+};
