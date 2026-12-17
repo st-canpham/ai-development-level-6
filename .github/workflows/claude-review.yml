@@ -65,7 +65,7 @@ jobs:
             2. Look only for real problems in the changed code:
                - bugs: wrong logic, unhandled errors or edge cases, broken types;
                - security: secrets in code, injection, server-only keys
-                 (GOONG_API_KEY) reaching apps/web, unsafe workflow expressions;
+                 (GOOGLE_MAPS_API_KEY) reaching apps/web, unsafe workflow expressions;
                - broken CLAUDE.md or .claude/rules rules (boundaries, conventions,
                  Zod schemas in packages/shared, no domain logic in apps/web);
                - checks weakened to pass: lowered thresholds, skipped or deleted
