@@ -92,7 +92,7 @@ Expected green (declarative or unchanged behavior):
 
 - [x] 5.1 Run the `reviewer` subagent on the branch and fix every blocking finding.
 - [x] 5.2 Run `pnpm spec:check` and `pnpm test:mutation` for packages/core, packages/shared and apps/api; verify every score is at least 70%.
-- [ ] 5.3 Open the PR with `.github/pull_request_template.md`, `Closes #13`, labels `type: feature`, `priority: p1 high`, `status: in review`; add `claude-review` and answer or fix every comment; verify CI is green.
+- [x] 5.3 Open the PR with `.github/pull_request_template.md`, `Closes #13`, labels `type: feature`, `priority: p1 high`, `status: in review`; add `claude-review` and answer or fix every comment; verify CI is green.
 - [x] 5.4 Claude review: refresh rotation as a compare-and-set. Spec scenario "Two refreshes with the same token at once" (PBI-5) and design note; signature commit (`SessionRepository.rotate` takes the expected hash and returns whether it rotated); red tests by the `test-writer`; implementation by the `implementer`.
 
   Red summary (`pnpm --filter @travel/api test`, against the signature commit where `rotate` still rotates unconditionally and answers `true`; `pnpm --filter @travel/api typecheck` passes):
@@ -127,4 +127,4 @@ Expected green (declarative or unchanged behavior):
 
 ## 6. Archive
 
-- [ ] 6.1 Run `/openspec-archive-change add-guest-and-google-sign-in`; verify `openspec/specs/auth/spec.md` holds PBI-1..PBI-7 and `pnpm spec:check` passes.
+- [x] 6.1 Run `/openspec-archive-change add-guest-and-google-sign-in`; verify `openspec/specs/auth/spec.md` holds PBI-1..PBI-7 and `pnpm spec:check` passes.
