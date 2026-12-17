@@ -39,7 +39,7 @@ Packages are built to `dist/` (CommonJS) and consumed by apps through `workspace
 - Domain rules live once in `packages/core`, are enforced in `apps/api`, and are never re-implemented in `apps/web`.
 - Data shapes crossing HTTP are Zod schemas in `packages/shared`; no hand-written duplicate interfaces or `class-validator` DTOs.
 - Map vendors are behind the `MAP_PROVIDER` port (`apps/api/src/providers/map`). Tests and CI use `FakeMapProvider` and never call Google; local dev uses it too unless `GOOGLE_MAPS_API_KEY` is set.
-- Browser e2e never reaches Google either: the api runs without `GOOGLE_OAUTH_CLIENT_ID` (fake ID token verifier), and the e2e fixtures abort every request outside localhost and replace the Google sign-in script.
+- The fake Google ID token verifier runs only on the explicit opt-in `AUTH_FAKE_GOOGLE_VERIFIER=true` (local dev, api tests, browser e2e); without it the api needs `GOOGLE_OAUTH_CLIENT_ID`, and production rejects the opt-in. Browser e2e never reaches Google either: its api uses the opt-in, and the e2e fixtures abort every request outside localhost and replace the Google sign-in script.
 - `GOOGLE_MAPS_API_KEY` (Places, Routes) exists only in `apps/api`. The web app gets only `NEXT_PUBLIC_GOOGLE_MAPS_KEY` (Maps JavaScript API, restricted by HTTP referrer).
 - Google Maps terms: store only `place_id` long-term; Google content (names, ratings, reviews, photos) is fetched for display, shown on a Google map, and never cached or used to compute our own scores. Trending and suggestion scores come from our own and open data.
 - Development costs nothing: dev keys live in a separate Google Cloud project with a daily quota cap, never the production key.
