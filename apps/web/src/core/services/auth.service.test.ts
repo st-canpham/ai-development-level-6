@@ -22,20 +22,8 @@ import { authSessionStore } from './auth-session.store';
 // Characterization tests (OpenSpec auth, archived change
 // add-guest-and-google-sign-in) for the web session use cases.
 
-// The vitest config does not resolve the tsconfig `@config/*` aliases, so the
-// two config modules are mocked; the values mirror src/config/endpoint.ts.
-vi.mock('@config/endpoint', () => ({
-  ENDPOINT: {
-    health: { index: 'health' },
-    auth: {
-      guest: 'auth/guest',
-      google: 'auth/google',
-      refresh: 'auth/refresh',
-      logout: 'auth/logout',
-    },
-    me: { index: 'me' },
-  },
-}));
+// The real ENDPOINT is used; only the environment (read from process.env) is
+// mocked, so requests go to a fixed base URL.
 vi.mock('@config/environment', () => ({
   environment: {
     apiBaseUrl: 'http://api.test',
