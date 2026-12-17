@@ -75,17 +75,29 @@ export class DrizzleUserRepository implements UserRepository {
     );
   }
 
-  async mergeGuestInto(
+  upgradeGuest(
+    guestId: string,
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    void guestId;
+    void identity;
+    void now;
+    throw new Error('not implemented');
+  }
+
+  mergeGuestInto(
     guestId: string,
     userId: string,
     transfers: readonly OwnedResourceTransfer[],
-  ): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      for (const transfer of transfers) {
-        await transfer.transfer(guestId, userId, tx);
-      }
-      // Its sessions go with it (`on delete cascade`).
-      await tx.delete(users).where(eq(users.id, guestId));
-    });
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    void guestId;
+    void userId;
+    void transfers;
+    void identity;
+    void now;
+    throw new Error('not implemented');
   }
 }

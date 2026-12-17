@@ -13,12 +13,17 @@ const googleProfile = (identity: GoogleIdentity) => ({
 /**
  * UserRepository kept in memory, for service and e2e tests (CI has no
  * database). `onDelete` lets the session store drop a deleted user's sessions,
- * like the `on delete cascade` foreign key.
+ * like the `on delete cascade` foreign key; `revokeSessions` revokes a user's
+ * sessions inside `upgradeGuest`, which the real repository does in its
+ * transaction.
  */
 export class InMemoryUserRepository implements UserRepository {
   readonly users = new Map<string, UserRecord>();
 
-  constructor(private readonly onDelete: (userId: string) => void) {}
+  constructor(
+    private readonly onDelete: (userId: string) => void,
+    private readonly revokeSessions: (userId: string, now: Date) => void,
+  ) {}
 
   createGuest(now: Date): Promise<UserRecord> {
     return this.insert({
@@ -71,16 +76,32 @@ export class InMemoryUserRepository implements UserRepository {
     return updated;
   }
 
-  async mergeGuestInto(
+  upgradeGuest(
+    guestId: string,
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    void guestId;
+    void identity;
+    void now;
+    void this.revokeSessions;
+    throw new Error('not implemented');
+  }
+
+  mergeGuestInto(
     guestId: string,
     userId: string,
     transfers: readonly OwnedResourceTransfer[],
-  ): Promise<void> {
-    for (const transfer of transfers) {
-      await transfer.transfer(guestId, userId, null);
-    }
-    this.users.delete(guestId);
-    this.onDelete(guestId);
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord> {
+    void guestId;
+    void userId;
+    void transfers;
+    void identity;
+    void now;
+    void this.onDelete;
+    throw new Error('not implemented');
   }
 
   private insert(fields: Omit<UserRecord, 'id'>): Promise<UserRecord> {

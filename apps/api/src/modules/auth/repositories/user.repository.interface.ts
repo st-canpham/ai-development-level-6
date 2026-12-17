@@ -31,14 +31,27 @@ export interface UserRepository {
     now: Date,
   ): Promise<UserRecord>;
   /**
-   * In one transaction: runs every transfer from `guestId` to `userId`, then
-   * deletes the guest (its sessions go with it).
+   * PBI-3 upgrade, in one transaction: links `identity` to the guest (role
+   * `user`) and revokes every session of the guest. If a step fails (for
+   * example `identity.sub` is already linked to another user), nothing changes.
+   */
+  upgradeGuest(
+    guestId: string,
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord>;
+  /**
+   * PBI-3 transfer, in one transaction: runs every transfer from `guestId` to
+   * `userId`, deletes the guest (its sessions go with it) and links `identity`
+   * to `userId`. If a step fails, nothing changes.
    */
   mergeGuestInto(
     guestId: string,
     userId: string,
     transfers: readonly OwnedResourceTransfer[],
-  ): Promise<void>;
+    identity: GoogleIdentity,
+    now: Date,
+  ): Promise<UserRecord>;
 }
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');

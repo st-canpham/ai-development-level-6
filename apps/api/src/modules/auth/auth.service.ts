@@ -172,16 +172,18 @@ export class AuthService {
     now: Date,
   ): Promise<UserRecord> {
     switch (plan.kind) {
+      // Each merge is one transaction in the repository: if it fails, the
+      // guest keeps its data and its sessions.
       case 'upgrade':
-        await this.sessions.revokeAllForUser(plan.guestId, now);
-        return this.users.linkGoogleProfile(plan.guestId, identity, now);
+        return this.users.upgradeGuest(plan.guestId, identity, now);
       case 'transfer':
-        await this.users.mergeGuestInto(
+        return this.users.mergeGuestInto(
           plan.guestId,
           plan.userId,
           this.transfers,
+          identity,
+          now,
         );
-        return this.users.linkGoogleProfile(plan.userId, identity, now);
       default:
         return linked === null
           ? this.users.createFromGoogle(identity, now)
