@@ -243,7 +243,7 @@ Web and API sit on the same site (`localhost:3000`/`:3001`, later `app.` and `ap
 
 ## Decisions (details)
 
-1. **Verify ID tokens in the API.** Checks: signature (Google JWKS, cached by `createRemoteJWKSet`), `iss` is `accounts.google.com` or `https://accounts.google.com`, `aud` = `GOOGLE_OAUTH_CLIENT_ID`, `exp`. Users are matched by `sub` (stable when the email changes). No client secret needed. The verifier is a port in `apps/api/src/providers/google-identity`, like `MAP_PROVIDER`; the fake accepts tokens such as `fake:g-100:an@example.com:verified`.
+1. **Verify ID tokens in the API.** Checks: signature (Google JWKS, cached by `createRemoteJWKSet`), `iss` is `accounts.google.com` or `https://accounts.google.com`, `aud` = `GOOGLE_OAUTH_CLIENT_ID`, `exp`. Users are matched by `sub` (stable when the email changes). No client secret needed. The verifier is a port in `apps/api/src/providers/google-identity`, like `MAP_PROVIDER`; the fake accepts only tokens made by `fakeGoogleIdToken(identity)`: `fake.` followed by the identity as base64url JSON.
 2. **Rotation with reuse detection.** One row per device session holds only the latest hash. A mismatching secret for an existing session means an old token was reused, so the session ends for both holders.
 3. **Merge in one transaction.** Transfer handlers are a Nest multi-provider (`OWNED_RESOURCE_TRANSFERS`), each running `UPDATE ... SET owner_id = U WHERE owner_id = G`. This change ships with none and tests with a fake; #15 adds trips.
 4. **Ownership.** `checkOwnership(ownerId | undefined, principal)` in core returns `ok` or `RESOURCE_NOT_FOUND`; the API helper `assertOwned()` throws `NotFoundException({ code, message: 'Resource not found' })`.
@@ -256,7 +256,7 @@ Web and API sit on the same site (`localhost:3000`/`:3001`, later `app.` and `ap
 
 | Risk | Mitigation |
 | --- | --- |
-| Google JWKS unreachable | Keys cached, refetched on unknown `kid`; failure answers `401 GOOGLE_TOKEN_INVALID` and is logged; signed-in users unaffected |
+| Google JWKS unreachable | Keys cached, refetched on unknown `kid`; failure answers `401 GOOGLE_TOKEN_INVALID` (not logged yet: follow-up with the observability work); signed-in users unaffected |
 | Guest rows pile up | Guest session only on the first owning action; cleanup job and rate limit are follow-up PBIs before launch |
 | `AUTH_JWT_SECRET` leaks | At least 32 chars (env validation), only in `apps/api/.env`; rotating it signs everyone out within 900 s |
 | Access token valid up to 900 s after logout or merge | Accepted; `GET /me` and owner checks load the user, so a deleted guest is rejected at once |
