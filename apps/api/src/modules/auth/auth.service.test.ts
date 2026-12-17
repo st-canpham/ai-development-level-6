@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { parseRefreshToken, type GoogleIdentity } from '@travel/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeGoogleIdTokenVerifier,
   fakeGoogleIdToken,
@@ -55,6 +55,44 @@ const unauthorized = (code: string) => ({
   status: 401,
   body: expect.objectContaining({ statusCode: 401, code }),
 });
+
+/** Resolves with 'resolved', or with the status and body of an HttpException. */
+const settle = (
+  run: () => Promise<unknown>,
+): Promise<'resolved' | { status: number; body: unknown }> =>
+  Promise.resolve()
+    .then(run)
+    .then(
+      () => 'resolved' as const,
+      (reason: unknown) => {
+        if (!(reason instanceof HttpException)) {
+          throw reason;
+        }
+        return { status: reason.getStatus(), body: reason.getResponse() };
+      },
+    );
+
+/**
+ * Holds every findById of `repo` until `readers` calls have read the session,
+ * so concurrent refreshes all read before any of them stores a new hash.
+ */
+const holdReadsUntil = (repo: InMemorySessionRepository, readers: number) => {
+  const read = repo.findById.bind(repo);
+  let started = 0;
+  let release: () => void = () => undefined;
+  const allRead = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return vi.spyOn(repo, 'findById').mockImplementation(async (id) => {
+    const session = await read(id);
+    started += 1;
+    if (started >= readers) {
+      release();
+    }
+    await allRead;
+    return session;
+  });
+};
 
 describe('AuthService', () => {
   let now: Date;
@@ -475,6 +513,78 @@ describe('AuthService', () => {
       expect(
         await rejection(() => service.refresh(first.refreshToken)),
       ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+    });
+
+    it('PBI-5: two refreshes with R1 at once: one gets a new pair, the other REFRESH_TOKEN_INVALID, and the session ends', async () => {
+      const first = await service.startGuest();
+      const sessionId = sessionIdOf(first.refreshToken);
+      now = new Date('2026-01-10T00:00:00Z');
+      const reads = holdReadsUntil(sessions, 2);
+
+      const results = await Promise.allSettled([
+        service.refresh(first.refreshToken),
+        service.refresh(first.refreshToken),
+      ]);
+      reads.mockRestore();
+
+      expect(results.map((result) => result.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      const winner = results.find((result) => result.status === 'fulfilled');
+      const loser = results.find((result) => result.status === 'rejected');
+      if (winner?.status !== 'fulfilled' || loser?.status !== 'rejected') {
+        throw new Error('expected one fulfilled and one rejected refresh');
+      }
+      expect(winner.value).toMatchObject({
+        refreshTokenExpiresAt: new Date('2026-02-09T00:00:00.000Z'),
+        user: first.user,
+      });
+      expect(await settle(() => Promise.reject(loser.reason))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+      await expect(sessions.findById(sessionId)).resolves.toMatchObject({
+        revokedAt: new Date('2026-01-10T00:00:00Z'),
+      });
+      expect(
+        await settle(() => service.refresh(winner.value.refreshToken)),
+      ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+    });
+
+    it('PBI-5: when rotate answers false, refresh is REFRESH_TOKEN_INVALID and the session ends', async () => {
+      const first = await service.startGuest();
+      const sessionId = sessionIdOf(first.refreshToken);
+      now = new Date('2026-01-10T00:00:00Z');
+      const rotate = vi.spyOn(sessions, 'rotate').mockResolvedValue(false);
+
+      expect(await settle(() => service.refresh(first.refreshToken))).toEqual(
+        unauthorized('REFRESH_TOKEN_INVALID'),
+      );
+
+      expect(rotate).toHaveBeenCalledTimes(1);
+      await expect(sessions.findById(sessionId)).resolves.toMatchObject({
+        revokedAt: new Date('2026-01-10T00:00:00Z'),
+      });
+    });
+
+    it('PBI-5: refresh passes the stored hash of R1 as the expected hash', async () => {
+      const first = await service.startGuest();
+      const sessionId = sessionIdOf(first.refreshToken);
+      const stored = await sessions.findById(sessionId);
+      now = new Date('2026-01-10T00:00:00Z');
+      const rotate = vi.spyOn(sessions, 'rotate');
+
+      await service.refresh(first.refreshToken);
+
+      expect(rotate).toHaveBeenCalledTimes(1);
+      expect(rotate).toHaveBeenCalledWith(
+        sessionId,
+        expect.any(String),
+        new Date('2026-02-09T00:00:00Z'),
+        new Date('2026-01-10T00:00:00Z'),
+        stored?.refreshTokenHash,
+      );
+      expect(rotate.mock.calls[0]?.[1]).not.toBe(stored?.refreshTokenHash);
     });
   });
 

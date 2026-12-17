@@ -54,10 +54,12 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     await expect(repo.findById(U2)).resolves.toBeNull();
   });
 
-  it('PBI-5: rotate replaces hash, expiry and last use', async () => {
+  it('PBI-5: rotate with the stored hash replaces hash, expiry and last use and answers true', async () => {
     const session = await create();
 
-    await repo.rotate(session.id, 'hash-r2', EXP1, T1);
+    await expect(
+      repo.rotate(session.id, 'hash-r2', EXP1, T1, 'hash-r1'),
+    ).resolves.toBe(true);
 
     await expect(repo.findById(session.id)).resolves.toEqual({
       ...session,
@@ -65,6 +67,60 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
       expiresAt: EXP1,
       lastUsedAt: T1,
     });
+  });
+
+  it('PBI-5: rotate with another expected hash answers false and changes nothing', async () => {
+    const session = await create();
+
+    await expect(
+      repo.rotate(session.id, 'hash-r2', EXP1, T1, 'hash-other'),
+    ).resolves.toBe(false);
+
+    await expect(repo.findById(session.id)).resolves.toEqual(session);
+  });
+
+  it('PBI-5: a second rotate expecting the replaced hash answers false and keeps the first rotation', async () => {
+    const session = await create();
+    await expect(
+      repo.rotate(session.id, 'hash-r2', EXP1, T1, 'hash-r1'),
+    ).resolves.toBe(true);
+
+    await expect(
+      repo.rotate(session.id, 'hash-r3', EXP0, T2, 'hash-r1'),
+    ).resolves.toBe(false);
+
+    await expect(repo.findById(session.id)).resolves.toEqual({
+      ...session,
+      refreshTokenHash: 'hash-r2',
+      expiresAt: EXP1,
+      lastUsedAt: T1,
+    });
+  });
+
+  it('PBI-5: rotate of a revoked session answers false and changes nothing', async () => {
+    const session = await create();
+    await repo.revoke(session.id, T1);
+
+    await expect(
+      repo.rotate(session.id, 'hash-r2', EXP1, T2, 'hash-r1'),
+    ).resolves.toBe(false);
+
+    await expect(repo.findById(session.id)).resolves.toEqual({
+      ...session,
+      revokedAt: T1,
+    });
+  });
+
+  it('PBI-5: rotate of an unknown id answers false and changes nothing', async () => {
+    const session = await create();
+
+    await expect(repo.rotate(U2, 'hash-r2', EXP1, T1, 'hash-r1')).resolves.toBe(
+      false,
+    );
+
+    await expect(repo.findById(session.id)).resolves.toEqual(session);
+    await expect(repo.findById(U2)).resolves.toBeNull();
+    expect(repo.sessions.size).toBe(1);
   });
 
   it('PBI-6: revoke ends one session and leaves the others', async () => {

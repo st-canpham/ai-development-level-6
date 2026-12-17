@@ -527,6 +527,57 @@ describe('auth API (e2e)', () => {
       expect(after.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
+    it('PBI-5: two refreshes with R1 at once answer one 200 and one 401 REFRESH_TOKEN_INVALID; the 200 token then gets 401', async () => {
+      const first = await startGuest();
+      clock.now = new Date('2026-01-10T00:00:00Z');
+      // Both requests read the session before either stores a new hash: each
+      // findById waits until two reads have happened.
+      const read = sessions.findById.bind(sessions);
+      let reads = 0;
+      let release: () => void = () => undefined;
+      const bothRead = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const held = vi
+        .spyOn(sessions, 'findById')
+        .mockImplementation(async (id) => {
+          const session = await read(id);
+          reads += 1;
+          if (reads >= 2) {
+            release();
+          }
+          await bothRead;
+          return session;
+        });
+
+      const responses = await Promise.all([
+        http()
+          .post('/auth/refresh')
+          .send({ refreshToken: refreshToken(first) }),
+        http()
+          .post('/auth/refresh')
+          .send({ refreshToken: refreshToken(first) }),
+      ]);
+      held.mockRestore();
+
+      expect(reads).toBe(2);
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 401,
+      ]);
+      const ok = responses.find((response) => response.status === 200);
+      const rejected = responses.find((response) => response.status === 401);
+      expect(rejected?.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+      const winner = TokenPairResponseSchema.parse(ok?.body);
+      expect(winner.refreshTokenExpiresAt).toBe('2026-02-09T00:00:00.000Z');
+
+      const after = await http()
+        .post('/auth/refresh')
+        .send({ refreshToken: refreshToken(winner) });
+
+      expect(after.status).toBe(401);
+      expect(after.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
+    });
+
     it('PBI-5: a token issued 2026-01-01T00:00:00Z answers 200 at 2026-01-30T23:59:59Z', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-30T23:59:59Z');

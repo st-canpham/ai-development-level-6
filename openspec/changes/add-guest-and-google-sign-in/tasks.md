@@ -94,6 +94,34 @@ Expected green (declarative or unchanged behavior):
 - [x] 5.2 Run `pnpm spec:check` and `pnpm test:mutation` for packages/core, packages/shared and apps/api; verify every score is at least 70%.
 - [ ] 5.3 Open the PR with `.github/pull_request_template.md`, `Closes #13`, labels `type: feature`, `priority: p1 high`, `status: in review`; add `claude-review` and answer or fix every comment; verify CI is green.
 - [ ] 5.4 Claude review: refresh rotation as a compare-and-set. Spec scenario "Two refreshes with the same token at once" (PBI-5) and design note; signature commit (`SessionRepository.rotate` takes the expected hash and returns whether it rotated); red tests by the `test-writer`; implementation by the `implementer`.
+
+  Red summary (`pnpm --filter @travel/api test`, against the signature commit where `rotate` still rotates unconditionally and answers `true`; `pnpm --filter @travel/api typecheck` passes):
+
+  ```
+  Test Files  4 failed | 11 passed (15)
+       Tests  11 failed | 234 passed (245)
+  repositories/in-memory-session.repository.test.ts  (4 failed)
+  repositories/drizzle-repositories.test.ts (PGlite) (4 failed, same 4 cases)
+   × PBI-5: rotate with another expected hash answers false and changes nothing
+   × PBI-5: a second rotate expecting the replaced hash answers false and keeps the first rotation
+   × PBI-5: rotate of a revoked session answers false and changes nothing
+   × PBI-5: rotate of an unknown id answers false and changes nothing
+     AssertionError: expected true to be false // Object.is equality
+  auth.service.test.ts (2 failed)
+   × PBI-5: two refreshes with R1 at once: one gets a new pair, the other REFRESH_TOKEN_INVALID, and the session ends
+     AssertionError: expected [ 'fulfilled', 'fulfilled' ] to deeply equal [ 'fulfilled', 'rejected' ]
+   × PBI-5: when rotate answers false, refresh is REFRESH_TOKEN_INVALID and the session ends
+     AssertionError: expected 'resolved' to deeply equal { status: 401, …(1) }
+  test/auth.e2e.test.ts (1 failed)
+   × PBI-5: two refreshes with R1 at once answer one 200 and one 401 REFRESH_TOKEN_INVALID; the 200 token then gets 401
+     AssertionError: expected [ 200, 200 ] to deeply equal [ 200, 401 ]
+
+  Expected green:
+   ✓ both repositories > PBI-5: rotate with the stored hash replaces hash, expiry and last use and answers true
+   ✓ auth.service.test.ts > PBI-5: refresh passes the stored hash of R1 as the expected hash
+  ```
+
+  The race is deterministic in the service and e2e tests: a `findById` spy holds each read until both refreshes have read the session, so both reads happen before either write (e2e asserts 2 reads).
 - [ ] 5.5 Claude review: access tokens after sign-out stay valid until they expire; documented as an accepted risk in `design.md` (no code change); reply on the comment.
 - [ ] 5.6 `dependency-review`: `drizzle-orm` `^0.44.7` has GHSA-gpj5-g38j-94v9 (high); raise it to `^0.45.2` in `packages/db` and `apps/api`; verify `pnpm test` and the Drizzle PGlite tests.
 
