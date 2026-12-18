@@ -63,6 +63,7 @@ Team conventions come from the boilerplate `st-fe-rd/b-react-vite-ts`: `.editorc
 - Run the agent, builds, tests and dev servers in the devcontainer (`.devcontainer/`): it mounts the repo root, keeps Linux `node_modules` in a volume, and starts PostGIS. Without the devcontainer, `pnpm services:up` starts only PostGIS for host development.
 - First run: `pnpm --filter @travel/db db:migrate` (enables PostGIS). Sign-in needs `GOOGLE_OAUTH_CLIENT_ID`, or for local dev only `AUTH_FAKE_GOOGLE_VERIFIER=true` (commented out in `.env.example`, never on a deployed server); the user sets it in their local env file, otherwise the api does not start. `GET :3001/health` reports `db: up|down` and answers 503 when the DB is down.
 - Only local throwaway credentials (`travel/travel`) exist in the sandbox. No production or shared credentials in `.env`, compose files or the container.
+- The devcontainer installs the GitHub CLI (`gh`) so the agent can open PRs and set labels. The user signs in once with `gh auth login --with-token`, using a fine-grained token limited to this repository (Pull requests and Issues: read and write; Contents and Metadata: read-only; expiry of 30 days or less). Pushes keep using SSH; never paste the token in chat or in a file.
 - Agents must not read or edit `.env*` files (denied in `.claude/settings.json`); ask the user to set values and read `.env.example` instead.
 
 ## Worktrees (L4)

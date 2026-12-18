@@ -5,7 +5,8 @@
   "workspaceFolder": "/workspaces/travel-map",
   "shutdownAction": "stopCompose",
   "features": {
-    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "postCreateCommand": "sudo chown node:node node_modules /home/node/.local/share/pnpm && sudo corepack enable pnpm && .devcontainer/install-gitleaks.sh && pnpm install --frozen-lockfile --config.confirmModulesPurge=false && pnpm build && pnpm --filter @travel/db db:migrate && pnpm --filter @travel/web exec playwright install --with-deps chromium",
   "forwardPorts": [3000, 3001, 5432],
