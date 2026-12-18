@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   MAX_REQUIREMENTS_PER_CHANGE,
   checkChange,
+  checkDesign,
   checkIds,
   checkRequirements,
   definedIds,
@@ -271,6 +272,99 @@ describe('checkChange', () => {
         'change c: proposal.md has no "## Unchanged behavior" section',
       ],
     );
+  });
+
+  it('skips the design check when there is no design.md (Quick tier)', () => {
+    assert.deepEqual(
+      checkChange({ name: 'c', proposal, design: null, specs: specsWith(1) }),
+      [],
+    );
+  });
+
+  it('checks design.md when it exists', () => {
+    assert.deepEqual(
+      checkChange({
+        name: 'c',
+        proposal,
+        design: '## Context\ntext only\n',
+        specs: specsWith(1),
+      }),
+      [
+        'change c: design.md has no "## Design at a glance" section',
+        'change c: design.md has no "| Topic | Choice | Rejected |" table',
+        'change c: design.md has no Mermaid diagram (```mermaid block)',
+      ],
+    );
+  });
+});
+
+describe('checkDesign', () => {
+  const GOOD = [
+    '## Context',
+    'x',
+    '## Design at a glance',
+    '| Topic | Choice | Rejected |',
+    '| --- | --- | --- |',
+    '| Tokens | JWT | Sessions |',
+    '```mermaid',
+    'flowchart LR',
+    '  A --> B',
+    '```',
+  ].join('\n');
+
+  it('accepts a glance table and a Mermaid diagram', () => {
+    assert.deepEqual(checkDesign('c', GOOD), []);
+  });
+
+  it('accepts extra spaces in the heading and table header', () => {
+    const text = GOOD.replace(
+      '## Design at a glance',
+      '##   Design at a glance  ',
+    ).replace('| Topic | Choice | Rejected |', '|Topic|  Choice |Rejected|');
+    assert.deepEqual(checkDesign('c', text), []);
+  });
+
+  it('rejects a missing glance heading', () => {
+    assert.deepEqual(
+      checkDesign('c', GOOD.replace('## Design at a glance', '## Overview')),
+      ['change c: design.md has no "## Design at a glance" section'],
+    );
+  });
+
+  it('rejects a glance heading that is not level 2', () => {
+    assert.deepEqual(
+      checkDesign(
+        'c',
+        GOOD.replace('## Design at a glance', '### Design at a glance'),
+      ),
+      ['change c: design.md has no "## Design at a glance" section'],
+    );
+  });
+
+  it('rejects a decision table without the Rejected column', () => {
+    assert.deepEqual(
+      checkDesign(
+        'c',
+        GOOD.replace('| Topic | Choice | Rejected |', '| Topic | Choice |'),
+      ),
+      ['change c: design.md has no "| Topic | Choice | Rejected |" table'],
+    );
+  });
+
+  it('rejects a design without a Mermaid block', () => {
+    assert.deepEqual(checkDesign('c', GOOD.replace('```mermaid', '```text')), [
+      'change c: design.md has no Mermaid diagram (```mermaid block)',
+    ]);
+  });
+
+  it('ignores a Mermaid block that is only inside an HTML comment', () => {
+    const commented = GOOD.replace(
+      '```mermaid\nflowchart LR\n  A --> B\n```',
+      '<!--\n```mermaid\nflowchart LR\n```\n-->',
+    );
+    assert.deepEqual(checkDesign('c', commented), [
+      'change c: design.md has no Mermaid diagram (```mermaid block)',
+    ]);
   });
 });
 

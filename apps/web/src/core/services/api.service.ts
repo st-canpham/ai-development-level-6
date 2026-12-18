@@ -1,16 +1,87 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse } from 'axios';
+import {
+  AUTH_CLIENT_HEADER,
+  AUTH_CLIENT_WEB,
+  AuthErrorResponseSchema,
+  type TokenPairResponse,
+} from '@travel/shared';
+import { ENDPOINT } from '@config/endpoint';
 import { environment } from '@config/environment';
+import { authSessionStore } from './auth-session.store';
 
-// Ported from the team boilerplate. Auth header and refresh-token handling
-// are added together with the auth feature.
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Set on the one retry after a refresh, so a request is retried once. */
+    isAuthRetry?: boolean;
+  }
+}
+
+const REFRESH_LOCK = 'travel-auth-refresh';
+
+// Every request carries `X-Auth-Client: web` (the refresh token travels only
+// in the API's HttpOnly cookie) and sends that cookie (`withCredentials`).
+const createClient = (): AxiosInstance =>
+  axios.create({
+    baseURL: environment.apiBaseUrl,
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+      [AUTH_CLIENT_HEADER]: AUTH_CLIENT_WEB,
+    },
+  });
+
+const isAccessTokenExpired = (error: AxiosError): boolean => {
+  if (error.response?.status !== 401) {
+    return false;
+  }
+  const body = AuthErrorResponseSchema.safeParse(error.response.data);
+  return body.success && body.data.code === 'AUTH_TOKEN_EXPIRED';
+};
+
+const requestRefresh = async (): Promise<TokenPairResponse> => {
+  try {
+    const response = await createClient().post<TokenPairResponse>(
+      ENDPOINT.auth.refresh,
+      {},
+    );
+    authSessionStore.set(response.data);
+    return response.data;
+  } catch (error) {
+    authSessionStore.clear();
+    throw error;
+  }
+};
+
+// Other tabs share the refresh cookie: the Web Lock makes them refresh one
+// after another, so each one sends the latest (already rotated) cookie.
+const withRefreshLock = (
+  task: () => Promise<TokenPairResponse>,
+): Promise<TokenPairResponse> =>
+  typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request(REFRESH_LOCK, task)
+    : task();
+
+let refreshInFlight: Promise<TokenPairResponse> | null = null;
+
+/**
+ * `POST /auth/refresh` with the refresh cookie; stores the new access token, or
+ * clears the session when it fails. Parallel callers share one request: the API
+ * ends a session when a rotated refresh token is presented again.
+ */
+export const refreshSession = (): Promise<TokenPairResponse> => {
+  refreshInFlight ??= withRefreshLock(requestRefresh).finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+};
+
+// Ported from the team boilerplate, plus the auth header and one retry after
+// a refresh on `401 AUTH_TOKEN_EXPIRED`.
 export class ApiService {
   axiosInstance: AxiosInstance;
 
   constructor() {
-    this.axiosInstance = axios.create({
-      baseURL: environment.apiBaseUrl,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    this.axiosInstance = createClient();
     this._setInterceptors();
   }
 
@@ -61,9 +132,32 @@ export class ApiService {
   }
 
   private _setInterceptors() {
+    this.axiosInstance.interceptors.request.use((config) => {
+      const accessToken = authSessionStore.getAccessToken();
+      if (accessToken) {
+        config.headers.set('Authorization', `Bearer ${accessToken}`);
+      }
+      return config;
+    });
     this.axiosInstance.interceptors.response.use(
       (response: AxiosResponse) => response,
-      (error: AxiosError) => Promise.reject(error),
+      async (error: AxiosError) => {
+        const config = error.config;
+        if (
+          !config ||
+          config.isAuthRetry ||
+          config.url === ENDPOINT.auth.refresh ||
+          !isAccessTokenExpired(error)
+        ) {
+          throw error;
+        }
+        try {
+          await refreshSession();
+        } catch {
+          throw error;
+        }
+        return this.axiosInstance.request({ ...config, isAuthRetry: true });
+      },
     );
   }
 }

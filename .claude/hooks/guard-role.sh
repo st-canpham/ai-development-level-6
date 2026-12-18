@@ -2,7 +2,8 @@
 # PreToolUse guard for the L6 subagents (.claude/agents/), keyed on the
 # `agent_type` field Claude Code adds to the hook input inside a subagent.
 # The main session (no agent_type) and other agents are not restricted here.
-#   test-writer: may edit only test files and openspec/changes/<id>/tasks.md
+#   test-writer: may edit only test files (browser e2e: apps/web/test/e2e/) and
+#                openspec/changes/<id>/tasks.md
 #   implementer: may not edit test files or openspec/ (except tasks.md)
 #   reviewer:    may not edit anything; Bash only for read-only git/gh commands
 # Exit 0 = allow, exit 2 = block (stderr is shown to the agent).
@@ -85,7 +86,7 @@ if [[ "$rel" =~ $worktree_re ]]; then
 fi
 
 # Files that set the rules for tests, mutation, hooks and CI: no subagent edits them.
-if [[ "$rel" =~ (^|/)(vitest|stryker)\.config\. ]] ||
+if [[ "$rel" =~ (^|/)(vitest|stryker|playwright)\.config\. ]] ||
   [[ "$rel" =~ ^(\.claude|\.github|\.agents|\.husky|\.git)/ ]] ||
   [[ "$rel" =~ ^(lefthook\.yml|eslint\.config\.mjs|openspec/config\.yaml)$ ]]; then
   block "may not edit '$rel': it configures tests, mutation, hooks or CI. Ask the main session."

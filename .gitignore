@@ -3,6 +3,10 @@ node_modules/
 dist/
 build/
 .next/
+.next-e2e/
+# Playwright (browser e2e)
+/apps/web/test-results/
+/apps/web/playwright-report/
 out/
 coverage/
 # Stryker mutation testing (L6)

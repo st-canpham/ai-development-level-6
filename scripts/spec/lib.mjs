@@ -1,6 +1,7 @@
 // Pure helpers for scripts/spec/check.mjs (no I/O, tested with `node --test`).
 // They check the L6 spec rules that `openspec validate --strict` does not:
-// requirement IDs, EARS wording, vague words, change size, proposal sections
+// requirement IDs, EARS wording, vague words, change size, proposal sections,
+// the shape of design.md (decision table, Mermaid diagrams)
 // and test coverage of every requirement ID.
 
 export const MAX_REQUIREMENTS_PER_CHANGE = 7;
@@ -234,6 +235,36 @@ export const checkChange = (change) => {
         );
       }
     }
+  }
+  // design.md is optional (Full tier only); when present it must be readable at
+  // a glance: a decision table and at least one Mermaid diagram.
+  if (change.design !== undefined && change.design !== null) {
+    errors.push(...checkDesign(change.name, change.design));
+  }
+  return errors;
+};
+
+const GLANCE_HEADING = /^##\s+Design at a glance\s*$/im;
+const GLANCE_TABLE = /^\|\s*Topic\s*\|\s*Choice\s*\|\s*Rejected\s*\|/im;
+const MERMAID_BLOCK = /^```mermaid\s*$/m;
+
+export const checkDesign = (name, design) => {
+  const errors = [];
+  const text = stripComments(design);
+  if (!GLANCE_HEADING.test(text)) {
+    errors.push(
+      `change ${name}: design.md has no "## Design at a glance" section`,
+    );
+  }
+  if (!GLANCE_TABLE.test(text)) {
+    errors.push(
+      `change ${name}: design.md has no "| Topic | Choice | Rejected |" table`,
+    );
+  }
+  if (!MERMAID_BLOCK.test(text)) {
+    errors.push(
+      `change ${name}: design.md has no Mermaid diagram (\`\`\`mermaid block)`,
+    );
   }
   return errors;
 };

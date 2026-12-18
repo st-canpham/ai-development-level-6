@@ -12,6 +12,10 @@ export default [
       '.claude/worktrees/**',
       '**/.stryker-tmp/**',
       '{apps,packages}/*/reports/mutation/**',
+      // Playwright e2e build and reports (apps/web/playwright.config.ts)
+      '**/.next-e2e/**',
+      'apps/web/test-results/**',
+      'apps/web/playwright-report/**',
     ],
   },
   ...base,

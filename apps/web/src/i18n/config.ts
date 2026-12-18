@@ -3,4 +3,4 @@ export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'vi';
 export const LOCALE_COOKIE = 'NEXT_LOCALE';
 // One JSON file per namespace under messages/<locale>/<namespace>.json
-export const NAMESPACES = ['common', 'home', 'map'] as const;
+export const NAMESPACES = ['common', 'home', 'map', 'auth'] as const;

@@ -13,3 +13,4 @@ paths:
 - All user-facing text goes through next-intl; add each key to both `messages/vi` and `messages/en`.
 - Data comes only from apps/api via a service class on `ApiService`; no domain rules, no direct Google Places/Routes calls, no secrets in `NEXT_PUBLIC_*`.
 - `'use client'` only on leaf components that need state, effects or browser APIs.
+- Browser e2e (Playwright) lives in `test/e2e/*.spec.ts` and imports `test`/`expect` from `test/e2e/support/fixtures.ts`, which blocks every request outside localhost and fakes Google sign-in. Find elements by role, label or i18n text, so give every interactive element an accessible name. Prevents: e2e that calls Google, or breaks on a CSS change.
