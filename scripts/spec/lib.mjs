@@ -6,8 +6,10 @@
 
 export const MAX_REQUIREMENTS_PER_CHANGE = 7;
 
-// Requirement IDs are PBI-<number> (PBI-1, PBI-2, ...), unique and never reused.
-export const ID_PATTERN = /^(PBI-\d+)\s+\S/;
+// Requirement IDs are REQ-<issue>-<number> (REQ-11-1, REQ-11-2, ...): the GitHub
+// issue (PBI) the requirement comes from, then its number in that issue. They
+// are unique and never reused. PBI-<n> names the issue itself, not a requirement.
+export const ID_PATTERN = /^(REQ-\d+-\d+)\s+\S/;
 
 // WHEN/WHILE/WHERE clauses (any order), an optional IF ..., THEN ...,
 // then "the system SHALL". "The system SHALL ..." alone is the ubiquitous form.
@@ -140,7 +142,7 @@ export const checkRequirements = (file, requirements) => {
     const where = `${file}:${req.line}`;
     if (!req.id) {
       errors.push(
-        `${where} requirement "${req.header}" has no ID (expected "### Requirement: PBI-1 <name>")`,
+        `${where} requirement "${req.header}" has no ID (expected "### Requirement: REQ-11-1 <name>")`,
       );
     }
     if (!isEars(req.description)) {

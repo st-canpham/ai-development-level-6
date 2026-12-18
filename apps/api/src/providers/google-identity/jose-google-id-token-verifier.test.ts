@@ -26,7 +26,7 @@ interface TokenOptions {
   key?: CryptoKey;
 }
 
-describe('PBI-2 Google ID token verifier (jose)', () => {
+describe('REQ-13-2 Google ID token verifier (jose)', () => {
   let privateKey: CryptoKey;
   let otherPrivateKey: CryptoKey;
   let keys: JWTVerifyGetKey;
@@ -71,7 +71,7 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     verifier = new JoseGoogleIdTokenVerifier(CLIENT_ID, keys, () => now);
   });
 
-  it('PBI-2: returns the identity of a valid token for this client ID', async () => {
+  it('REQ-13-2: returns the identity of a valid token for this client ID', async () => {
     await expect(verifier.verify(await sign())).resolves.toEqual({
       sub: 'g-100',
       email: 'an@example.com',
@@ -81,7 +81,7 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     });
   });
 
-  it('PBI-2: accepts the issuer spelling without https', async () => {
+  it('REQ-13-2: accepts the issuer spelling without https', async () => {
     const token = await sign({ issuer: 'accounts.google.com' });
 
     await expect(verifier.verify(token)).resolves.toMatchObject({
@@ -89,7 +89,7 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     });
   });
 
-  it('PBI-2: reports email_verified false (checked later by the service)', async () => {
+  it('REQ-13-2: reports email_verified false (checked later by the service)', async () => {
     const token = await sign({
       claims: { email: 'an@example.com', [EMAIL_VERIFIED]: false },
     });
@@ -103,7 +103,7 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     });
   });
 
-  it('PBI-2: gives null name and picture when the token has none', async () => {
+  it('REQ-13-2: gives null name and picture when the token has none', async () => {
     const token = await sign({
       claims: { email: 'an@example.com', [EMAIL_VERIFIED]: true },
     });
@@ -117,7 +117,7 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     });
   });
 
-  it('PBI-2: is valid one second before the expiry at the injected clock', async () => {
+  it('REQ-13-2: is valid one second before the expiry at the injected clock', async () => {
     now = new Date((EXPIRES_AT_S - 1) * 1000);
 
     await expect(verifier.verify(await sign())).resolves.toMatchObject({
@@ -125,44 +125,47 @@ describe('PBI-2 Google ID token verifier (jose)', () => {
     });
   });
 
-  it('PBI-2: is invalid at the expiry at the injected clock', async () => {
+  it('REQ-13-2: is invalid at the expiry at the injected clock', async () => {
     now = new Date(EXPIRES_AT_S * 1000);
 
     await expect(verifier.verify(await sign())).resolves.toBeNull();
   });
 
-  it('PBI-2: rejects an audience other than this client ID', async () => {
+  it('REQ-13-2: rejects an audience other than this client ID', async () => {
     const token = await sign({ audience: 'other.apps.googleusercontent.com' });
 
     await expect(verifier.verify(token)).resolves.toBeNull();
   });
 
   it.each(['https://evil.example', 'https://accounts.google.com/', ''])(
-    'PBI-2: rejects the issuer %j',
+    'REQ-13-2: rejects the issuer %j',
     async (issuer) => {
       await expect(verifier.verify(await sign({ issuer }))).resolves.toBeNull();
     },
   );
 
-  it('PBI-2: rejects a token signed with another key (wrong signature)', async () => {
+  it('REQ-13-2: rejects a token signed with another key (wrong signature)', async () => {
     const token = await sign({ key: otherPrivateKey });
 
     await expect(verifier.verify(token)).resolves.toBeNull();
   });
 
-  it('PBI-2: rejects a token without sub', async () => {
+  it('REQ-13-2: rejects a token without sub', async () => {
     await expect(
       verifier.verify(await sign({ sub: null })),
     ).resolves.toBeNull();
   });
 
-  it('PBI-2: rejects a token without email', async () => {
+  it('REQ-13-2: rejects a token without email', async () => {
     const token = await sign({ claims: { [EMAIL_VERIFIED]: true } });
 
     await expect(verifier.verify(token)).resolves.toBeNull();
   });
 
-  it.each(['abc', '', 'a.b.c'])('PBI-2: rejects the text %j', async (text) => {
-    await expect(verifier.verify(text)).resolves.toBeNull();
-  });
+  it.each(['abc', '', 'a.b.c'])(
+    'REQ-13-2: rejects the text %j',
+    async (text) => {
+      await expect(verifier.verify(text)).resolves.toBeNull();
+    },
+  );
 });

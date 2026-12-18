@@ -42,7 +42,7 @@ const storageSpy = () => ({
   clear: vi.fn(),
 });
 
-describe('PBI-5 auth session store keeps the access token in memory', () => {
+describe('REQ-13-5 auth session store keeps the access token in memory', () => {
   beforeEach(() => {
     vi.resetModules();
   });
@@ -51,14 +51,14 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     vi.unstubAllGlobals();
   });
 
-  it('PBI-5: starts with no session and no access token', async () => {
+  it('REQ-13-5: starts with no session and no access token', async () => {
     const store = await loadStore();
 
     expect(store.getSession()).toBe(null);
     expect(store.getAccessToken()).toBe(null);
   });
 
-  it('PBI-1: keeps only the access token and user of a guest token pair', async () => {
+  it('REQ-13-1: keeps only the access token and user of a guest token pair', async () => {
     const store = await loadStore();
 
     store.set(GUEST_TOKENS);
@@ -70,7 +70,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(store.getAccessToken()).toBe('guest-access-1');
   });
 
-  it('PBI-5: replaces the session with the newer token pair', async () => {
+  it('REQ-13-5: replaces the session with the newer token pair', async () => {
     const store = await loadStore();
 
     store.set(GUEST_TOKENS);
@@ -83,7 +83,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(store.getAccessToken()).toBe('user-access-2');
   });
 
-  it('PBI-5: never writes tokens to localStorage, sessionStorage or document.cookie', async () => {
+  it('REQ-13-5: never writes tokens to localStorage, sessionStorage or document.cookie', async () => {
     const localStorage = storageSpy();
     const sessionStorage = storageSpy();
     const cookieWrites: string[] = [];
@@ -109,7 +109,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(cookieWrites).toEqual([]);
   });
 
-  it('PBI-6: clear removes the session and the access token', async () => {
+  it('REQ-13-6: clear removes the session and the access token', async () => {
     const store = await loadStore();
     store.set(USER_TOKENS);
 
@@ -119,7 +119,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(store.getAccessToken()).toBe(null);
   });
 
-  it('PBI-5: notifies subscribers on every set and on a clear that ends a session', async () => {
+  it('REQ-13-5: notifies subscribers on every set and on a clear that ends a session', async () => {
     const store = await loadStore();
     const listener = vi.fn();
     store.subscribe(listener);
@@ -131,7 +131,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
-  it('PBI-6: a clear without a session notifies nobody', async () => {
+  it('REQ-13-6: a clear without a session notifies nobody', async () => {
     const store = await loadStore();
     const listener = vi.fn();
     store.subscribe(listener);
@@ -142,7 +142,7 @@ describe('PBI-5 auth session store keeps the access token in memory', () => {
     expect(store.getSession()).toBe(null);
   });
 
-  it('PBI-5: an unsubscribed listener is not notified again', async () => {
+  it('REQ-13-5: an unsubscribed listener is not notified again', async () => {
     const store = await loadStore();
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);

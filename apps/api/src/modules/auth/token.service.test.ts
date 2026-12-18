@@ -32,7 +32,7 @@ const signRaw = (
 const base64urlJson = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 
-describe('PBI-4 TokenService access tokens', () => {
+describe('REQ-13-4 TokenService access tokens', () => {
   let now: Date;
   let service: TokenService;
   const clock = () => now;
@@ -42,7 +42,7 @@ describe('PBI-4 TokenService access tokens', () => {
     service = new TokenService(KEY, CONFIG, clock, () => new Uint8Array(32));
   });
 
-  it('PBI-4: signs an HS256 JWT with sub, role, sid, iat and exp = iat + 900', async () => {
+  it('REQ-13-4: signs an HS256 JWT with sub, role, sid, iat and exp = iat + 900', async () => {
     const token = await service.signAccessToken(PRINCIPAL);
 
     expect(decodeProtectedHeader(token).alg).toBe('HS256');
@@ -55,7 +55,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: uses the configured access token TTL', async () => {
+  it('REQ-13-4: uses the configured access token TTL', async () => {
     service = new TokenService(
       KEY,
       { ...CONFIG, accessTokenTtlSeconds: 60 },
@@ -68,7 +68,7 @@ describe('PBI-4 TokenService access tokens', () => {
     expect(decodeJwt(token).exp).toBe(ISSUED_AT_S + 60);
   });
 
-  it('PBI-4: verifies its own token and returns the principal', async () => {
+  it('REQ-13-4: verifies its own token and returns the principal', async () => {
     const token = await service.signAccessToken({
       ...PRINCIPAL,
       role: 'user',
@@ -80,7 +80,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a token issued at 10:00:00 is valid at 10:14:59', async () => {
+  it('REQ-13-4: a token issued at 10:00:00 is valid at 10:14:59', async () => {
     const token = await service.signAccessToken(PRINCIPAL);
     now = new Date('2026-01-01T10:14:59Z');
 
@@ -90,7 +90,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a token issued at 10:00:00 is expired at 10:15:00', async () => {
+  it('REQ-13-4: a token issued at 10:00:00 is expired at 10:15:00', async () => {
     const token = await service.signAccessToken(PRINCIPAL);
     now = new Date('2026-01-01T10:15:00Z');
 
@@ -100,7 +100,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a token is expired a day later', async () => {
+  it('REQ-13-4: a token is expired a day later', async () => {
     const token = await service.signAccessToken(PRINCIPAL);
     now = new Date('2026-01-02T10:00:00Z');
 
@@ -110,7 +110,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a token signed with another secret is invalid', async () => {
+  it('REQ-13-4: a token signed with another secret is invalid', async () => {
     const other = new TokenService(
       OTHER_KEY,
       CONFIG,
@@ -125,7 +125,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a token whose payload was changed after signing is invalid', async () => {
+  it('REQ-13-4: a token whose payload was changed after signing is invalid', async () => {
     const token = await service.signAccessToken(PRINCIPAL);
     const [header, , signature] = token.split('.');
     const payload = { ...decodeJwt(token), role: 'admin' };
@@ -138,7 +138,7 @@ describe('PBI-4 TokenService access tokens', () => {
   });
 
   it.each(['abc', '', 'a.b.c', 'Bearer abc'])(
-    'PBI-4: the text %j is invalid',
+    'REQ-13-4: the text %j is invalid',
     async (text) => {
       await expect(service.verifyAccessToken(text)).resolves.toEqual({
         ok: false,
@@ -152,7 +152,7 @@ describe('PBI-4 TokenService access tokens', () => {
     ['role', { sub: PRINCIPAL.userId, sid: PRINCIPAL.sessionId }],
     ['sub', { role: 'guest', sid: PRINCIPAL.sessionId }],
   ])(
-    'PBI-4: a token without the %s claim is invalid',
+    'REQ-13-4: a token without the %s claim is invalid',
     async (_claim, claims) => {
       const token = await signRaw(claims);
 
@@ -167,7 +167,7 @@ describe('PBI-4 TokenService access tokens', () => {
     ['a numeric role', { sub: PRINCIPAL.userId, role: 42, sid: 'S1' }],
     ['an unknown role', { sub: PRINCIPAL.userId, role: 'root', sid: 'S1' }],
     ['a numeric sid', { sub: PRINCIPAL.userId, role: 'guest', sid: 7 }],
-  ])('PBI-4: a token with %s is invalid', async (_label, claims) => {
+  ])('REQ-13-4: a token with %s is invalid', async (_label, claims) => {
     const token = await signRaw(claims);
 
     await expect(service.verifyAccessToken(token)).resolves.toEqual({
@@ -176,7 +176,7 @@ describe('PBI-4 TokenService access tokens', () => {
     });
   });
 
-  it('PBI-4: a well-formed token signed with the same key by hand is valid', async () => {
+  it('REQ-13-4: a well-formed token signed with the same key by hand is valid', async () => {
     const token = await signRaw({
       sub: PRINCIPAL.userId,
       role: 'admin',
@@ -190,8 +190,8 @@ describe('PBI-4 TokenService access tokens', () => {
   });
 });
 
-describe('PBI-5 TokenService refresh secrets', () => {
-  it('PBI-5: newRefreshSecret is the base64url of 32 injected random bytes', () => {
+describe('REQ-13-5 TokenService refresh secrets', () => {
+  it('REQ-13-5: newRefreshSecret is the base64url of 32 injected random bytes', () => {
     const sizes: number[] = [];
     const service = new TokenService(
       KEY,
@@ -210,7 +210,7 @@ describe('PBI-5 TokenService refresh secrets', () => {
     expect(sizes).toEqual([32]);
   });
 
-  it('PBI-5: newRefreshSecret uses base64url, not base64', () => {
+  it('REQ-13-5: newRefreshSecret uses base64url, not base64', () => {
     const service = new TokenService(
       KEY,
       CONFIG,
@@ -223,7 +223,7 @@ describe('PBI-5 TokenService refresh secrets', () => {
     );
   });
 
-  it('PBI-5: hashRefreshSecret is the hex sha256 of the secret', () => {
+  it('REQ-13-5: hashRefreshSecret is the hex sha256 of the secret', () => {
     const service = new TokenService(
       KEY,
       CONFIG,

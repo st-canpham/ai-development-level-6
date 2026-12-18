@@ -10,7 +10,7 @@ const T2 = new Date('2026-01-12T00:00:00Z');
 const EXP0 = new Date('2026-01-31T00:00:00Z');
 const EXP1 = new Date('2026-02-09T00:00:00Z');
 
-describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
+describe('REQ-13-1 REQ-13-5 REQ-13-6 InMemorySessionRepository', () => {
   let repo: InMemorySessionRepository;
   const create = (userId = U1, hash = 'hash-r1') =>
     repo.create({
@@ -24,7 +24,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     repo = new InMemorySessionRepository();
   });
 
-  it('PBI-1: create stores an active session with a UUID id', async () => {
+  it('REQ-13-1: create stores an active session with a UUID id', async () => {
     const session = await create();
 
     expect(session.id).toMatch(UUID);
@@ -40,7 +40,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     await expect(repo.findById(session.id)).resolves.toEqual(session);
   });
 
-  it('PBI-6: two sessions of one user have different ids', async () => {
+  it('REQ-13-6: two sessions of one user have different ids', async () => {
     const first = await create();
     const second = await create(U1, 'hash-s1');
 
@@ -48,13 +48,13 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     expect(repo.sessions.size).toBe(2);
   });
 
-  it('PBI-5: findById of an unknown id is null', async () => {
+  it('REQ-13-5: findById of an unknown id is null', async () => {
     await create();
 
     await expect(repo.findById(U2)).resolves.toBeNull();
   });
 
-  it('PBI-5: rotate with the stored hash replaces hash, expiry and last use and answers true', async () => {
+  it('REQ-13-5: rotate with the stored hash replaces hash, expiry and last use and answers true', async () => {
     const session = await create();
 
     await expect(
@@ -69,7 +69,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     });
   });
 
-  it('PBI-5: rotate with another expected hash answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate with another expected hash answers false and changes nothing', async () => {
     const session = await create();
 
     await expect(
@@ -79,7 +79,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     await expect(repo.findById(session.id)).resolves.toEqual(session);
   });
 
-  it('PBI-5: a second rotate expecting the replaced hash answers false and keeps the first rotation', async () => {
+  it('REQ-13-5: a second rotate expecting the replaced hash answers false and keeps the first rotation', async () => {
     const session = await create();
     await expect(
       repo.rotate(session.id, 'hash-r2', EXP1, T1, 'hash-r1'),
@@ -97,7 +97,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     });
   });
 
-  it('PBI-5: rotate of a revoked session answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate of a revoked session answers false and changes nothing', async () => {
     const session = await create();
     await repo.revoke(session.id, T1);
 
@@ -111,7 +111,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     });
   });
 
-  it('PBI-5: rotate of an unknown id answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate of an unknown id answers false and changes nothing', async () => {
     const session = await create();
 
     await expect(repo.rotate(U2, 'hash-r2', EXP1, T1, 'hash-r1')).resolves.toBe(
@@ -123,7 +123,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     expect(repo.sessions.size).toBe(1);
   });
 
-  it('PBI-6: revoke ends one session and leaves the others', async () => {
+  it('REQ-13-6: revoke ends one session and leaves the others', async () => {
     const r1 = await create();
     const s1 = await create(U1, 'hash-s1');
 
@@ -136,7 +136,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     await expect(repo.findById(s1.id)).resolves.toEqual(s1);
   });
 
-  it('PBI-6: revoking twice keeps the first end time', async () => {
+  it('REQ-13-6: revoking twice keeps the first end time', async () => {
     const session = await create();
 
     await repo.revoke(session.id, T1);
@@ -147,7 +147,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     });
   });
 
-  it('PBI-6: revoking an unknown session does nothing', async () => {
+  it('REQ-13-6: revoking an unknown session does nothing', async () => {
     const session = await create();
 
     await expect(repo.revoke(U2, T1)).resolves.toBeUndefined();
@@ -155,7 +155,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     expect(repo.sessions.size).toBe(1);
   });
 
-  it('PBI-3: revokeAllForUser ends every active session of one user only', async () => {
+  it('REQ-13-3: revokeAllForUser ends every active session of one user only', async () => {
     const r1 = await create();
     const s1 = await create(U1, 'hash-s1');
     const ended = await create(U1, 'hash-e1');
@@ -176,7 +176,7 @@ describe('PBI-1 PBI-5 PBI-6 InMemorySessionRepository', () => {
     await expect(repo.findById(other.id)).resolves.toEqual(other);
   });
 
-  it('PBI-3: deleteAllForUser drops the sessions of a deleted user only', async () => {
+  it('REQ-13-3: deleteAllForUser drops the sessions of a deleted user only', async () => {
     const r1 = await create();
     const s1 = await create(U1, 'hash-s1');
     const other = await create(U2, 'hash-o1');

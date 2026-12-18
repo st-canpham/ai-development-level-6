@@ -71,7 +71,7 @@ jobs:
                - checks weakened to pass: lowered thresholds, skipped or deleted
                  tests, disable comments, `passWithNoTests`, new ignore entries;
                - spec-driven changes (openspec/changes/**): every requirement has
-                 a PBI-<number> ID, an EARS sentence and a scenario, and is cited
+                 a REQ-<issue>-<number> ID, an EARS sentence and a scenario, and is cited
                  by a test title; tests check exact values.
                Skip style nits that prettier or eslint already enforce, and
                anything you cannot point to in the diff.

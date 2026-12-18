@@ -129,8 +129,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PBI-5 refreshSession', () => {
-  it('PBI-5: posts {} to auth/refresh with X-Auth-Client web and credentials', async () => {
+describe('REQ-13-5 refreshSession', () => {
+  it('REQ-13-5: posts {} to auth/refresh with X-Auth-Client web and credentials', async () => {
     handle = () => ({ status: 200, data: tokens('access-2') });
 
     await refreshSession();
@@ -144,7 +144,7 @@ describe('PBI-5 refreshSession', () => {
     expect(header(calls[0], 'X-Auth-Client')).toBe('web');
   });
 
-  it('PBI-5: stores the new access token and user in memory', async () => {
+  it('REQ-13-5: stores the new access token and user in memory', async () => {
     handle = () => ({ status: 200, data: tokens('access-2') });
 
     const result = await refreshSession();
@@ -156,7 +156,7 @@ describe('PBI-5 refreshSession', () => {
     });
   });
 
-  it('PBI-5: concurrent calls share one in-flight refresh request', async () => {
+  it('REQ-13-5: concurrent calls share one in-flight refresh request', async () => {
     const answer = deferred<Reply>();
     handle = () => answer.promise;
 
@@ -171,7 +171,7 @@ describe('PBI-5 refreshSession', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('PBI-5: a call after the shared refresh settled sends a new request', async () => {
+  it('REQ-13-5: a call after the shared refresh settled sends a new request', async () => {
     handle = () => ({ status: 200, data: tokens('access-2') });
     await Promise.all([refreshSession(), refreshSession()]);
     handle = () => ({ status: 200, data: tokens('access-3') });
@@ -182,7 +182,7 @@ describe('PBI-5 refreshSession', () => {
     expect(authSessionStore.getAccessToken()).toBe('access-3');
   });
 
-  it('PBI-5: runs the refresh inside the travel-auth-refresh Web Lock when available', async () => {
+  it('REQ-13-5: runs the refresh inside the travel-auth-refresh Web Lock when available', async () => {
     const request = vi.fn(
       (_name: string, task: () => Promise<TokenPairResponse>) => task(),
     );
@@ -196,7 +196,7 @@ describe('PBI-5 refreshSession', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('PBI-5: a failed refresh clears the session and rejects with the 401', async () => {
+  it('REQ-13-5: a failed refresh clears the session and rejects with the 401', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => authError('REFRESH_TOKEN_INVALID');
 
@@ -212,8 +212,8 @@ describe('PBI-5 refreshSession', () => {
   });
 });
 
-describe('PBI-4 ApiService sends the access token', () => {
-  it('PBI-4: adds Authorization: Bearer with the stored access token', async () => {
+describe('REQ-13-4 ApiService sends the access token', () => {
+  it('REQ-13-4: adds Authorization: Bearer with the stored access token', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => ({ status: 200, data: USER });
 
@@ -225,7 +225,7 @@ describe('PBI-4 ApiService sends the access token', () => {
     expect(calls[0].withCredentials).toBe(true);
   });
 
-  it('PBI-4: sends no Authorization header without a session', async () => {
+  it('REQ-13-4: sends no Authorization header without a session', async () => {
     handle = () => ({ status: 200, data: {} });
 
     await new ApiService().get(['health']);
@@ -234,8 +234,8 @@ describe('PBI-4 ApiService sends the access token', () => {
   });
 });
 
-describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
-  it('PBI-5: refreshes and retries the request with the new access token', async () => {
+describe('REQ-13-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
+  it('REQ-13-5: refreshes and retries the request with the new access token', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = (config) => {
       if (config.url === 'auth/refresh') {
@@ -256,7 +256,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     ]);
   });
 
-  it('PBI-5: does not loop when the retried request is expired again', async () => {
+  it('REQ-13-5: does not loop when the retried request is expired again', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = (config) =>
       config.url === 'auth/refresh'
@@ -273,7 +273,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     ]);
   });
 
-  it('PBI-5: rejects with the original error and clears the session when the refresh fails', async () => {
+  it('REQ-13-5: rejects with the original error and clears the session when the refresh fails', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = (config) =>
       config.url === 'auth/refresh'
@@ -294,7 +294,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     expect(authSessionStore.getSession()).toBe(null);
   });
 
-  it('PBI-5: two expired requests at once share one refresh', async () => {
+  it('REQ-13-5: two expired requests at once share one refresh', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = (config) => {
       if (config.url === 'auth/refresh') {
@@ -313,7 +313,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     expect(calls).toHaveLength(5);
   });
 
-  it('PBI-4: does not refresh after 401 AUTH_TOKEN_INVALID', async () => {
+  it('REQ-13-4: does not refresh after 401 AUTH_TOKEN_INVALID', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => authError('AUTH_TOKEN_INVALID');
 
@@ -323,7 +323,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     expect(calls.map(summary)).toEqual(['GET me Bearer access-1']);
   });
 
-  it('PBI-4: does not refresh when AUTH_TOKEN_EXPIRED comes with a status other than 401', async () => {
+  it('REQ-13-4: does not refresh when AUTH_TOKEN_EXPIRED comes with a status other than 401', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => authError('AUTH_TOKEN_EXPIRED', 403);
 
@@ -333,7 +333,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     expect(calls.map(summary)).toEqual(['GET me Bearer access-1']);
   });
 
-  it('PBI-5: does not refresh when the 401 body is not an auth error', async () => {
+  it('REQ-13-5: does not refresh when the 401 body is not an auth error', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => ({ status: 401, data: 'Unauthorized' });
 
@@ -342,7 +342,7 @@ describe('PBI-5 ApiService retries once after AUTH_TOKEN_EXPIRED', () => {
     expect(calls.map(summary)).toEqual(['GET me Bearer access-1']);
   });
 
-  it('PBI-5: does not retry a request to auth/refresh itself', async () => {
+  it('REQ-13-5: does not retry a request to auth/refresh itself', async () => {
     authSessionStore.set(tokens('access-1'));
     handle = () => authError('AUTH_TOKEN_EXPIRED');
 

@@ -67,14 +67,14 @@ export class AuthService {
     private readonly tokens: TokenService,
   ) {}
 
-  /** PBI-1: a guest user and a new session. */
+  /** REQ-13-1: a guest user and a new session. */
   async startGuest(): Promise<IssuedTokens> {
     const now = this.clock();
     return this.openSession(await this.users.createGuest(now), now);
   }
 
   /**
-   * PBI-2, PBI-3: verifies the Google ID token, creates, reuses or upgrades the
+   * REQ-13-2, REQ-13-3: verifies the Google ID token, creates, reuses or upgrades the
    * user, moves a guest caller's data (planGuestMerge), ends the guest's
    * sessions and opens a new session. `caller` comes from an optional Bearer
    * access token.
@@ -109,7 +109,7 @@ export class AuthService {
     return this.openSession(user, now);
   }
 
-  /** PBI-5: rotates the refresh token (evaluateRefresh) or throws REFRESH_TOKEN_INVALID. */
+  /** REQ-13-5: rotates the refresh token (evaluateRefresh) or throws REFRESH_TOKEN_INVALID. */
   async refresh(refreshToken: string | undefined): Promise<IssuedTokens> {
     const parsed = parseToken(refreshToken);
     if (parsed === null) {
@@ -149,7 +149,7 @@ export class AuthService {
     return this.issue(user, session.id, secret, expiresAt);
   }
 
-  /** PBI-6: ends the token's session; never fails, also for unknown tokens. */
+  /** REQ-13-6: ends the token's session; never fails, also for unknown tokens. */
   async logout(refreshToken: string | undefined): Promise<void> {
     const parsed = parseToken(refreshToken);
     if (parsed !== null) {
@@ -157,14 +157,14 @@ export class AuthService {
     }
   }
 
-  /** PBI-4: the caller's profile; AUTH_TOKEN_INVALID when the user no longer exists. */
+  /** REQ-13-4: the caller's profile; AUTH_TOKEN_INVALID when the user no longer exists. */
   async getProfile(principal: AuthPrincipal): Promise<UserProfile> {
     return toProfile(
       await this.requireUser(principal.userId, 'AUTH_TOKEN_INVALID'),
     );
   }
 
-  /** PBI-2, PBI-3: carries out the merge plan and returns the signed-in user. */
+  /** REQ-13-2, REQ-13-3: carries out the merge plan and returns the signed-in user. */
   private async applyMerge(
     plan: GuestMergePlan,
     linked: UserRecord | null,

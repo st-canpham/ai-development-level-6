@@ -87,8 +87,8 @@ const signIn = async (
   return response;
 };
 
-test.describe('PBI-1 guest session', () => {
-  test('PBI-1: a first visit is signed out and creates no guest on page load', async ({
+test.describe('REQ-13-1 guest session', () => {
+  test('REQ-13-1: a first visit is signed out and creates no guest on page load', async ({
     page,
   }) => {
     const guestCalls: string[] = [];
@@ -110,7 +110,7 @@ test.describe('PBI-1 guest session', () => {
     expect(guestCalls).toEqual([]);
   });
 
-  test('PBI-1: a guest session shows the save prompt and the sign-in button', async ({
+  test('REQ-13-1: a guest session shows the save prompt and the sign-in button', async ({
     page,
   }) => {
     const { apiOrigin } = await openHome(page);
@@ -140,8 +140,8 @@ test.describe('PBI-1 guest session', () => {
   });
 });
 
-test.describe('PBI-2 PBI-3 Google sign-in', () => {
-  test('PBI-3: signing in from a guest session shows the account and keeps the guest id', async ({
+test.describe('REQ-13-2 REQ-13-3 Google sign-in', () => {
+  test('REQ-13-3: signing in from a guest session shows the account and keeps the guest id', async ({
     page,
   }) => {
     const identity = newGoogleIdentity();
@@ -172,7 +172,7 @@ test.describe('PBI-2 PBI-3 Google sign-in', () => {
     await expect(page.getByRole('menuitem', { name: SIGN_OUT })).toBeVisible();
   });
 
-  test('PBI-2: signing in again with the same Google account reuses the user', async ({
+  test('REQ-13-2: signing in again with the same Google account reuses the user', async ({
     page,
   }) => {
     const identity = newGoogleIdentity({ name: 'An Nguyen' });
@@ -197,7 +197,7 @@ test.describe('PBI-2 PBI-3 Google sign-in', () => {
     await expect(page.getByRole('menu')).toContainText('An N.');
   });
 
-  test('PBI-2: an invalid Google token shows the error notice and stays signed out', async ({
+  test('REQ-13-2: an invalid Google token shows the error notice and stays signed out', async ({
     page,
   }) => {
     await openHome(page);
@@ -225,7 +225,7 @@ test.describe('PBI-2 PBI-3 Google sign-in', () => {
     await expect(notice).toHaveCount(0);
   });
 
-  test('PBI-2: a Google account with an unverified email shows the error notice', async ({
+  test('REQ-13-2: a Google account with an unverified email shows the error notice', async ({
     page,
   }) => {
     await openHome(page);
@@ -246,8 +246,8 @@ test.describe('PBI-2 PBI-3 Google sign-in', () => {
   });
 });
 
-test.describe('PBI-5 session survives a reload', () => {
-  test('PBI-5: a reload restores the signed-in user from the HttpOnly refresh cookie', async ({
+test.describe('REQ-13-5 session survives a reload', () => {
+  test('REQ-13-5: a reload restores the signed-in user from the HttpOnly refresh cookie', async ({
     page,
     context,
   }) => {
@@ -279,8 +279,8 @@ test.describe('PBI-5 session survives a reload', () => {
   });
 });
 
-test.describe('PBI-6 sign-out', () => {
-  test('PBI-6: signing out from the menu ends the session, also after a reload', async ({
+test.describe('REQ-13-6 sign-out', () => {
+  test('REQ-13-6: signing out from the menu ends the session, also after a reload', async ({
     page,
     context,
   }) => {

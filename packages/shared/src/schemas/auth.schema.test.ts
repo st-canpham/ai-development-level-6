@@ -38,14 +38,14 @@ const PAIR = {
   user: GUEST,
 };
 
-describe('PBI-1 PBI-2 auth constants', () => {
-  it('PBI-1: names the web client header, its value and the refresh cookie', () => {
+describe('REQ-13-1 REQ-13-2 auth constants', () => {
+  it('REQ-13-1: names the web client header, its value and the refresh cookie', () => {
     expect(AUTH_CLIENT_HEADER).toBe('x-auth-client');
     expect(AUTH_CLIENT_WEB).toBe('web');
     expect(REFRESH_TOKEN_COOKIE).toBe('refresh_token');
   });
 
-  it('PBI-1: has the roles guest, user and admin', () => {
+  it('REQ-13-1: has the roles guest, user and admin', () => {
     expect(USER_ROLES).toEqual(['guest', 'user', 'admin']);
     expect(UserRoleSchema.safeParse('guest').success).toBe(true);
     expect(UserRoleSchema.safeParse('user').success).toBe(true);
@@ -54,7 +54,7 @@ describe('PBI-1 PBI-2 auth constants', () => {
     expect(UserRoleSchema.safeParse('Guest').success).toBe(false);
   });
 
-  it('PBI-4: has every auth error code of the spec', () => {
+  it('REQ-13-4: has every auth error code of the spec', () => {
     expect(AUTH_ERROR_CODES).toEqual([
       'AUTH_REQUIRED',
       'AUTH_TOKEN_EXPIRED',
@@ -68,13 +68,16 @@ describe('PBI-1 PBI-2 auth constants', () => {
   });
 });
 
-describe('PBI-2 GoogleSignInRequestSchema', () => {
-  it.each([1, 4096])('PBI-2: accepts an idToken of %i characters', (size) => {
-    expect(
-      GoogleSignInRequestSchema.safeParse({ idToken: 'a'.repeat(size) })
-        .success,
-    ).toBe(true);
-  });
+describe('REQ-13-2 GoogleSignInRequestSchema', () => {
+  it.each([1, 4096])(
+    'REQ-13-2: accepts an idToken of %i characters',
+    (size) => {
+      expect(
+        GoogleSignInRequestSchema.safeParse({ idToken: 'a'.repeat(size) })
+          .success,
+      ).toBe(true);
+    },
+  );
 
   it.each([
     ['{}', {}],
@@ -82,17 +85,17 @@ describe('PBI-2 GoogleSignInRequestSchema', () => {
     ['an idToken of 4097 characters', { idToken: 'a'.repeat(4097) }],
     ['a numeric idToken', { idToken: 123 }],
     ['a null idToken', { idToken: null }],
-  ])('PBI-2: rejects %s', (_label, body) => {
+  ])('REQ-13-2: rejects %s', (_label, body) => {
     expect(GoogleSignInRequestSchema.safeParse(body).success).toBe(false);
   });
 });
 
-describe('PBI-5 PBI-6 RefreshRequestSchema and LogoutRequestSchema', () => {
+describe('REQ-13-5 REQ-13-6 RefreshRequestSchema and LogoutRequestSchema', () => {
   it.each([
     ['no body field (web clients use the cookie)', {}],
     ['a 1-character token', { refreshToken: 'R' }],
     ['a 512-character token', { refreshToken: 'a'.repeat(512) }],
-  ])('PBI-5: accepts %s', (_label, body) => {
+  ])('REQ-13-5: accepts %s', (_label, body) => {
     expect(RefreshRequestSchema.safeParse(body).success).toBe(true);
     expect(LogoutRequestSchema.safeParse(body).success).toBe(true);
   });
@@ -101,18 +104,18 @@ describe('PBI-5 PBI-6 RefreshRequestSchema and LogoutRequestSchema', () => {
     ['an empty token', { refreshToken: '' }],
     ['a 513-character token', { refreshToken: 'a'.repeat(513) }],
     ['a numeric token', { refreshToken: 1 }],
-  ])('PBI-5: rejects %s', (_label, body) => {
+  ])('REQ-13-5: rejects %s', (_label, body) => {
     expect(RefreshRequestSchema.safeParse(body).success).toBe(false);
     expect(LogoutRequestSchema.safeParse(body).success).toBe(false);
   });
 });
 
-describe('PBI-4 UserProfileSchema and MeResponseSchema', () => {
-  it('PBI-4: accepts a guest with null email, name and avatar', () => {
+describe('REQ-13-4 UserProfileSchema and MeResponseSchema', () => {
+  it('REQ-13-4: accepts a guest with null email, name and avatar', () => {
     expect(MeResponseSchema.parse(GUEST)).toEqual(GUEST);
   });
 
-  it('PBI-4: accepts a Google user profile', () => {
+  it('REQ-13-4: accepts a Google user profile', () => {
     expect(UserProfileSchema.parse(AN)).toEqual(AN);
   });
 
@@ -128,11 +131,11 @@ describe('PBI-4 UserProfileSchema and MeResponseSchema', () => {
       'an avatar URL of 2049 characters',
       { ...AN, avatarUrl: `https://a.example/${'a'.repeat(2049 - 18)}` },
     ],
-  ])('PBI-4: rejects %s', (_label, profile) => {
+  ])('REQ-13-4: rejects %s', (_label, profile) => {
     expect(UserProfileSchema.safeParse(profile).success).toBe(false);
   });
 
-  it('PBI-4: accepts a 200-character display name and a 2048-character avatar URL', () => {
+  it('REQ-13-4: accepts a 200-character display name and a 2048-character avatar URL', () => {
     const avatarUrl = `https://a.example/${'a'.repeat(2048 - 18)}`;
 
     expect(avatarUrl).toHaveLength(2048);
@@ -146,12 +149,12 @@ describe('PBI-4 UserProfileSchema and MeResponseSchema', () => {
   });
 });
 
-describe('PBI-1 PBI-5 TokenPairResponseSchema', () => {
-  it('PBI-1: accepts a native client pair with refreshToken', () => {
+describe('REQ-13-1 REQ-13-5 TokenPairResponseSchema', () => {
+  it('REQ-13-1: accepts a native client pair with refreshToken', () => {
     expect(TokenPairResponseSchema.parse(PAIR)).toEqual(PAIR);
   });
 
-  it('PBI-1: accepts a web client pair without refreshToken', () => {
+  it('REQ-13-1: accepts a web client pair without refreshToken', () => {
     const webPair = {
       accessToken: PAIR.accessToken,
       accessTokenExpiresIn: PAIR.accessTokenExpiresIn,
@@ -173,11 +176,11 @@ describe('PBI-1 PBI-5 TokenPairResponseSchema', () => {
     ['a date-only expiry', { ...PAIR, refreshTokenExpiresAt: '2026-01-31' }],
     ['a non-ISO expiry', { ...PAIR, refreshTokenExpiresAt: 'tomorrow' }],
     ['a missing user', { ...PAIR, user: undefined }],
-  ])('PBI-5: rejects %s', (_label, pair) => {
+  ])('REQ-13-5: rejects %s', (_label, pair) => {
     expect(TokenPairResponseSchema.safeParse(pair).success).toBe(false);
   });
 
-  it('PBI-5: accepts accessTokenExpiresIn 1', () => {
+  it('REQ-13-5: accepts accessTokenExpiresIn 1', () => {
     expect(
       TokenPairResponseSchema.safeParse({ ...PAIR, accessTokenExpiresIn: 1 })
         .success,
@@ -185,8 +188,8 @@ describe('PBI-1 PBI-5 TokenPairResponseSchema', () => {
   });
 });
 
-describe('PBI-7 AuthErrorResponseSchema', () => {
-  it('PBI-7: accepts the 404 RESOURCE_NOT_FOUND body', () => {
+describe('REQ-13-7 AuthErrorResponseSchema', () => {
+  it('REQ-13-7: accepts the 404 RESOURCE_NOT_FOUND body', () => {
     const body = {
       statusCode: 404,
       code: 'RESOURCE_NOT_FOUND',
@@ -206,7 +209,7 @@ describe('PBI-7 AuthErrorResponseSchema', () => {
       'a fractional status',
       { statusCode: 401.5, code: 'AUTH_REQUIRED', message: 'x' },
     ],
-  ])('PBI-4: rejects %s', (_label, body) => {
+  ])('REQ-13-4: rejects %s', (_label, body) => {
     expect(AuthErrorResponseSchema.safeParse(body).success).toBe(false);
   });
 });

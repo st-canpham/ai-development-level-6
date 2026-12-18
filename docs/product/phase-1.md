@@ -2,7 +2,7 @@
 
 Tài liệu sản phẩm cho phase 1. Theo dõi tiến độ ở epic [#10](https://github.com/st-canpham/ai-development-level-6/issues/10); mọi issue của phase này có label `phase: 1`. Phase 2 ở epic [#31](https://github.com/st-canpham/ai-development-level-6/issues/31) (label `phase: 2`).
 
-> Đây là mô tả ở mức sản phẩm. Hành vi chính thức của hệ thống nằm trong `openspec/specs/` và được viết (EARS, `PBI-<n>`) khi từng PBI bắt đầu. Số liệu ghi "đề xuất" sẽ được chốt trong spec.
+> Đây là mô tả ở mức sản phẩm. Hành vi chính thức của hệ thống nằm trong `openspec/specs/` và được viết (EARS, `REQ-<issue>-<n>`) khi từng PBI bắt đầu. Số liệu ghi "đề xuất" sẽ được chốt trong spec.
 
 ## 1. Vấn đề
 

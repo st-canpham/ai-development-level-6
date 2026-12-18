@@ -22,7 +22,7 @@ const BA: GoogleIdentity = {
   picture: null,
 };
 
-describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
+describe('REQ-13-1 REQ-13-2 REQ-13-3 InMemoryUserRepository', () => {
   let deleted: string[];
   let revoked: [string, Date][];
   let repo: InMemoryUserRepository;
@@ -40,7 +40,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     );
   });
 
-  it('PBI-1: createGuest makes a guest with a UUID and no profile', async () => {
+  it('REQ-13-1: createGuest makes a guest with a UUID and no profile', async () => {
     const guest = await repo.createGuest(T0);
 
     expect(guest.id).toMatch(UUID);
@@ -58,7 +58,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(repo.users.size).toBe(1);
   });
 
-  it('PBI-1: two guests are two users', async () => {
+  it('REQ-13-1: two guests are two users', async () => {
     const first = await repo.createGuest(T0);
     const second = await repo.createGuest(T0);
 
@@ -66,7 +66,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(repo.users.size).toBe(2);
   });
 
-  it('PBI-4: findById of an unknown id is null', async () => {
+  it('REQ-13-4: findById of an unknown id is null', async () => {
     await repo.createGuest(T0);
 
     await expect(
@@ -74,7 +74,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     ).resolves.toBeNull();
   });
 
-  it('PBI-2: createFromGoogle makes a user linked to g-100', async () => {
+  it('REQ-13-2: createFromGoogle makes a user linked to g-100', async () => {
     const user = await repo.createFromGoogle(AN, T0);
 
     expect(user.id).toMatch(UUID);
@@ -92,14 +92,14 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     await expect(repo.findById(user.id)).resolves.toEqual(user);
   });
 
-  it('PBI-2: findByGoogleSub of an unlinked account is null', async () => {
+  it('REQ-13-2: findByGoogleSub of an unlinked account is null', async () => {
     await repo.createFromGoogle(AN, T0);
     await repo.createGuest(T0);
 
     await expect(repo.findByGoogleSub('g-200')).resolves.toBeNull();
   });
 
-  it('PBI-2: linkGoogleProfile refreshes the name of a returning user', async () => {
+  it('REQ-13-2: linkGoogleProfile refreshes the name of a returning user', async () => {
     const user = await repo.createFromGoogle(AN, T0);
 
     const updated = await repo.linkGoogleProfile(
@@ -117,7 +117,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     await expect(repo.findById(user.id)).resolves.toEqual(updated);
   });
 
-  it('PBI-3: linkGoogleProfile upgrades a guest in place, keeping its id', async () => {
+  it('REQ-13-3: linkGoogleProfile upgrades a guest in place, keeping its id', async () => {
     const guest = await repo.createGuest(T0);
 
     const upgraded = await repo.linkGoogleProfile(
@@ -140,7 +140,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(repo.users.size).toBe(1);
   });
 
-  it('PBI-2: linkGoogleProfile keeps the admin role', async () => {
+  it('REQ-13-2: linkGoogleProfile keeps the admin role', async () => {
     const adminRecord: UserRecord = {
       id: 'a0000000-0000-4000-8000-000000000001',
       role: 'admin',
@@ -163,7 +163,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(updated.displayName).toBe('Admin 2');
   });
 
-  it('PBI-3: linkGoogleProfile to g-100, linked to another user, rejects and changes nothing', async () => {
+  it('REQ-13-3: linkGoogleProfile to g-100, linked to another user, rejects and changes nothing', async () => {
     const holder = await repo.createFromGoogle(AN, T0);
     const other = await repo.createFromGoogle(BA, T0);
 
@@ -176,7 +176,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     await expect(repo.findByGoogleSub('g-300')).resolves.toEqual(other);
   });
 
-  it('PBI-3: upgradeGuest links g-200 to the guest and revokes the sessions of the guest only', async () => {
+  it('REQ-13-3: upgradeGuest links g-200 to the guest and revokes the sessions of the guest only', async () => {
     const guest = await repo.createGuest(T0);
     const other = await repo.createFromGoogle(AN, T0);
 
@@ -203,7 +203,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(repo.users.size).toBe(2);
   });
 
-  it('PBI-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
+  it('REQ-13-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
     const guest = await repo.createGuest(T0);
     const holder = await repo.createFromGoogle(AN, T0);
 
@@ -220,7 +220,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(revoked).toEqual([[guest.id, T1]]);
   });
 
-  it('PBI-3: mergeGuestInto runs every transfer, deletes the guest and returns U with the new profile', async () => {
+  it('REQ-13-3: mergeGuestInto runs every transfer, deletes the guest and returns U with the new profile', async () => {
     const guest = await repo.createGuest(T0);
     const user = await repo.createFromGoogle(AN, T0);
     const calls: unknown[][] = [];
@@ -261,7 +261,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(repo.users.size).toBe(1);
   });
 
-  it('PBI-3: mergeGuestInto with no transfers still deletes the guest', async () => {
+  it('REQ-13-3: mergeGuestInto with no transfers still deletes the guest', async () => {
     const guest = await repo.createGuest(T0);
     const user = await repo.createFromGoogle(AN, T0);
 
@@ -273,7 +273,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(deleted).toEqual([guest.id]);
   });
 
-  it('PBI-3: mergeGuestInto keeps the admin role of U', async () => {
+  it('REQ-13-3: mergeGuestInto keeps the admin role of U', async () => {
     const guest = await repo.createGuest(T0);
     const adminRecord: UserRecord = {
       id: 'a0000000-0000-4000-8000-000000000001',
@@ -304,7 +304,7 @@ describe('PBI-1 PBI-2 PBI-3 InMemoryUserRepository', () => {
     expect(deleted).toEqual([guest.id]);
   });
 
-  it('PBI-3: a failing transfer keeps the guest', async () => {
+  it('REQ-13-3: a failing transfer keeps the guest', async () => {
     const guest = await repo.createGuest(T0);
     const user = await repo.createFromGoogle(AN, T0);
     const failing: OwnedResourceTransfer = {

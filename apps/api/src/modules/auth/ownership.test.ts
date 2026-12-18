@@ -23,21 +23,21 @@ const thrownBy = (run: () => unknown): HttpException => {
   throw new Error('expected an HttpException');
 };
 
-describe('PBI-7 assertOwned', () => {
-  it('PBI-7: returns the resource when guest G1 owns it', () => {
+describe('REQ-13-7 assertOwned', () => {
+  it('REQ-13-7: returns the resource when guest G1 owns it', () => {
     const resource = { id: 'T1', ownerId: 'G1', name: 'Da Nang' };
 
     expect(assertOwned(resource, G1)).toBe(resource);
   });
 
-  it('PBI-7: guest G1 gets 404 RESOURCE_NOT_FOUND for a resource of guest G2', () => {
+  it('REQ-13-7: guest G1 gets 404 RESOURCE_NOT_FOUND for a resource of guest G2', () => {
     const error = thrownBy(() => assertOwned({ id: 'T2', ownerId: 'G2' }, G1));
 
     expect(error.getStatus()).toBe(404);
     expect(error.getResponse()).toEqual(NOT_FOUND);
   });
 
-  it('PBI-7: a missing id and a foreign resource give the same 404 body', () => {
+  it('REQ-13-7: a missing id and a foreign resource give the same 404 body', () => {
     const missing = thrownBy(() => assertOwned(undefined, U1));
     const missingNull = thrownBy(() => assertOwned(null, U1));
     const foreign = thrownBy(() =>
