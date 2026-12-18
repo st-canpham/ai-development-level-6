@@ -103,8 +103,8 @@ const newSession = (userId: string, hash = 'hash-r1') =>
     now: T0,
   });
 
-describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
-  it('PBI-1: createGuest stores a guest with a UUID and no profile', async () => {
+describe('REQ-13-1 REQ-13-2 REQ-13-3 DrizzleUserRepository on PGlite', () => {
+  it('REQ-13-1: createGuest stores a guest with a UUID and no profile', async () => {
     const guest = await userRepo.createGuest(T0);
 
     expect(guest.id).toMatch(UUID);
@@ -121,7 +121,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     await expect(userRepo.findById(guest.id)).resolves.toEqual(guest);
   });
 
-  it('PBI-1: two guests are two rows', async () => {
+  it('REQ-13-1: two guests are two rows', async () => {
     const first = await userRepo.createGuest(T0);
     const second = await userRepo.createGuest(T0);
 
@@ -129,13 +129,13 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     expect(await db.select().from(users)).toHaveLength(2);
   });
 
-  it('PBI-4: findById of an unknown id is null', async () => {
+  it('REQ-13-4: findById of an unknown id is null', async () => {
     await userRepo.createGuest(T0);
 
     await expect(userRepo.findById(UNKNOWN_ID)).resolves.toBeNull();
   });
 
-  it('PBI-2: createFromGoogle stores a user linked to g-100', async () => {
+  it('REQ-13-2: createFromGoogle stores a user linked to g-100', async () => {
     const user = await userRepo.createFromGoogle(AN, T0);
 
     expect(user.id).toMatch(UUID);
@@ -152,14 +152,14 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     await expect(userRepo.findByGoogleSub('g-100')).resolves.toEqual(user);
   });
 
-  it('PBI-2: findByGoogleSub of an unlinked account is null', async () => {
+  it('REQ-13-2: findByGoogleSub of an unlinked account is null', async () => {
     await userRepo.createFromGoogle(AN, T0);
     await userRepo.createGuest(T0);
 
     await expect(userRepo.findByGoogleSub('g-200')).resolves.toBeNull();
   });
 
-  it('PBI-2: linkGoogleProfile refreshes a returning user, one row per account', async () => {
+  it('REQ-13-2: linkGoogleProfile refreshes a returning user, one row per account', async () => {
     const user = await userRepo.createFromGoogle(AN, T0);
 
     const updated = await userRepo.linkGoogleProfile(
@@ -180,7 +180,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     ).toHaveLength(1);
   });
 
-  it('PBI-3: linkGoogleProfile upgrades a guest in place, keeping its id', async () => {
+  it('REQ-13-3: linkGoogleProfile upgrades a guest in place, keeping its id', async () => {
     const guest = await userRepo.createGuest(T0);
 
     const upgraded = await userRepo.linkGoogleProfile(
@@ -202,7 +202,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     await expect(userRepo.findByGoogleSub('g-200')).resolves.toEqual(upgraded);
   });
 
-  it('PBI-2: linkGoogleProfile keeps the admin role', async () => {
+  it('REQ-13-2: linkGoogleProfile keeps the admin role', async () => {
     const [admin] = await db
       .insert(users)
       .values({ role: 'admin', googleSub: 'g-900', createdAt: T0 })
@@ -221,7 +221,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     expect(updated.email).toBe('admin@example.com');
   });
 
-  it('PBI-3: upgradeGuest links g-200 to the guest and revokes only its active sessions', async () => {
+  it('REQ-13-3: upgradeGuest links g-200 to the guest and revokes only its active sessions', async () => {
     const guest = await userRepo.createGuest(T0);
     const other = await userRepo.createFromGoogle(AN, T0);
     const r1 = await newSession(guest.id, 'hash-g1');
@@ -265,7 +265,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     await expect(userRepo.findById(other.id)).resolves.toEqual(other);
   });
 
-  it('PBI-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
+  it('REQ-13-3: upgradeGuest to g-100, linked to another user, rejects and changes nothing', async () => {
     const guest = await userRepo.createGuest(T0);
     const holder = await userRepo.createFromGoogle(AN, T0);
     const guestSession = await newSession(guest.id, 'hash-g');
@@ -288,7 +288,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     });
   });
 
-  it('PBI-3: mergeGuestInto runs transfers in the transaction, deletes the guest and its sessions, and returns U with the new profile', async () => {
+  it('REQ-13-3: mergeGuestInto runs transfers in the transaction, deletes the guest and its sessions, and returns U with the new profile', async () => {
     const guest = await userRepo.createGuest(T0);
     const user = await userRepo.createFromGoogle(AN, T0);
     const guestSession = await newSession(guest.id, 'hash-g');
@@ -336,7 +336,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     expect(await db.select().from(users)).toHaveLength(1);
   });
 
-  it('PBI-3: mergeGuestInto keeps the admin role of U', async () => {
+  it('REQ-13-3: mergeGuestInto keeps the admin role of U', async () => {
     const guest = await userRepo.createGuest(T0);
     const [admin] = await db
       .insert(users)
@@ -366,7 +366,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     await expect(userRepo.findById(guest.id)).resolves.toBeNull();
   });
 
-  it('PBI-3: a throwing transfer rolls the whole merge back', async () => {
+  it('REQ-13-3: a throwing transfer rolls the whole merge back', async () => {
     const guest = await userRepo.createGuest(T0);
     const user = await userRepo.createFromGoogle(AN, T0);
     const guestSession = await newSession(guest.id, 'hash-g');
@@ -412,7 +412,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
     );
   });
 
-  it('PBI-3: when linking the profile fails, mergeGuestInto keeps the guest and its sessions', async () => {
+  it('REQ-13-3: when linking the profile fails, mergeGuestInto keeps the guest and its sessions', async () => {
     const guest = await userRepo.createGuest(T0);
     const user = await userRepo.createFromGoogle(AN, T0);
     const third = await userRepo.createFromGoogle(BA, T0);
@@ -442,7 +442,7 @@ describe('PBI-1 PBI-2 PBI-3 DrizzleUserRepository on PGlite', () => {
   });
 });
 
-describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
+describe('REQ-13-1 REQ-13-5 REQ-13-6 DrizzleSessionRepository on PGlite', () => {
   let u1: string;
   let u2: string;
 
@@ -451,7 +451,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     u2 = (await userRepo.createGuest(T0)).id;
   });
 
-  it('PBI-1: create stores an active session with a UUID id', async () => {
+  it('REQ-13-1: create stores an active session with a UUID id', async () => {
     const session = await newSession(u1);
 
     expect(session.id).toMatch(UUID);
@@ -467,13 +467,13 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     await expect(sessionRepo.findById(session.id)).resolves.toEqual(session);
   });
 
-  it('PBI-5: findById of an unknown id is null', async () => {
+  it('REQ-13-5: findById of an unknown id is null', async () => {
     await newSession(u1);
 
     await expect(sessionRepo.findById(UNKNOWN_ID)).resolves.toBeNull();
   });
 
-  it('PBI-5: rotate with the stored hash replaces hash, expiry and last use and answers true', async () => {
+  it('REQ-13-5: rotate with the stored hash replaces hash, expiry and last use and answers true', async () => {
     const session = await newSession(u1);
 
     await expect(
@@ -488,7 +488,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     });
   });
 
-  it('PBI-5: rotate with another expected hash answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate with another expected hash answers false and changes nothing', async () => {
     const session = await newSession(u1);
 
     await expect(
@@ -498,7 +498,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     await expect(sessionRepo.findById(session.id)).resolves.toEqual(session);
   });
 
-  it('PBI-5: a second rotate expecting the replaced hash answers false and keeps the first rotation', async () => {
+  it('REQ-13-5: a second rotate expecting the replaced hash answers false and keeps the first rotation', async () => {
     const session = await newSession(u1);
     await expect(
       sessionRepo.rotate(session.id, 'hash-r2', EXP1, T1, 'hash-r1'),
@@ -516,7 +516,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     });
   });
 
-  it('PBI-5: rotate of a revoked session answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate of a revoked session answers false and changes nothing', async () => {
     const session = await newSession(u1);
     await sessionRepo.revoke(session.id, T1);
 
@@ -530,7 +530,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     });
   });
 
-  it('PBI-5: rotate of an unknown id answers false and changes nothing', async () => {
+  it('REQ-13-5: rotate of an unknown id answers false and changes nothing', async () => {
     const session = await newSession(u1);
 
     await expect(
@@ -541,7 +541,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     await expect(sessionRepo.findById(UNKNOWN_ID)).resolves.toBeNull();
   });
 
-  it('PBI-6: revoke ends one session and leaves the others', async () => {
+  it('REQ-13-6: revoke ends one session and leaves the others', async () => {
     const r1 = await newSession(u1);
     const s1 = await newSession(u1, 'hash-s1');
 
@@ -554,7 +554,7 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     await expect(sessionRepo.findById(s1.id)).resolves.toEqual(s1);
   });
 
-  it('PBI-6: revoking twice keeps the first end time', async () => {
+  it('REQ-13-6: revoking twice keeps the first end time', async () => {
     const session = await newSession(u1);
 
     await sessionRepo.revoke(session.id, T1);
@@ -565,14 +565,14 @@ describe('PBI-1 PBI-5 PBI-6 DrizzleSessionRepository on PGlite', () => {
     });
   });
 
-  it('PBI-6: revoking an unknown session does nothing', async () => {
+  it('REQ-13-6: revoking an unknown session does nothing', async () => {
     const session = await newSession(u1);
 
     await expect(sessionRepo.revoke(UNKNOWN_ID, T1)).resolves.toBeUndefined();
     await expect(sessionRepo.findById(session.id)).resolves.toEqual(session);
   });
 
-  it('PBI-3: revokeAllForUser ends every active session of one user only', async () => {
+  it('REQ-13-3: revokeAllForUser ends every active session of one user only', async () => {
     const r1 = await newSession(u1);
     const s1 = await newSession(u1, 'hash-s1');
     const ended = await newSession(u1, 'hash-e1');

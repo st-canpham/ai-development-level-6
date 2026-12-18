@@ -231,8 +231,8 @@ describe('auth API (e2e)', () => {
     await app.close();
   });
 
-  describe('PBI-1 guest session without sign-up', () => {
-    it('PBI-1: POST /auth/guest at 2026-01-01T00:00:00Z answers 201 with a token pair', async () => {
+  describe('REQ-13-1 guest session without sign-up', () => {
+    it('REQ-13-1: POST /auth/guest at 2026-01-01T00:00:00Z answers 201 with a token pair', async () => {
       const response = await http().post('/auth/guest');
 
       expect(response.status).toBe(201);
@@ -247,14 +247,14 @@ describe('auth API (e2e)', () => {
       expect(users.users.size).toBe(1);
     });
 
-    it('PBI-1: two guests are two users', async () => {
+    it('REQ-13-1: two guests are two users', async () => {
       const first = await startGuest();
       const second = await startGuest();
 
       expect(first.user.id).not.toBe(second.user.id);
     });
 
-    it('PBI-1: a web client gets the refresh token only as an HttpOnly cookie', async () => {
+    it('REQ-13-1: a web client gets the refresh token only as an HttpOnly cookie', async () => {
       const response = await http()
         .post('/auth/guest')
         .set(WEB.name, WEB.value);
@@ -275,7 +275,7 @@ describe('auth API (e2e)', () => {
     describe('with NODE_ENV=development', () => {
       beforeEach(bootInDevelopment);
 
-      it('PBI-1: a web guest gets the refresh cookie without Secure', async () => {
+      it('REQ-13-1: a web guest gets the refresh cookie without Secure', async () => {
         const response = await http()
           .post('/auth/guest')
           .set(WEB.name, WEB.value);
@@ -291,8 +291,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-2 Google sign-in creates or reuses a user', () => {
-    it('PBI-2: the first sign-in for g-100 answers 200 with a new user', async () => {
+  describe('REQ-13-2 Google sign-in creates or reuses a user', () => {
+    it('REQ-13-2: the first sign-in for g-100 answers 200 with a new user', async () => {
       const response = await http()
         .post('/auth/google')
         .send({ idToken: fakeGoogleIdToken(AN) });
@@ -307,7 +307,7 @@ describe('auth API (e2e)', () => {
       });
     });
 
-    it('PBI-2: a later sign-in for g-100 reuses U1 with the new name "An N."', async () => {
+    it('REQ-13-2: a later sign-in for g-100 reuses U1 with the new name "An N."', async () => {
       const first = await signIn(AN);
 
       const later = await signIn({ ...AN, name: 'An N.' });
@@ -323,7 +323,7 @@ describe('auth API (e2e)', () => {
       expect(linked).toHaveLength(1);
     });
 
-    it('PBI-2: email_verified false answers 401 GOOGLE_EMAIL_NOT_VERIFIED and creates no user', async () => {
+    it('REQ-13-2: email_verified false answers 401 GOOGLE_EMAIL_NOT_VERIFIED and creates no user', async () => {
       const response = await http()
         .post('/auth/google')
         .send({ idToken: fakeGoogleIdToken({ ...AN, emailVerified: false }) });
@@ -335,7 +335,7 @@ describe('auth API (e2e)', () => {
       expect(users.users.size).toBe(0);
     });
 
-    it('PBI-2: an invalid ID token answers 401 GOOGLE_TOKEN_INVALID and creates no user', async () => {
+    it('REQ-13-2: an invalid ID token answers 401 GOOGLE_TOKEN_INVALID and creates no user', async () => {
       const response = await http()
         .post('/auth/google')
         .send({ idToken: NOT_A_GOOGLE_JWT });
@@ -351,14 +351,14 @@ describe('auth API (e2e)', () => {
       ['{}', {}],
       ['an empty idToken', { idToken: '' }],
       ['an idToken of 4097 characters', { idToken: 'a'.repeat(4097) }],
-    ])('PBI-2: the body %s answers 400', async (_label, body) => {
+    ])('REQ-13-2: the body %s answers 400', async (_label, body) => {
       const response = await http().post('/auth/google').send(body);
 
       expect(response.status).toBe(400);
       expect(users.users.size).toBe(0);
     });
 
-    it('PBI-2: a caller access token that is not valid answers 401 AUTH_TOKEN_INVALID', async () => {
+    it('REQ-13-2: a caller access token that is not valid answers 401 AUTH_TOKEN_INVALID', async () => {
       const response = await http()
         .post('/auth/google')
         .set('Authorization', 'Bearer abc')
@@ -370,8 +370,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-3 guest data moves to the signed-in account', () => {
-    it('PBI-3: guest G1 signing in to new account g-200 keeps id G1 and its resources; R1 stops working', async () => {
+  describe('REQ-13-3 guest data moves to the signed-in account', () => {
+    it('REQ-13-3: guest G1 signing in to new account g-200 keeps id G1 and its resources; R1 stops working', async () => {
       const g1 = await startGuest();
       resources.set('T1', { id: 'T1', ownerId: g1.user.id, name: 'Hoi An' });
 
@@ -395,7 +395,7 @@ describe('auth API (e2e)', () => {
       expect(refresh.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-3: guest G2 signing in to g-100 (user U1) moves its resources to U1 and G2 is gone', async () => {
+    it('REQ-13-3: guest G2 signing in to g-100 (user U1) moves its resources to U1 and G2 is gone', async () => {
       const u1 = await signIn(AN);
       const g2 = await startGuest();
       resources.set('T2', { id: 'T2', ownerId: g2.user.id, name: 'Hue' });
@@ -421,7 +421,7 @@ describe('auth API (e2e)', () => {
       expect(refresh.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-3: user U1 signing in to g-300 (user U3) gets U3; U1 and its resources are unchanged', async () => {
+    it('REQ-13-3: user U1 signing in to g-300 (user U3) gets U3; U1 and its resources are unchanged', async () => {
       const u1 = await signIn(AN);
       const u3 = await signIn({
         ...AN,
@@ -447,8 +447,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-4 current user profile behind a valid access token', () => {
-    it('PBI-4: U1 gets its profile from GET /me', async () => {
+  describe('REQ-13-4 current user profile behind a valid access token', () => {
+    it('REQ-13-4: U1 gets its profile from GET /me', async () => {
       const u1 = await signIn(AN);
 
       const response = await http()
@@ -462,7 +462,7 @@ describe('auth API (e2e)', () => {
       });
     });
 
-    it('PBI-4: no Authorization header answers 401 AUTH_REQUIRED', async () => {
+    it('REQ-13-4: no Authorization header answers 401 AUTH_REQUIRED', async () => {
       const response = await http().get('/me');
 
       expect(response.status).toBe(401);
@@ -471,7 +471,7 @@ describe('auth API (e2e)', () => {
       );
     });
 
-    it('PBI-4: a token issued at 10:00:00 answers 200 at 10:14:59 and 401 AUTH_TOKEN_EXPIRED at 10:15:00', async () => {
+    it('REQ-13-4: a token issued at 10:00:00 answers 200 at 10:14:59 and 401 AUTH_TOKEN_EXPIRED at 10:15:00', async () => {
       clock.now = new Date('2026-01-01T10:00:00Z');
       const guest = await startGuest();
 
@@ -490,7 +490,7 @@ describe('auth API (e2e)', () => {
       expect(outside.body).toEqual(unauthorized('AUTH_TOKEN_EXPIRED'));
     });
 
-    it('PBI-4: a token whose payload was changed after signing answers 401 AUTH_TOKEN_INVALID', async () => {
+    it('REQ-13-4: a token whose payload was changed after signing answers 401 AUTH_TOKEN_INVALID', async () => {
       const guest = await startGuest();
       const [header, , signature] = guest.accessToken.split('.');
       const payload = Buffer.from(
@@ -505,7 +505,7 @@ describe('auth API (e2e)', () => {
       expect(response.body).toEqual(unauthorized('AUTH_TOKEN_INVALID'));
     });
 
-    it('PBI-4: a token signed with another secret answers 401 AUTH_TOKEN_INVALID', async () => {
+    it('REQ-13-4: a token signed with another secret answers 401 AUTH_TOKEN_INVALID', async () => {
       const guest = await startGuest();
       const foreign = await new SignJWT(decodeJwt(guest.accessToken))
         .setProtectedHeader({ alg: 'HS256' })
@@ -519,7 +519,7 @@ describe('auth API (e2e)', () => {
       expect(response.body).toEqual(unauthorized('AUTH_TOKEN_INVALID'));
     });
 
-    it('PBI-4: the text abc answers 401 AUTH_TOKEN_INVALID', async () => {
+    it('REQ-13-4: the text abc answers 401 AUTH_TOKEN_INVALID', async () => {
       const response = await http()
         .get('/me')
         .set('Authorization', 'Bearer abc');
@@ -529,8 +529,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-5 refresh token rotation', () => {
-    it('PBI-5: R1 refreshed at 2026-01-10 answers 200 with R2 expiring 2026-02-09T00:00:00.000Z', async () => {
+  describe('REQ-13-5 refresh token rotation', () => {
+    it('REQ-13-5: R1 refreshed at 2026-01-10 answers 200 with R2 expiring 2026-02-09T00:00:00.000Z', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-10T00:00:00Z');
 
@@ -551,7 +551,7 @@ describe('auth API (e2e)', () => {
       expect(second.accessToken).not.toBe(first.accessToken);
     });
 
-    it('PBI-5: reusing rotated R1 answers 401 and ends the session, so R2 fails too', async () => {
+    it('REQ-13-5: reusing rotated R1 answers 401 and ends the session, so R2 fails too', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-10T00:00:00Z');
       const rotated = await http()
@@ -573,7 +573,7 @@ describe('auth API (e2e)', () => {
       expect(after.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: two refreshes with R1 at once answer one 200 and one 401 REFRESH_TOKEN_INVALID; the 200 token then gets 401', async () => {
+    it('REQ-13-5: two refreshes with R1 at once answer one 200 and one 401 REFRESH_TOKEN_INVALID; the 200 token then gets 401', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-10T00:00:00Z');
       // Both requests read the session before either stores a new hash: each
@@ -624,7 +624,7 @@ describe('auth API (e2e)', () => {
       expect(after.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: a token issued 2026-01-01T00:00:00Z answers 200 at 2026-01-30T23:59:59Z', async () => {
+    it('REQ-13-5: a token issued 2026-01-01T00:00:00Z answers 200 at 2026-01-30T23:59:59Z', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-30T23:59:59Z');
 
@@ -638,7 +638,7 @@ describe('auth API (e2e)', () => {
       ).toBe('2026-03-01T23:59:59.000Z');
     });
 
-    it('PBI-5: a token issued 2026-01-01T00:00:00Z answers 401 at 2026-01-31T00:00:00Z', async () => {
+    it('REQ-13-5: a token issued 2026-01-01T00:00:00Z answers 401 at 2026-01-31T00:00:00Z', async () => {
       const first = await startGuest();
       clock.now = new Date('2026-01-31T00:00:00Z');
 
@@ -650,7 +650,7 @@ describe('auth API (e2e)', () => {
       expect(response.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: a web client refreshes with the cookie and gets a new cookie, no body token', async () => {
+    it('REQ-13-5: a web client refreshes with the cookie and gets a new cookie, no body token', async () => {
       const guest = await http().post('/auth/guest').set(WEB.name, WEB.value);
       const r1 = cookieValue(guest.headers);
       clock.now = new Date('2026-01-10T00:00:00Z');
@@ -675,7 +675,7 @@ describe('auth API (e2e)', () => {
     describe('with NODE_ENV=development', () => {
       beforeEach(bootInDevelopment);
 
-      it('PBI-5: a web refresh sets the new cookie without Secure', async () => {
+      it('REQ-13-5: a web refresh sets the new cookie without Secure', async () => {
         const guest = await http().post('/auth/guest').set(WEB.name, WEB.value);
         const r1 = cookieValue(guest.headers);
 
@@ -694,7 +694,7 @@ describe('auth API (e2e)', () => {
       });
     });
 
-    it('PBI-5: { refreshToken: "not-a-token" } answers 401 REFRESH_TOKEN_INVALID', async () => {
+    it('REQ-13-5: { refreshToken: "not-a-token" } answers 401 REFRESH_TOKEN_INVALID', async () => {
       const response = await http()
         .post('/auth/refresh')
         .send({ refreshToken: 'not-a-token' });
@@ -703,14 +703,14 @@ describe('auth API (e2e)', () => {
       expect(response.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: no body and no cookie answers 401 REFRESH_TOKEN_INVALID', async () => {
+    it('REQ-13-5: no body and no cookie answers 401 REFRESH_TOKEN_INVALID', async () => {
       const response = await http().post('/auth/refresh');
 
       expect(response.status).toBe(401);
       expect(response.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: the cookie is not read for a client that is not web', async () => {
+    it('REQ-13-5: the cookie is not read for a client that is not web', async () => {
       const guest = await http().post('/auth/guest').set(WEB.name, WEB.value);
 
       const response = await http()
@@ -722,8 +722,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-6 sign-out ends the session', () => {
-    it('PBI-6: logout with R1 answers 204, then refresh with R1 answers 401', async () => {
+  describe('REQ-13-6 sign-out ends the session', () => {
+    it('REQ-13-6: logout with R1 answers 204, then refresh with R1 answers 401', async () => {
       const first = await startGuest();
 
       const logout = await http()
@@ -738,7 +738,7 @@ describe('auth API (e2e)', () => {
       expect(refresh.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-6: a web logout answers 204 and clears the cookie (Max-Age=0, Path=/auth)', async () => {
+    it('REQ-13-6: a web logout answers 204 and clears the cookie (Max-Age=0, Path=/auth)', async () => {
       const guest = await http().post('/auth/guest').set(WEB.name, WEB.value);
       const r1 = cookieValue(guest.headers);
 
@@ -760,7 +760,7 @@ describe('auth API (e2e)', () => {
       expect(refresh.body).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-6: logging out with R1 a second time answers 204', async () => {
+    it('REQ-13-6: logging out with R1 a second time answers 204', async () => {
       const first = await startGuest();
       await http()
         .post('/auth/logout')
@@ -776,13 +776,13 @@ describe('auth API (e2e)', () => {
     it.each([
       ['{ refreshToken: "not-a-token" }', { refreshToken: 'not-a-token' }],
       ['an empty body', {}],
-    ])('PBI-6: logout with %s answers 204', async (_label, body) => {
+    ])('REQ-13-6: logout with %s answers 204', async (_label, body) => {
       const response = await http().post('/auth/logout').send(body);
 
       expect(response.status).toBe(204);
     });
 
-    it('PBI-6: U1 logging out with R1 keeps device S1 signed in', async () => {
+    it('REQ-13-6: U1 logging out with R1 keeps device S1 signed in', async () => {
       const r1 = await signIn(AN);
       const s1 = await signIn(AN);
 
@@ -800,8 +800,8 @@ describe('auth API (e2e)', () => {
     });
   });
 
-  describe('PBI-7 owner-only access to resources', () => {
-    it('PBI-7: guest G1 requesting a resource of guest G2 gets 404 RESOURCE_NOT_FOUND', async () => {
+  describe('REQ-13-7 owner-only access to resources', () => {
+    it('REQ-13-7: guest G1 requesting a resource of guest G2 gets 404 RESOURCE_NOT_FOUND', async () => {
       const g1 = await startGuest();
       const g2 = await startGuest();
       resources.set('T2', { id: 'T2', ownerId: g2.user.id, name: 'Hue' });
@@ -814,7 +814,7 @@ describe('auth API (e2e)', () => {
       expect(response.body).toEqual(NOT_FOUND);
     });
 
-    it('PBI-7: a missing id and a resource of U3 give U1 the same 404 body', async () => {
+    it('REQ-13-7: a missing id and a resource of U3 give U1 the same 404 body', async () => {
       const u1 = await signIn(AN);
       const u3 = await signIn({ ...AN, sub: 'g-300', email: 'ba@example.com' });
       resources.set('T3', { id: 'T3', ownerId: u3.user.id, name: 'Sa Pa' });
@@ -832,7 +832,7 @@ describe('auth API (e2e)', () => {
       expect(foreign.body).toEqual(missing.body);
     });
 
-    it('PBI-7: guest G1 gets its own resource', async () => {
+    it('REQ-13-7: guest G1 gets its own resource', async () => {
       const g1 = await startGuest();
       resources.set('T1', { id: 'T1', ownerId: g1.user.id, name: 'Hoi An' });
 

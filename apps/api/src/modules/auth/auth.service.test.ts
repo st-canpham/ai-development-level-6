@@ -158,8 +158,8 @@ describe('AuthService', () => {
     );
   });
 
-  describe('PBI-1 guest session without sign-up', () => {
-    it('PBI-1: a guest at 2026-01-01T00:00:00Z gets 900 s and 2026-01-31T00:00:00.000Z', async () => {
+  describe('REQ-13-1 guest session without sign-up', () => {
+    it('REQ-13-1: a guest at 2026-01-01T00:00:00Z gets 900 s and 2026-01-31T00:00:00.000Z', async () => {
       const pair = await service.startGuest();
 
       expect(pair).toEqual({
@@ -178,7 +178,7 @@ describe('AuthService', () => {
       expect(users.users.get(pair.user.id)?.role).toBe('guest');
     });
 
-    it('PBI-1: stores only the sha256 of the refresh secret, expiring in 30 days', async () => {
+    it('REQ-13-1: stores only the sha256 of the refresh secret, expiring in 30 days', async () => {
       const pair = await service.startGuest();
       const parsed = parseRefreshToken(pair.refreshToken);
 
@@ -193,7 +193,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-1: the access token names the guest and its session', async () => {
+    it('REQ-13-1: the access token names the guest and its session', async () => {
       const pair = await service.startGuest();
 
       await expect(principalOf(pair.accessToken)).resolves.toEqual({
@@ -203,7 +203,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-1: two guests are two users', async () => {
+    it('REQ-13-1: two guests are two users', async () => {
       const first = await service.startGuest();
       const second = await service.startGuest();
 
@@ -213,8 +213,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('PBI-2 Google sign-in creates or reuses a user', () => {
-    it('PBI-2: the first sign-in for g-100 creates a user', async () => {
+  describe('REQ-13-2 Google sign-in creates or reuses a user', () => {
+    it('REQ-13-2: the first sign-in for g-100 creates a user', async () => {
       const pair = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
 
       expect(pair).toEqual({
@@ -237,7 +237,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-2: a later sign-in reuses U1 and updates the name to "An N."', async () => {
+    it('REQ-13-2: a later sign-in reuses U1 and updates the name to "An N."', async () => {
       const first = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       now = new Date('2026-01-05T00:00:00Z');
 
@@ -254,7 +254,7 @@ describe('AuthService', () => {
       expect(users.users.size).toBe(1);
     });
 
-    it('PBI-2: an unverified email is rejected with GOOGLE_EMAIL_NOT_VERIFIED and creates no user', async () => {
+    it('REQ-13-2: an unverified email is rejected with GOOGLE_EMAIL_NOT_VERIFIED and creates no user', async () => {
       expect(
         await rejection(() =>
           service.signInWithGoogle(
@@ -267,7 +267,7 @@ describe('AuthService', () => {
       expect(sessions.sessions.size).toBe(0);
     });
 
-    it('PBI-2: an invalid ID token is rejected with GOOGLE_TOKEN_INVALID and creates no user', async () => {
+    it('REQ-13-2: an invalid ID token is rejected with GOOGLE_TOKEN_INVALID and creates no user', async () => {
       expect(
         await rejection(() => service.signInWithGoogle('garbage', null)),
       ).toEqual(unauthorized('GOOGLE_TOKEN_INVALID'));
@@ -275,7 +275,7 @@ describe('AuthService', () => {
       expect(sessions.sessions.size).toBe(0);
     });
 
-    it('PBI-2: an unverified email from a guest leaves the guest as it was', async () => {
+    it('REQ-13-2: an unverified email from a guest leaves the guest as it was', async () => {
       const guest = await service.startGuest();
       const caller = await principalOf(guest.accessToken);
 
@@ -295,8 +295,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('PBI-3 guest data moves to the signed-in account', () => {
-    it('PBI-3: guest G1 signing in to new account g-200 keeps its id and becomes a user', async () => {
+  describe('REQ-13-3 guest data moves to the signed-in account', () => {
+    it('REQ-13-3: guest G1 signing in to new account g-200 keeps its id and becomes a user', async () => {
       const g1 = await service.startGuest();
       const caller = await principalOf(g1.accessToken);
       now = new Date('2026-01-02T00:00:00Z');
@@ -321,7 +321,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('PBI-3: the upgraded guest session R1 is ended, the new one works', async () => {
+    it('REQ-13-3: the upgraded guest session R1 is ended, the new one works', async () => {
       const g1 = await service.startGuest();
       const caller = await principalOf(g1.accessToken);
       now = new Date('2026-01-02T00:00:00Z');
@@ -350,7 +350,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-3: guest G2 signing in to g-100 (user U1) moves its data to U1 and is deleted', async () => {
+    it('REQ-13-3: guest G2 signing in to g-100 (user U1) moves its data to U1 and is deleted', async () => {
       const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const g2 = await service.startGuest();
       const caller = await principalOf(g2.accessToken);
@@ -366,7 +366,7 @@ describe('AuthService', () => {
       expect(users.users.size).toBe(1);
     });
 
-    it('PBI-3: after the transfer, G2 refresh and profile are rejected', async () => {
+    it('REQ-13-3: after the transfer, G2 refresh and profile are rejected', async () => {
       await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const g2 = await service.startGuest();
       const caller = await principalOf(g2.accessToken);
@@ -381,7 +381,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('PBI-3: a signed-in user U1 signing in to g-300 (U3) gets U3 and merges nothing', async () => {
+    it('REQ-13-3: a signed-in user U1 signing in to g-300 (U3) gets U3 and merges nothing', async () => {
       const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const u3 = await service.signInWithGoogle(fakeGoogleIdToken(BA), null);
       const u1Before = users.users.get(u1.user.id);
@@ -400,7 +400,7 @@ describe('AuthService', () => {
         user: { id: u1.user.id },
       });
     });
-    it('PBI-3: the upgrade of G1 is one upgradeGuest call with g-200 and the sign-in time', async () => {
+    it('REQ-13-3: the upgrade of G1 is one upgradeGuest call with g-200 and the sign-in time', async () => {
       const g1 = await service.startGuest();
       const caller = await principalOf(g1.accessToken);
       now = new Date('2026-01-02T00:00:00Z');
@@ -428,7 +428,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-3: the transfer of G2 to U1 is one mergeGuestInto call with the transfers, g-100 and the sign-in time', async () => {
+    it('REQ-13-3: the transfer of G2 to U1 is one mergeGuestInto call with the transfers, g-100 and the sign-in time', async () => {
       const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const g2 = await service.startGuest();
       const caller = await principalOf(g2.accessToken);
@@ -458,7 +458,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('PBI-3: when the upgrade is rejected (g-200 linked meanwhile to U2), no session opens and G1 stays a signed-in guest', async () => {
+    it('REQ-13-3: when the upgrade is rejected (g-200 linked meanwhile to U2), no session opens and G1 stays a signed-in guest', async () => {
       const g1 = await service.startGuest();
       const caller = await principalOf(g1.accessToken);
       const u2 = await service.signInWithGoogle(
@@ -499,7 +499,7 @@ describe('AuthService', () => {
       ).resolves.toMatchObject({ user: { id: g1.user.id, role: 'user' } });
     });
 
-    it('PBI-3: guests G1 and G2 signing in to new account g-200 at once: one is upgraded, the other stays a signed-in guest', async () => {
+    it('REQ-13-3: guests G1 and G2 signing in to new account g-200 at once: one is upgraded, the other stays a signed-in guest', async () => {
       const g1 = await service.startGuest();
       const g2 = await service.startGuest();
       const guestsBefore = new Map(
@@ -562,7 +562,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-3: when a transfer fails, G2 keeps its session and can sign in to g-100 again', async () => {
+    it('REQ-13-3: when a transfer fails, G2 keeps its session and can sign in to g-100 again', async () => {
       const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const g2 = await service.startGuest();
       const caller = await principalOf(g2.accessToken);
@@ -598,8 +598,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('PBI-4 current user profile', () => {
-    it('PBI-4: U1 gets its profile', async () => {
+  describe('REQ-13-4 current user profile', () => {
+    it('REQ-13-4: U1 gets its profile', async () => {
       const u1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
 
       await expect(
@@ -613,7 +613,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-4: a guest gets its profile', async () => {
+    it('REQ-13-4: a guest gets its profile', async () => {
       const guest = await service.startGuest();
 
       await expect(
@@ -621,7 +621,7 @@ describe('AuthService', () => {
       ).resolves.toEqual(guest.user);
     });
 
-    it('PBI-4: a principal of a user that does not exist is AUTH_TOKEN_INVALID', async () => {
+    it('REQ-13-4: a principal of a user that does not exist is AUTH_TOKEN_INVALID', async () => {
       expect(
         await rejection(() =>
           service.getProfile({
@@ -634,8 +634,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('PBI-5 refresh token rotation', () => {
-    it('PBI-5: R1 refreshed at 2026-01-10 gives R2 expiring 2026-02-09T00:00:00.000Z', async () => {
+  describe('REQ-13-5 refresh token rotation', () => {
+    it('REQ-13-5: R1 refreshed at 2026-01-10 gives R2 expiring 2026-02-09T00:00:00.000Z', async () => {
       const first = await service.startGuest();
       now = new Date('2026-01-10T00:00:00Z');
 
@@ -661,7 +661,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-5: reusing rotated R1 ends the session, so R2 fails too', async () => {
+    it('REQ-13-5: reusing rotated R1 ends the session, so R2 fails too', async () => {
       const first = await service.startGuest();
       now = new Date('2026-01-10T00:00:00Z');
       const second = await service.refresh(first.refreshToken);
@@ -677,7 +677,7 @@ describe('AuthService', () => {
       ).resolves.toMatchObject({ revokedAt: now });
     });
 
-    it('PBI-5: a token issued 2026-01-01 still works at 2026-01-30T23:59:59Z', async () => {
+    it('REQ-13-5: a token issued 2026-01-01 still works at 2026-01-30T23:59:59Z', async () => {
       const first = await service.startGuest();
       now = new Date('2026-01-30T23:59:59Z');
 
@@ -686,7 +686,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-5: a token issued 2026-01-01 fails at 2026-01-31T00:00:00Z', async () => {
+    it('REQ-13-5: a token issued 2026-01-01 fails at 2026-01-31T00:00:00Z', async () => {
       const first = await service.startGuest();
       now = new Date('2026-01-31T00:00:00Z');
 
@@ -702,7 +702,7 @@ describe('AuthService', () => {
         'a well-formed token of an unknown session',
         'a0000000-0000-4000-8000-0000000000ff.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
       ],
-    ])('PBI-5: %s is REFRESH_TOKEN_INVALID', async (_label, token) => {
+    ])('REQ-13-5: %s is REFRESH_TOKEN_INVALID', async (_label, token) => {
       await service.startGuest();
 
       expect(await rejection(() => service.refresh(token))).toEqual(
@@ -710,7 +710,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('PBI-5: a wrong secret for a known session is a reuse and ends that session', async () => {
+    it('REQ-13-5: a wrong secret for a known session is a reuse and ends that session', async () => {
       const first = await service.startGuest();
       const forged = `${sessionIdOf(first.refreshToken)}.${'A'.repeat(42)}E`;
 
@@ -722,7 +722,7 @@ describe('AuthService', () => {
       ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: two refreshes with R1 at once: one gets a new pair, the other REFRESH_TOKEN_INVALID, and the session ends', async () => {
+    it('REQ-13-5: two refreshes with R1 at once: one gets a new pair, the other REFRESH_TOKEN_INVALID, and the session ends', async () => {
       const first = await service.startGuest();
       const sessionId = sessionIdOf(first.refreshToken);
       now = new Date('2026-01-10T00:00:00Z');
@@ -758,7 +758,7 @@ describe('AuthService', () => {
       ).toEqual(unauthorized('REFRESH_TOKEN_INVALID'));
     });
 
-    it('PBI-5: when rotate answers false, refresh is REFRESH_TOKEN_INVALID and the session ends', async () => {
+    it('REQ-13-5: when rotate answers false, refresh is REFRESH_TOKEN_INVALID and the session ends', async () => {
       const first = await service.startGuest();
       const sessionId = sessionIdOf(first.refreshToken);
       now = new Date('2026-01-10T00:00:00Z');
@@ -774,7 +774,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('PBI-5: refresh passes the stored hash of R1 as the expected hash', async () => {
+    it('REQ-13-5: refresh passes the stored hash of R1 as the expected hash', async () => {
       const first = await service.startGuest();
       const sessionId = sessionIdOf(first.refreshToken);
       const stored = await sessions.findById(sessionId);
@@ -795,8 +795,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('PBI-6 sign-out ends the session', () => {
-    it('PBI-6: refresh with R1 fails after logout with R1', async () => {
+  describe('REQ-13-6 sign-out ends the session', () => {
+    it('REQ-13-6: refresh with R1 fails after logout with R1', async () => {
       const first = await service.startGuest();
 
       await expect(service.logout(first.refreshToken)).resolves.toBeUndefined();
@@ -816,11 +816,11 @@ describe('AuthService', () => {
         'a well-formed token of an unknown session',
         'a0000000-0000-4000-8000-0000000000ff.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
       ],
-    ])('PBI-6: logout with %s succeeds', async (_label, token) => {
+    ])('REQ-13-6: logout with %s succeeds', async (_label, token) => {
       await expect(service.logout(token)).resolves.toBeUndefined();
     });
 
-    it('PBI-6: signing out twice succeeds', async () => {
+    it('REQ-13-6: signing out twice succeeds', async () => {
       const first = await service.startGuest();
 
       await service.logout(first.refreshToken);
@@ -828,7 +828,7 @@ describe('AuthService', () => {
       await expect(service.logout(first.refreshToken)).resolves.toBeUndefined();
     });
 
-    it('PBI-6: U1 signing out with R1 keeps device S1 signed in', async () => {
+    it('REQ-13-6: U1 signing out with R1 keeps device S1 signed in', async () => {
       const r1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
       const s1 = await service.signInWithGoogle(fakeGoogleIdToken(AN), null);
 

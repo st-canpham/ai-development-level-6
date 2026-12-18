@@ -19,7 +19,7 @@ context: |
   user-visible outcome past that.
 
   Tests cite requirement IDs in their titles, for example
-  describe('PBI-1 order stops by distance', ...). Every ID must be cited by
+  describe('REQ-11-1 order stops by distance', ...). Every ID must be cited by
   at least one test file. A requirement whose behavior a person reaches
   through apps/web is also covered by browser e2e (Playwright,
   apps/web/test/e2e/*.spec.ts) that exercises the flow through the UI; the
@@ -31,7 +31,7 @@ rules:
     - Add a "## Unchanged behavior" section listing existing behavior that must stay the same (write "None" only for a brand-new capability).
     - State the spec tier (Quick or Full) in the Why section.
   specs:
-    - 'Requirement header: "### Requirement: PBI-<number> <short name>", for example "### Requirement: PBI-1 Order stops by distance". Take the next free number across openspec/specs and active changes; IDs are unique and never reused.'
+    - 'Requirement header: "### Requirement: REQ-<issue>-<number> <short name>", for example "### Requirement: REQ-11-1 Order stops by distance": <issue> is the number of the GitHub issue (the PBI, written PBI-<issue>) the change implements, <number> counts from 1 inside that issue. Take the next free number for that issue across openspec/specs and active changes; IDs are unique and never reused.'
     - 'Write the requirement text as one EARS sentence: "The system SHALL ...", "WHEN <trigger>, the system SHALL ...", "WHILE <state>, the system SHALL ...", "IF <unwanted condition>, THEN the system SHALL ...", or "WHERE <feature is included>, the system SHALL ...".'
     - Every scenario uses concrete, measurable values (numbers, coordinates, error codes, HTTP statuses), never vague words such as fast, quickly, friendly, easy, intuitive, appropriate, reasonable or etc.
     - At most 7 requirements per change.

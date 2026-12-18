@@ -12,18 +12,18 @@ const REFRESH_TOKEN_PATTERN =
 const SESSION_ID_LENGTH = 36;
 
 /**
- * PBI-1, PBI-5: when a refresh token issued (or rotated) at `now` stops working:
+ * REQ-13-1, REQ-13-5: when a refresh token issued (or rotated) at `now` stops working:
  * exactly `ttlDays` × 24 h later. The token is valid while `now < expiry`.
  */
 export const refreshTokenExpiry = (now: Date, ttlDays: number): Date =>
   new Date(now.getTime() + ttlDays * DAY_MS);
 
-/** PBI-5: builds the refresh token handed to the client: `<sessionId>.<secret>`. */
+/** REQ-13-5: builds the refresh token handed to the client: `<sessionId>.<secret>`. */
 export const formatRefreshToken = (sessionId: string, secret: string): string =>
   `${sessionId}.${secret}`;
 
 /**
- * PBI-5, PBI-6: splits a refresh token into session id (a UUID) and secret
+ * REQ-13-5, REQ-13-6: splits a refresh token into session id (a UUID) and secret
  * (43 base64url characters, i.e. 32 random bytes). Returns null for anything else.
  */
 export const parseRefreshToken = (token: string): ParsedRefreshToken | null => {
@@ -37,7 +37,7 @@ export const parseRefreshToken = (token: string): ParsedRefreshToken | null => {
 };
 
 /**
- * PBI-5: decides what a refresh with a secret whose hash is `presentedHash` does
+ * REQ-13-5: decides what a refresh with a secret whose hash is `presentedHash` does
  * to `session` (undefined when no session has that id) at time `now`.
  * Order: not found, revoked, expired (`now >= expiresAt`), reused hash, rotate.
  */

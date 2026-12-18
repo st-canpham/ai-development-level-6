@@ -88,7 +88,7 @@ const refreshCookie = (headers: Record<string, unknown>): string[] | null => {
   return cookie === undefined ? null : cookie.split(/;\s*/);
 };
 
-describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
+describe('REQ-13-1 REQ-13-5 REQ-13-6 auth transport', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -113,7 +113,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
   });
 
   describe('isWebClient', () => {
-    it('PBI-1: is true for X-Auth-Client: web', async () => {
+    it('REQ-13-1: is true for X-Auth-Client: web', async () => {
       const response = await request(app.getHttpServer())
         .get('/transport/is-web')
         .set('X-Auth-Client', 'web');
@@ -123,7 +123,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
     });
 
     it.each(['mobile', 'webview', ''])(
-      'PBI-1: is false for X-Auth-Client: %j',
+      'REQ-13-1: is false for X-Auth-Client: %j',
       async (value) => {
         const response = await request(app.getHttpServer())
           .get('/transport/is-web')
@@ -134,7 +134,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       },
     );
 
-    it('PBI-1: is false without the header', async () => {
+    it('REQ-13-1: is false without the header', async () => {
       const response = await request(app.getHttpServer()).get(
         '/transport/is-web',
       );
@@ -145,7 +145,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
   });
 
   describe('readRefreshToken', () => {
-    it('PBI-5: takes the body token from a native client', async () => {
+    it('REQ-13-5: takes the body token from a native client', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/read')
         .send({ refreshToken: 'R1' });
@@ -154,7 +154,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(response.body).toEqual({ token: 'R1' });
     });
 
-    it('PBI-5: takes the cookie from a web client without a body token', async () => {
+    it('REQ-13-5: takes the cookie from a web client without a body token', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/read')
         .set('X-Auth-Client', 'web')
@@ -164,7 +164,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(response.body).toEqual({ token: 'R1' });
     });
 
-    it('PBI-5: prefers the body token over the cookie', async () => {
+    it('REQ-13-5: prefers the body token over the cookie', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/read')
         .set('X-Auth-Client', 'web')
@@ -175,7 +175,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(response.body).toEqual({ token: 'R-body' });
     });
 
-    it('PBI-5: ignores the cookie of a client that is not web', async () => {
+    it('REQ-13-5: ignores the cookie of a client that is not web', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/read')
         .set('Cookie', 'refresh_token=R1');
@@ -184,7 +184,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(response.body).toEqual({ token: null });
     });
 
-    it('PBI-5: finds nothing for a web client without a cookie', async () => {
+    it('REQ-13-5: finds nothing for a web client without a cookie', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/read')
         .set('X-Auth-Client', 'web')
@@ -196,7 +196,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
   });
 
   describe('sendTokens', () => {
-    it('PBI-1: a native client gets the refresh token in the body and no cookie', async () => {
+    it('REQ-13-1: a native client gets the refresh token in the body and no cookie', async () => {
       const response = await request(app.getHttpServer()).post(
         '/transport/send',
       );
@@ -209,7 +209,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(refreshCookie(response.headers)).toBeNull();
     });
 
-    it('PBI-1: a web client gets the refresh token only as an HttpOnly cookie', async () => {
+    it('REQ-13-1: a web client gets the refresh token only as an HttpOnly cookie', async () => {
       const response = await request(app.getHttpServer())
         .post('/transport/send')
         .set('X-Auth-Client', 'web');
@@ -226,7 +226,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(cookie).not.toContain('Secure');
     });
 
-    it('PBI-1: Max-Age follows refreshTokenTtlDays (7 days = 604800 s)', async () => {
+    it('REQ-13-1: Max-Age follows refreshTokenTtlDays (7 days = 604800 s)', async () => {
       config = { ...config, refreshTokenTtlDays: 7 };
 
       const response = await request(app.getHttpServer())
@@ -237,7 +237,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
       expect(refreshCookie(response.headers)).toContain('Max-Age=604800');
     });
 
-    it('PBI-1: the cookie is Secure when the config says so', async () => {
+    it('REQ-13-1: the cookie is Secure when the config says so', async () => {
       config = { ...config, secureCookie: true };
 
       const response = await request(app.getHttpServer())
@@ -250,7 +250,7 @@ describe('PBI-1 PBI-5 PBI-6 auth transport', () => {
   });
 
   describe('clearRefreshCookie', () => {
-    it('PBI-6: clears refresh_token with Max-Age=0 and Path=/auth', async () => {
+    it('REQ-13-6: clears refresh_token with Max-Age=0 and Path=/auth', async () => {
       const response = await request(app.getHttpServer()).post(
         '/transport/clear',
       );

@@ -31,7 +31,7 @@ export interface UserRepository {
     now: Date,
   ): Promise<UserRecord>;
   /**
-   * PBI-3 upgrade, in one transaction: links `identity` to the guest (role
+   * REQ-13-3 upgrade, in one transaction: links `identity` to the guest (role
    * `user`) and revokes every session of the guest. If a step fails (for
    * example `identity.sub` is already linked to another user), nothing changes.
    */
@@ -41,7 +41,7 @@ export interface UserRepository {
     now: Date,
   ): Promise<UserRecord>;
   /**
-   * PBI-3 transfer, in one transaction: runs every transfer from `guestId` to
+   * REQ-13-3 transfer, in one transaction: runs every transfer from `guestId` to
    * `userId`, deletes the guest (its sessions go with it) and links `identity`
    * to `userId`. If a step fails, nothing changes.
    */

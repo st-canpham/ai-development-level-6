@@ -16,10 +16,10 @@ const AN: GoogleIdentity = {
 const fakeOf = (value: unknown): string =>
   `fake.${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
 
-describe('PBI-2 fake Google ID token verifier', () => {
+describe('REQ-13-2 fake Google ID token verifier', () => {
   const verifier = new FakeGoogleIdTokenVerifier();
 
-  it('PBI-2: builds `fake.` + base64url JSON of the identity', () => {
+  it('REQ-13-2: builds `fake.` + base64url JSON of the identity', () => {
     const token = fakeGoogleIdToken(AN);
 
     expect(token.startsWith('fake.')).toBe(true);
@@ -28,11 +28,11 @@ describe('PBI-2 fake Google ID token verifier', () => {
     ).toEqual(AN);
   });
 
-  it('PBI-2: round-trips g-100 / an@example.com / An Nguyen', async () => {
+  it('REQ-13-2: round-trips g-100 / an@example.com / An Nguyen', async () => {
     await expect(verifier.verify(fakeGoogleIdToken(AN))).resolves.toEqual(AN);
   });
 
-  it('PBI-2: round-trips an unverified email and null name and picture', async () => {
+  it('REQ-13-2: round-trips an unverified email and null name and picture', async () => {
     const identity: GoogleIdentity = {
       sub: 'g-300',
       email: 'ba@example.com',
@@ -46,7 +46,7 @@ describe('PBI-2 fake Google ID token verifier', () => {
     );
   });
 
-  it('PBI-2: accepts a hand-built token in the documented format', async () => {
+  it('REQ-13-2: accepts a hand-built token in the documented format', async () => {
     await expect(verifier.verify(fakeOf(AN))).resolves.toEqual(AN);
   });
 
@@ -70,7 +70,7 @@ describe('PBI-2 fake Google ID token verifier', () => {
     ['a missing name', fakeOf({ ...AN, name: undefined })],
     ['a boolean picture', fakeOf({ ...AN, picture: true })],
     ['a missing picture', fakeOf({ ...AN, picture: undefined })],
-  ])('PBI-2: rejects %s', async (_label, token) => {
+  ])('REQ-13-2: rejects %s', async (_label, token) => {
     await expect(verifier.verify(token)).resolves.toBeNull();
   });
 });

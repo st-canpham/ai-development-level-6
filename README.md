@@ -110,6 +110,6 @@ pnpm --filter @travel/api test   # one workspace
 The full rules are in [CLAUDE.md](CLAUDE.md). In short:
 
 - **One task, one branch, one worktree.** `pnpm wt:new feat/<name>` creates `.claude/worktrees/feat-<name>` with its own ports and database; `pnpm wt:list` shows them and `pnpm wt:remove <folder>` cleans up after merge.
-- **Plan or spec first.** Behavior changes start as an OpenSpec proposal with `PBI-<n>` requirements; tests are written before the implementation.
+- **Plan or spec first.** Behavior changes start as an OpenSpec proposal with `REQ-<issue>-<n>` requirements; tests are written before the implementation.
 - **Commits** follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`). Git hooks run Prettier, ESLint and gitleaks before commit, typecheck and tests before push.
 - **Pull requests** use the template, carry one `type:`, one `priority:` and one `status:` label, and need green CI (lint, typecheck, test, build, gitleaks, semgrep, dependency-review, spec, mutation) plus one approval. Add the `claude-review` label to get an AI review in PR comments.

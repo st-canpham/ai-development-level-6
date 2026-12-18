@@ -17,20 +17,20 @@ const SECRET = base64urlOf((i) => i);
 // 32 bytes 255..224 as base64url: uses `-` and `_`.
 const SECRET_URL_CHARS = base64urlOf((i) => 255 - i);
 
-describe('PBI-1 PBI-5 refresh token expiry', () => {
-  it('PBI-1: a token issued at 2026-01-01T00:00:00Z with 30 days expires at 2026-01-31T00:00:00.000Z', () => {
+describe('REQ-13-1 REQ-13-5 refresh token expiry', () => {
+  it('REQ-13-1: a token issued at 2026-01-01T00:00:00Z with 30 days expires at 2026-01-31T00:00:00.000Z', () => {
     expect(
       refreshTokenExpiry(new Date('2026-01-01T00:00:00Z'), 30).toISOString(),
     ).toBe('2026-01-31T00:00:00.000Z');
   });
 
-  it('PBI-5: a rotation at 2026-01-10T00:00:00Z expires at 2026-02-09T00:00:00.000Z', () => {
+  it('REQ-13-5: a rotation at 2026-01-10T00:00:00Z expires at 2026-02-09T00:00:00.000Z', () => {
     expect(
       refreshTokenExpiry(new Date('2026-01-10T00:00:00Z'), 30).toISOString(),
     ).toBe('2026-02-09T00:00:00.000Z');
   });
 
-  it('PBI-5: adds exactly ttlDays x 24 h, keeping milliseconds', () => {
+  it('REQ-13-5: adds exactly ttlDays x 24 h, keeping milliseconds', () => {
     expect(
       refreshTokenExpiry(new Date('2026-03-28T12:34:56.789Z'), 1).toISOString(),
     ).toBe('2026-03-29T12:34:56.789Z');
@@ -39,7 +39,7 @@ describe('PBI-1 PBI-5 refresh token expiry', () => {
     ).toBe('2026-04-04T12:34:56.789Z');
   });
 
-  it('PBI-5: does not change the given date', () => {
+  it('REQ-13-5: does not change the given date', () => {
     const now = new Date('2026-01-01T00:00:00Z');
 
     refreshTokenExpiry(now, 30);
@@ -48,28 +48,28 @@ describe('PBI-1 PBI-5 refresh token expiry', () => {
   });
 });
 
-describe('PBI-5 refresh token format', () => {
-  it('PBI-5: formats `<sessionId>.<secret>`', () => {
+describe('REQ-13-5 refresh token format', () => {
+  it('REQ-13-5: formats `<sessionId>.<secret>`', () => {
     expect(formatRefreshToken(SESSION_ID, SECRET)).toBe(
       `${SESSION_ID}.${SECRET}`,
     );
   });
 
-  it('PBI-5: parses a token into session id and secret', () => {
+  it('REQ-13-5: parses a token into session id and secret', () => {
     expect(parseRefreshToken(`${SESSION_ID}.${SECRET}`)).toEqual({
       sessionId: SESSION_ID,
       secret: SECRET,
     });
   });
 
-  it('PBI-5: accepts the base64url characters `-` and `_` in the secret', () => {
+  it('REQ-13-5: accepts the base64url characters `-` and `_` in the secret', () => {
     expect(parseRefreshToken(`${SESSION_ID}.${SECRET_URL_CHARS}`)).toEqual({
       sessionId: SESSION_ID,
       secret: SECRET_URL_CHARS,
     });
   });
 
-  it('PBI-5: parses what it formats', () => {
+  it('REQ-13-5: parses what it formats', () => {
     const otherId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
     expect(parseRefreshToken(formatRefreshToken(otherId, SECRET))).toEqual({
@@ -107,12 +107,12 @@ describe('PBI-5 refresh token format', () => {
     ['a leading character', `x${SESSION_ID}.${SECRET}`],
     ['a leading space', ` ${SESSION_ID}.${SECRET}`],
     ['a trailing newline', `${SESSION_ID}.${SECRET}\n`],
-  ])('PBI-5: rejects %s', (_label, token) => {
+  ])('REQ-13-5: rejects %s', (_label, token) => {
     expect(parseRefreshToken(token)).toBeNull();
   });
 });
 
-describe('PBI-5 refresh decision', () => {
+describe('REQ-13-5 refresh decision', () => {
   const EXPIRES_AT = new Date('2026-01-31T00:00:00Z');
   const session = (overrides: Partial<SessionState> = {}): SessionState => ({
     refreshTokenHash: 'hash-r1',
@@ -121,13 +121,13 @@ describe('PBI-5 refresh decision', () => {
     ...overrides,
   });
 
-  it('PBI-5: rotates the latest token just inside 30 days (2026-01-30T23:59:59Z)', () => {
+  it('REQ-13-5: rotates the latest token just inside 30 days (2026-01-30T23:59:59Z)', () => {
     expect(
       evaluateRefresh(session(), 'hash-r1', new Date('2026-01-30T23:59:59Z')),
     ).toEqual({ kind: 'rotate' });
   });
 
-  it('PBI-5: rotates one millisecond before the expiry', () => {
+  it('REQ-13-5: rotates one millisecond before the expiry', () => {
     expect(
       evaluateRefresh(
         session(),
@@ -137,19 +137,19 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'rotate' });
   });
 
-  it('PBI-5: rotates a token right after it was issued', () => {
+  it('REQ-13-5: rotates a token right after it was issued', () => {
     expect(
       evaluateRefresh(session(), 'hash-r1', new Date('2026-01-01T00:00:00Z')),
     ).toEqual({ kind: 'rotate' });
   });
 
-  it('PBI-5: rejects as expired exactly at expiresAt (2026-01-31T00:00:00Z)', () => {
+  it('REQ-13-5: rejects as expired exactly at expiresAt (2026-01-31T00:00:00Z)', () => {
     expect(
       evaluateRefresh(session(), 'hash-r1', new Date('2026-01-31T00:00:00Z')),
     ).toEqual({ kind: 'reject', reason: 'expired' });
   });
 
-  it('PBI-5: rejects as expired one millisecond after expiresAt', () => {
+  it('REQ-13-5: rejects as expired one millisecond after expiresAt', () => {
     expect(
       evaluateRefresh(
         session(),
@@ -159,13 +159,13 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'expired' });
   });
 
-  it('PBI-5: rejects an unknown session as not_found', () => {
+  it('REQ-13-5: rejects an unknown session as not_found', () => {
     expect(
       evaluateRefresh(undefined, 'hash-r1', new Date('2026-01-10T00:00:00Z')),
     ).toEqual({ kind: 'reject', reason: 'not_found' });
   });
 
-  it('PBI-6: rejects an ended session as revoked', () => {
+  it('REQ-13-6: rejects an ended session as revoked', () => {
     expect(
       evaluateRefresh(
         session({ revokedAt: new Date('2026-01-05T00:00:00Z') }),
@@ -175,7 +175,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'revoked' });
   });
 
-  it('PBI-6: rejects a session revoked at this very moment as revoked', () => {
+  it('REQ-13-6: rejects a session revoked at this very moment as revoked', () => {
     const now = new Date('2026-01-10T00:00:00Z');
 
     expect(
@@ -183,7 +183,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'revoked' });
   });
 
-  it('PBI-5: a rotated (older) token is a reuse', () => {
+  it('REQ-13-5: a rotated (older) token is a reuse', () => {
     expect(
       evaluateRefresh(
         session({ refreshTokenHash: 'hash-r2' }),
@@ -193,7 +193,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reuse' });
   });
 
-  it('PBI-5: a hash that differs only in case is a reuse', () => {
+  it('REQ-13-5: a hash that differs only in case is a reuse', () => {
     expect(
       evaluateRefresh(
         session({ refreshTokenHash: 'abcdef' }),
@@ -203,13 +203,13 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reuse' });
   });
 
-  it('PBI-5: an empty presented hash is a reuse, not a rotation', () => {
+  it('REQ-13-5: an empty presented hash is a reuse, not a rotation', () => {
     expect(
       evaluateRefresh(session(), '', new Date('2026-01-10T00:00:00Z')),
     ).toEqual({ kind: 'reuse' });
   });
 
-  it('PBI-5: revoked beats expired and reuse', () => {
+  it('REQ-13-5: revoked beats expired and reuse', () => {
     expect(
       evaluateRefresh(
         session({
@@ -222,7 +222,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'revoked' });
   });
 
-  it('PBI-5: revoked beats reuse before the expiry', () => {
+  it('REQ-13-5: revoked beats reuse before the expiry', () => {
     expect(
       evaluateRefresh(
         session({
@@ -235,7 +235,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'revoked' });
   });
 
-  it('PBI-5: revoked beats expired with the latest hash', () => {
+  it('REQ-13-5: revoked beats expired with the latest hash', () => {
     expect(
       evaluateRefresh(
         session({ revokedAt: new Date('2026-01-05T00:00:00Z') }),
@@ -245,7 +245,7 @@ describe('PBI-5 refresh decision', () => {
     ).toEqual({ kind: 'reject', reason: 'revoked' });
   });
 
-  it('PBI-5: expired beats reuse', () => {
+  it('REQ-13-5: expired beats reuse', () => {
     expect(
       evaluateRefresh(
         session({ refreshTokenHash: 'hash-r2' }),

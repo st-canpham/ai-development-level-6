@@ -34,7 +34,7 @@ const authenticate = async (
 };
 
 /**
- * PBI-4: requires `Authorization: Bearer <access token>`. Missing header gives
+ * REQ-13-4: requires `Authorization: Bearer <access token>`. Missing header gives
  * 401 AUTH_REQUIRED; otherwise the TokenService code (AUTH_TOKEN_EXPIRED,
  * AUTH_TOKEN_INVALID). On success sets `request.principal`.
  */

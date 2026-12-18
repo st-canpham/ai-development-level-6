@@ -183,9 +183,9 @@ describe('validateEnv', () => {
     );
   });
 
-  describe('PBI-2 fake Google verifier only on explicit opt-in', () => {
+  describe('REQ-13-2 fake Google verifier only on explicit opt-in', () => {
     it.each(['1', 'yes', 'TRUE', ''])(
-      'PBI-2: rejects AUTH_FAKE_GOOGLE_VERIFIER=%j',
+      'REQ-13-2: rejects AUTH_FAKE_GOOGLE_VERIFIER=%j',
       (value) => {
         const message = errorMessageOf({
           GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
@@ -197,7 +197,7 @@ describe('validateEnv', () => {
       },
     );
 
-    it("PBI-2: parses AUTH_FAKE_GOOGLE_VERIFIER 'false' to false", () => {
+    it("REQ-13-2: parses AUTH_FAKE_GOOGLE_VERIFIER 'false' to false", () => {
       expect(
         validateEnv({
           GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
@@ -212,7 +212,7 @@ describe('validateEnv', () => {
       ['production', { NODE_ENV: 'production', AUTH_JWT_SECRET: SECRET_32 }],
       ['unset NODE_ENV', {}],
     ])(
-      'PBI-2: rejects %s without the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
+      'REQ-13-2: rejects %s without the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
       (_label, config) => {
         expect(() => validateEnv(config)).toThrow(CLIENT_ID_REQUIRED);
       },
@@ -224,7 +224,7 @@ describe('validateEnv', () => {
       ['production', { NODE_ENV: 'production', AUTH_JWT_SECRET: SECRET_32 }],
       ['unset NODE_ENV', {}],
     ])(
-      "PBI-2: rejects %s with AUTH_FAKE_GOOGLE_VERIFIER 'false' and without GOOGLE_OAUTH_CLIENT_ID",
+      "REQ-13-2: rejects %s with AUTH_FAKE_GOOGLE_VERIFIER 'false' and without GOOGLE_OAUTH_CLIENT_ID",
       (_label, config) => {
         expect(() =>
           validateEnv({ ...config, AUTH_FAKE_GOOGLE_VERIFIER: 'false' }),
@@ -237,7 +237,7 @@ describe('validateEnv', () => {
       ['test', 'test', { NODE_ENV: 'test' }],
       ['unset NODE_ENV', 'development', {}],
     ])(
-      'PBI-2: accepts %s with the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
+      'REQ-13-2: accepts %s with the opt-in and without GOOGLE_OAUTH_CLIENT_ID',
       (_label, nodeEnv, config) => {
         const env = validateEnv({ ...config, ...LOCAL });
 
@@ -247,7 +247,7 @@ describe('validateEnv', () => {
       },
     );
 
-    it('PBI-2: accepts the opt-in together with a client ID in development', () => {
+    it('REQ-13-2: accepts the opt-in together with a client ID in development', () => {
       expect(
         validateEnv({
           NODE_ENV: 'development',
@@ -261,7 +261,7 @@ describe('validateEnv', () => {
       });
     });
 
-    it('PBI-2: rejects the opt-in in production with the secret and client ID', () => {
+    it('REQ-13-2: rejects the opt-in in production with the secret and client ID', () => {
       const message = errorMessageOf({
         NODE_ENV: 'production',
         AUTH_JWT_SECRET: SECRET_32,
@@ -275,7 +275,7 @@ describe('validateEnv', () => {
       expect(message).not.toContain(CLIENT_ID_REQUIRED);
     });
 
-    it('PBI-2: rejects the opt-in in production without the client ID', () => {
+    it('REQ-13-2: rejects the opt-in in production without the client ID', () => {
       const message = errorMessageOf({
         NODE_ENV: 'production',
         AUTH_JWT_SECRET: SECRET_32,
@@ -286,7 +286,7 @@ describe('validateEnv', () => {
       expect(message).not.toContain(SECRET_REQUIRED);
     });
 
-    it('PBI-2: still requires AUTH_JWT_SECRET in production next to the opt-in error', () => {
+    it('REQ-13-2: still requires AUTH_JWT_SECRET in production next to the opt-in error', () => {
       const message = errorMessageOf({
         NODE_ENV: 'production',
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
@@ -301,7 +301,7 @@ describe('validateEnv', () => {
       ['development', { NODE_ENV: 'development' }],
       ['test', { NODE_ENV: 'test' }],
     ])(
-      'PBI-2: does not report the production-only errors in %s',
+      'REQ-13-2: does not report the production-only errors in %s',
       (_label, config) => {
         const message = errorMessageOf({ ...config, PORT: '0', ...LOCAL });
 

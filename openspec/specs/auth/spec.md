@@ -4,11 +4,11 @@
 
 Identifies who is calling the API, as a guest who has not signed up or as a user signed in with Google, so every trip and other personal data has an owner that only that caller can reach, from the web app now and native mobile apps later.
 
-Token pair responses (PBI-1, PBI-2 and PBI-5) carry `accessToken`, `accessTokenExpiresIn` (seconds), `refreshTokenExpiresAt` (ISO 8601) and `user` (`id`, `role`, `email`, `displayName`, `avatarUrl`). The refresh token is sent in the body field `refreshToken`, except for requests with the header `X-Auth-Client: web`, where it is sent only as the cookie `refresh_token` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Secure` outside development) and the body has no `refreshToken`.
+Token pair responses (REQ-13-1, REQ-13-2 and REQ-13-5) carry `accessToken`, `accessTokenExpiresIn` (seconds), `refreshTokenExpiresAt` (ISO 8601) and `user` (`id`, `role`, `email`, `displayName`, `avatarUrl`). The refresh token is sent in the body field `refreshToken`, except for requests with the header `X-Auth-Client: web`, where it is sent only as the cookie `refresh_token` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, `Secure` outside development) and the body has no `refreshToken`.
 
 ## Requirements
 
-### Requirement: PBI-1 Guest session without sign-up
+### Requirement: REQ-13-1 Guest session without sign-up
 
 WHEN a client calls `POST /auth/guest`, the system SHALL create a user with role `guest` and answer `201` with a token pair: an access token valid for 900 seconds and a refresh token valid for 30 days.
 
@@ -28,7 +28,7 @@ WHEN a client calls `POST /auth/guest`, the system SHALL create a user with role
 - **THEN** the response has a `Set-Cookie` header for `refresh_token` with `HttpOnly`, `SameSite=Lax`, `Path=/auth` and `Max-Age=2592000`
 - **AND** the response body has no `refreshToken` field
 
-### Requirement: PBI-2 Google sign-in creates or reuses a user
+### Requirement: REQ-13-2 Google sign-in creates or reuses a user
 
 WHEN a client calls `POST /auth/google` with a Google ID token issued for this app's OAuth client ID with a verified email, the system SHALL answer `200` with a token pair for the user linked to that Google account ID, creating a user with role `user` on the first sign-in and reusing the same user on later sign-ins.
 
@@ -58,7 +58,7 @@ WHEN a client calls `POST /auth/google` with a Google ID token issued for this a
 - **WHEN** a client calls `POST /auth/google` with the body `{}`
 - **THEN** the system answers `400`
 
-### Requirement: PBI-3 Guest data moves to the signed-in account
+### Requirement: REQ-13-3 Guest data moves to the signed-in account
 
 WHEN a guest calls `POST /auth/google` with its access token, the system SHALL make every resource the guest owns owned by the signed-in user and end the guest's session.
 
@@ -82,13 +82,13 @@ WHEN a guest calls `POST /auth/google` with its access token, the system SHALL m
 - **THEN** the system answers `200` with `user.id` `U3`
 - **AND** user `U1` and the resources it owns are unchanged
 
-### Requirement: PBI-4 Current user profile behind a valid access token
+### Requirement: REQ-13-4 Current user profile behind a valid access token
 
 The system SHALL answer `GET /me` with `200` and the profile (`id`, `role`, `email`, `displayName`, `avatarUrl`) of the user named by a valid `Authorization: Bearer <access token>` header, and with `401` and an error code when the header is missing, the token is not valid, or the token has expired.
 
 #### Scenario: Valid token returns the profile
 
-- **WHEN** user `U1` from PBI-2 calls `GET /me` with its access token
+- **WHEN** user `U1` from REQ-13-2 calls `GET /me` with its access token
 - **THEN** the system answers `200` with `{ id: "U1", role: "user", email: "an@example.com", displayName: "An Nguyen", avatarUrl: "https://lh3.googleusercontent.com/a/an.png" }`
 
 #### Scenario: Missing token
@@ -108,7 +108,7 @@ The system SHALL answer `GET /me` with `200` and the profile (`id`, `role`, `ema
 - **WHEN** a client calls `GET /me` with an access token whose payload was changed after signing, or that was signed with another secret, or with the text `abc`
 - **THEN** the system answers `401` with code `AUTH_TOKEN_INVALID`
 
-### Requirement: PBI-5 Refresh token rotation
+### Requirement: REQ-13-5 Refresh token rotation
 
 WHEN a client calls `POST /auth/refresh` with the latest refresh token of a session that has not ended and has not expired, the system SHALL answer `200` with a new token pair whose refresh token expires 30 days after the refresh, and the presented refresh token SHALL stop working.
 
@@ -146,7 +146,7 @@ WHEN a client calls `POST /auth/refresh` with the latest refresh token of a sess
 - **WHEN** a client calls `POST /auth/refresh` with `{ "refreshToken": "not-a-token" }`, or with no body and no cookie
 - **THEN** the system answers `401` with code `REFRESH_TOKEN_INVALID`
 
-### Requirement: PBI-6 Sign-out ends the session
+### Requirement: REQ-13-6 Sign-out ends the session
 
 WHEN a client calls `POST /auth/logout` with a refresh token, the system SHALL end that token's session and answer `204`, also when the token is unknown or the session has already ended.
 
@@ -171,7 +171,7 @@ WHEN a client calls `POST /auth/logout` with a refresh token, the system SHALL e
 - **WHEN** user `U1` has sessions with refresh tokens `R1` and `S1` on two devices and calls `POST /auth/logout` with `R1`
 - **THEN** `POST /auth/refresh` with `S1` answers `200`
 
-### Requirement: PBI-7 Owner-only access to resources
+### Requirement: REQ-13-7 Owner-only access to resources
 
 IF a caller requests a resource that another user owns, THEN the system SHALL answer `404` with code `RESOURCE_NOT_FOUND`, the same status, code and body as for a resource id that does not exist.
 

@@ -43,7 +43,7 @@ export class TokenService {
   }
 
   /**
-   * PBI-4: checks signature and expiry at clock(). Expired (`now >= exp`) gives
+   * REQ-13-4: checks signature and expiry at clock(). Expired (`now >= exp`) gives
    * AUTH_TOKEN_EXPIRED; anything else that fails (bad signature, other key,
    * malformed, missing or wrong-typed claims) gives AUTH_TOKEN_INVALID.
    */

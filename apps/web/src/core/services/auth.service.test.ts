@@ -129,8 +129,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PBI-1 AuthService.startGuest', () => {
-  it('PBI-1: posts {} to /auth/guest as the web client and stores the guest session', async () => {
+describe('REQ-13-1 AuthService.startGuest', () => {
+  it('REQ-13-1: posts {} to /auth/guest as the web client and stores the guest session', async () => {
     handle = () => ({ status: 201, data: tokens('guest-access', GUEST) });
 
     const user = await new AuthService().startGuest();
@@ -153,8 +153,8 @@ describe('PBI-1 AuthService.startGuest', () => {
   });
 });
 
-describe('PBI-2 AuthService.signInWithGoogle', () => {
-  it('PBI-2: posts the ID token to /auth/google without a Bearer header when signed out', async () => {
+describe('REQ-13-2 AuthService.signInWithGoogle', () => {
+  it('REQ-13-2: posts the ID token to /auth/google without a Bearer header when signed out', async () => {
     handle = () => ({ status: 200, data: tokens('user-access', USER) });
 
     const user = await new AuthService().signInWithGoogle('fake.id-token');
@@ -176,7 +176,7 @@ describe('PBI-2 AuthService.signInWithGoogle', () => {
     });
   });
 
-  it('PBI-2: a 401 GOOGLE_TOKEN_INVALID rejects and keeps the caller signed out', async () => {
+  it('REQ-13-2: a 401 GOOGLE_TOKEN_INVALID rejects and keeps the caller signed out', async () => {
     handle = () => ({
       status: 401,
       data: {
@@ -196,8 +196,8 @@ describe('PBI-2 AuthService.signInWithGoogle', () => {
   });
 });
 
-describe('PBI-3 guest to account', () => {
-  it('PBI-3: sends the guest access token as Bearer so the API moves the guest data', async () => {
+describe('REQ-13-3 guest to account', () => {
+  it('REQ-13-3: sends the guest access token as Bearer so the API moves the guest data', async () => {
     authSessionStore.set(tokens('guest-access', GUEST));
     handle = () => ({ status: 200, data: tokens('user-access', USER) });
 
@@ -212,8 +212,8 @@ describe('PBI-3 guest to account', () => {
   });
 });
 
-describe('PBI-4 AuthService.me', () => {
-  it('PBI-4: gets /me with the stored access token', async () => {
+describe('REQ-13-4 AuthService.me', () => {
+  it('REQ-13-4: gets /me with the stored access token', async () => {
     authSessionStore.set(tokens('user-access', USER));
     handle = () => ({ status: 200, data: USER });
 
@@ -233,8 +233,8 @@ describe('PBI-4 AuthService.me', () => {
   });
 });
 
-describe('PBI-5 AuthService.restore', () => {
-  it('PBI-5: restores the session from the refresh cookie', async () => {
+describe('REQ-13-5 AuthService.restore', () => {
+  it('REQ-13-5: restores the session from the refresh cookie', async () => {
     handle = () => ({ status: 200, data: tokens('user-access', USER) });
 
     const user = await new AuthService().restore();
@@ -253,7 +253,7 @@ describe('PBI-5 AuthService.restore', () => {
     expect(authSessionStore.getAccessToken()).toBe('user-access');
   });
 
-  it('PBI-5: answers null when the refresh is rejected with 401', async () => {
+  it('REQ-13-5: answers null when the refresh is rejected with 401', async () => {
     handle = () => ({
       status: 401,
       data: {
@@ -269,7 +269,7 @@ describe('PBI-5 AuthService.restore', () => {
     expect(authSessionStore.getSession()).toBe(null);
   });
 
-  it('PBI-5: rethrows a refresh failure other than 401', async () => {
+  it('REQ-13-5: rethrows a refresh failure other than 401', async () => {
     handle = () => ({ status: 500, data: { statusCode: 500 } });
 
     const error = await caught(new AuthService().restore());
@@ -279,8 +279,8 @@ describe('PBI-5 AuthService.restore', () => {
   });
 });
 
-describe('PBI-6 AuthService.signOut', () => {
-  it('PBI-6: posts {} to /auth/logout with the cookie and clears the session', async () => {
+describe('REQ-13-6 AuthService.signOut', () => {
+  it('REQ-13-6: posts {} to /auth/logout with the cookie and clears the session', async () => {
     authSessionStore.set(tokens('user-access', USER));
     handle = () => ({ status: 204 });
 
@@ -299,7 +299,7 @@ describe('PBI-6 AuthService.signOut', () => {
     expect(authSessionStore.getSession()).toBe(null);
   });
 
-  it('PBI-6: clears the session even when the logout request fails', async () => {
+  it('REQ-13-6: clears the session even when the logout request fails', async () => {
     authSessionStore.set(tokens('user-access', USER));
     handle = () => ({ status: 500, data: { statusCode: 500 } });
 

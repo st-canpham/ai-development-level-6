@@ -3,7 +3,7 @@ import { AuthErrorResponseSchema, type AuthErrorCode } from '@travel/shared';
 import { describe, expect, it } from 'vitest';
 import { authError } from './auth-errors';
 
-describe('PBI-4 auth error responses', () => {
+describe('REQ-13-4 auth error responses', () => {
   it.each<AuthErrorCode>([
     'AUTH_REQUIRED',
     'AUTH_TOKEN_EXPIRED',
@@ -11,7 +11,7 @@ describe('PBI-4 auth error responses', () => {
     'GOOGLE_TOKEN_INVALID',
     'GOOGLE_EMAIL_NOT_VERIFIED',
     'REFRESH_TOKEN_INVALID',
-  ])('PBI-4: %s is a 401 with { statusCode, code, message }', (code) => {
+  ])('REQ-13-4: %s is a 401 with { statusCode, code, message }', (code) => {
     const error = authError(code);
 
     expect(error).toBeInstanceOf(HttpException);
@@ -27,8 +27,8 @@ describe('PBI-4 auth error responses', () => {
   });
 });
 
-describe('PBI-7 resource not found response', () => {
-  it('PBI-7: RESOURCE_NOT_FOUND is a 404 with message "Resource not found"', () => {
+describe('REQ-13-7 resource not found response', () => {
+  it('REQ-13-7: RESOURCE_NOT_FOUND is a 404 with message "Resource not found"', () => {
     const error = authError('RESOURCE_NOT_FOUND');
 
     expect(error).toBeInstanceOf(HttpException);
