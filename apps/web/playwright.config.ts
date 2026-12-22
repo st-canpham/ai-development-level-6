@@ -69,7 +69,9 @@ export default defineConfig({
         NEXT_PUBLIC_API_BASE_URL: API_URL,
         // Any value shows the Google button; the tests replace the GIS script.
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: 'e2e-fake-client-id',
-        NEXT_PUBLIC_GOOGLE_MAPS_KEY: '',
+        // A fake tilemap key so the map renders; the fixtures answer the
+        // VietMap style URL built from it, so VietMap is never called.
+        NEXT_PUBLIC_VIETMAP_TILEMAP_KEY: 'e2e-tilemap-key',
       },
     },
   ],
