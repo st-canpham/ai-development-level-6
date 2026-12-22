@@ -243,8 +243,8 @@ flowchart TD
 - **`fetch` without an SDK.** Two GET calls do not justify a dependency under the 21-day release-age policy. The adapter takes `fetch` as a constructor argument so tests stub it. The key goes in the query string because VietMap accepts nothing else, so the adapter never logs or rethrows a request URL.
 - **Explicit `MAP_PROVIDER`.** Choosing VietMap whenever a key is present means copying an env file can start spending the quota; an explicit switch with `fake` as the default matches the issue and the "development costs nothing" rule.
 - **Timeout in the adapter.** `AbortSignal.timeout(5000)` stops the VietMap call itself, so a slow VietMap never holds a socket; the service only maps errors.
-- **Search box outside the map.** It renders above `TravelMap` and works without a tilemap key; the marker and camera move are skipped when no map is shown. `lat`/`lng` of a search are the map centre, or the Vietnam overview centre (`16.0, 106.0`) when no map is shown.
-- **A picked place wins over the person's position.** If the browser position (REQ-41-5) arrives after a place was picked, the map stays on the place; the position marker still shows.
+- **Search box outside the map.** It renders above `TravelMap` and works without a tilemap key; the marker and camera move are skipped when no map is shown. `lat`/`lng` of a search never come from the person's position (REQ-41-7): they are the picked place when one is shown, else the map centre after the person last moved the map by hand (a move that carries a pointer, wheel, touch or key event), else the Vietnam overview centre (`16.0, 106.0`). A move made by the page itself (the jump to the person's position) is never reported.
+- **A picked place wins over the person's position.** If the browser position arrives after a place was picked, the map stays on the place; the position marker still shows. This modifies REQ-41-5 and is specified in the change `keep-picked-place-in-view`.
 
 ## Risks / Trade-offs
 
@@ -256,6 +256,7 @@ flowchart TD
 | VietMap terms for showing or storing results are not confirmed in writing | Nothing stored or cached here; attribution text shown; the question to VietMap is tracked in `docs/product/phase-1.md` and issue #16 |
 | Services key in the request URL | Adapter errors carry no URL; `502` body has a fixed message (REQ-11-4); test asserts the key is absent |
 | Fake seed data diverges from VietMap's shape | Both adapters satisfy the same port tests; adapter mapping tested against the JSON samples of the docs |
+| Search results are not ranked near the person unless they move the map or pick a place | Accepted to keep the REQ-41-7 promise (owner's decision, 2026-12-22); typing the city name still finds it |
 | Suggestions show only ward and province, two branches of one chain look alike | `name` carries the house number and street for addresses; the panel shows the full `display` string after a pick |
 
 ## Migration Plan

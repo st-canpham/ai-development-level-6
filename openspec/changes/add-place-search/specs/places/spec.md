@@ -155,7 +155,7 @@ The system SHALL use the map provider named by `MAP_PROVIDER` (`fake` when unset
 
 #### Scenario: VietMap without a key
 
-- **WHEN** the api starts with `MAP_PROVIDER=vietmap` and `VIETMAP_API_KEY` unset or `""`
+- **WHEN** the api starts with `MAP_PROVIDER=vietmap` and `VIETMAP_API_KEY` unset, `""` or `"   "` (3 spaces)
 - **THEN** start-up fails with an error naming `VIETMAP_API_KEY`
 
 #### Scenario: Fake provider in production
@@ -193,6 +193,11 @@ WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call 
 
 - **WHEN** VietMap answers a place call with `{ "display": "197 Đường Trần Phú,Phường Chợ Quán,Thành Phố Hồ Chí Minh", "name": "", "address": "197 Đường Trần Phú", "lat": 10.759222947000069, "lng": 106.67590269100003 }`
 - **THEN** the system answers `200` with `name` `"197 Đường Trần Phú"` and `address` `"197 Đường Trần Phú,Phường Chợ Quán,Thành Phố Hồ Chí Minh"`
+
+#### Scenario: Place with neither a name nor a street address
+
+- **WHEN** VietMap answers a place call with `{ "display": "Phường Hải Châu,Thành Phố Đà Nẵng", "name": "", "address": "", "lat": 16.0611, "lng": 108.2272 }`
+- **THEN** the system answers `200` with `name` `"Phường Hải Châu,Thành Phố Đà Nẵng"` and `address` `"Phường Hải Châu,Thành Phố Đà Nẵng"`
 
 #### Scenario: VietMap does not know the place
 

@@ -25,7 +25,7 @@ Spec tier: **Full** (7 requirements, first real VietMap adapter behind the `MAP_
 
 ### Modified Capabilities
 
-None (`auth` requirements are reused, not changed: the existing access-token guard protects the new endpoints; `map` requirements REQ-41-1 to REQ-41-7 stay as they are).
+None. `auth` requirements are reused, not changed: the existing access-token guard protects the new endpoints. `map` requirement REQ-41-7 (the person's position is sent in no request to the api) also binds the place search: its `lat`/`lng` are the Vietnam overview centre, the map centre after the person moved the map by hand, or the picked place. The rule that a picked place stays in view when the position arrives later modifies REQ-41-5 and is the separate change `keep-picked-place-in-view`.
 
 ## Impact
 
@@ -35,7 +35,7 @@ None (`auth` requirements are reused, not changed: the existing access-token gua
 - **apps/api**: new `places` module (controller, service, error helper) behind `AccessTokenGuard`; `MapProvider` port change; `FakeMapProvider` seed places; new `VietmapMapProvider`; `MapProviderModule` picks the adapter from `MAP_PROVIDER`; `MAP_PROVIDER` in `env.schema.ts` and `.env.example`.
 - **apps/web**: `PlaceService` on `ApiService`, `places` endpoints, `PlaceSearch` combobox, selected-place panel, place marker and camera move in `TravelMap`, `places` messages in `messages/vi` and `messages/en`. No new env var.
 - **Docs**: `CLAUDE.md` Boundaries line "local dev uses it too until the VietMap adapter and its `MAP_PROVIDER` switch land (#11)" becomes "local dev uses it too unless `MAP_PROVIDER=vietmap`"; the same in `README.md` and `.claude/rules/api.md`.
-- **Dependencies**: `cmdk` in apps/web, brought by the shadcn `command` component (`pnpm --filter @travel/web ui:add command popover`); none in apps/api (Node `fetch`). New external service calls: VietMap Autocomplete v4 and Place v4 with the services key.
+- **Dependencies**: `cmdk` in apps/web, brought by the shadcn `command` component (`pnpm --filter @travel/web ui:add command`); none in apps/api (Node `fetch`). New external service calls: VietMap Autocomplete v4 and Place v4 with the services key.
 - **Cost**: VietMap has no search sessions. Each autocomplete request and each place request is 1 transaction of the key's quota (60,000 free transactions on the trial), so one search that ends with a pick costs about 3 to 6 transactions.
 
 ## Out of scope
@@ -53,6 +53,6 @@ None (`auth` requirements are reused, not changed: the existing access-token gua
 ## Unchanged behavior
 
 - `GET /health`, every `/auth/*` endpoint and `GET /me` keep their requests, responses and status codes.
-- The `/map` page keeps REQ-41-1 to REQ-41-7: the VietMap raster style, the `missingKey` and `loadError` notices, the Vietnam overview, the move to the person's position and the "Vị trí của bạn" marker.
+- The `/map` page keeps REQ-41-1 to REQ-41-7 (REQ-41-5 is modified only by the change `keep-picked-place-in-view`): the VietMap raster style, the `missingKey` and `loadError` notices, the Vietnam overview, the move to the person's position and the "Vị trí của bạn" marker.
 - Tests, CI and browser e2e never call VietMap services: the api runs `FakeMapProvider` and the e2e fixtures abort every request outside localhost except the faked style URL.
 - `VIETMAP_API_KEY` stays in `apps/api` only; the web bundle holds only `NEXT_PUBLIC_*` values.
