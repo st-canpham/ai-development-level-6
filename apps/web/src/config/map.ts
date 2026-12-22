@@ -1,8 +1,12 @@
 import type { LatLng } from '@travel/shared';
 
-/** VietMap vector style "tm" (street map); the tilemap key goes in `apikey`. */
+/**
+ * VietMap's raster street map style (PNG tiles); the tilemap key goes in
+ * `apikey`. Raster because MapLibre cannot read the tiles of VietMap's vector
+ * styles.
+ */
 export const VIETMAP_STYLE_URL =
-  'https://maps.vietmap.vn/maps/styles/tm/style.json';
+  'https://maps.vietmap.vn/api/maps/raster/styles.json';
 
 /** The whole of Vietnam: the view until the person's position is known. */
 export const VIETNAM_OVERVIEW_CENTER: LatLng = { lat: 16, lng: 106 };
