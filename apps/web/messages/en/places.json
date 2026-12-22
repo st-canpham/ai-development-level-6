@@ -1,0 +1,8 @@
+{
+  "searchLabel": "Search places",
+  "noResults": "No places found",
+  "loadError": "Could not load places. Please try again.",
+  "retry": "Retry",
+  "selected": "Selected place",
+  "attribution": "Place data from VietMap"
+}

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Values of `MAP_PROVIDER`. */
+export const MAP_PROVIDERS = ['fake', 'vietmap'] as const;
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z
@@ -11,7 +14,12 @@ export const EnvSchema = z
       .string()
       .url()
       .default('postgres://travel:travel@localhost:5432/travel'),
-    /** VietMap services key: server side only, unused until issue #11. */
+    /**
+     * Map provider behind the MAP_PROVIDER port: `fake` (seed places, no
+     * network) or `vietmap` (needs VIETMAP_API_KEY). Default `fake`.
+     */
+    MAP_PROVIDER: z.enum(MAP_PROVIDERS).default('fake'),
+    /** VietMap services key: server side only, read when MAP_PROVIDER=vietmap. */
     VIETMAP_API_KEY: z.string().optional(),
     /**
      * HS256 key for access tokens. Required in production; elsewhere a random

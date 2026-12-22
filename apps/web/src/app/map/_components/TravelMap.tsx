@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, MapPin } from 'lucide-react';
 import { Map as MapLibreMap, Marker, useMap } from '@vis.gl/react-maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { PlaceResponse } from '@travel/shared';
 import { environment } from '@config/environment';
 import {
   initialMapViewState,
@@ -63,13 +64,34 @@ const UserLocationMarker = ({ view, label }: UserLocationMarkerProps) => {
   );
 };
 
+interface PlaceMarkerProps {
+  place: PlaceResponse;
+}
+
+// Stub: the marker only. Flying the map to the place (zoom 16) is not
+// implemented.
+const PlaceMarker = ({ place }: PlaceMarkerProps) => (
+  <Marker
+    longitude={place.location.lng}
+    latitude={place.location.lat}
+    anchor="bottom"
+  >
+    <MapPin
+      role="img"
+      aria-label={place.name}
+      className="size-8 fill-destructive text-background drop-shadow-md"
+    />
+  </Marker>
+);
+
 interface VietmapViewProps {
   styleUrl: string;
+  selectedPlace: PlaceResponse | null;
 }
 
 // Owns the map, its load status and the position of the person. Rendered only
 // with a style URL, so without a tilemap key nothing here runs.
-const VietmapView = ({ styleUrl }: VietmapViewProps) => {
+const VietmapView = ({ styleUrl, selectedPlace }: VietmapViewProps) => {
   const t = useTranslations('map');
   const [status, setStatus] = useState<MapLoadStatus>('loading');
   // The position stays in this state: it is never sent anywhere or stored.
@@ -119,13 +141,19 @@ const VietmapView = ({ styleUrl }: VietmapViewProps) => {
           {userView !== null && (
             <UserLocationMarker view={userView} label={t('userLocation')} />
           )}
+          {selectedPlace !== null && <PlaceMarker place={selectedPlace} />}
         </MapLibreMap>
       </div>
     </>
   );
 };
 
-export const TravelMap = () => {
+interface TravelMapProps {
+  /** The picked place: shown as a marker named by the place name. */
+  selectedPlace?: PlaceResponse | null;
+}
+
+export const TravelMap = ({ selectedPlace = null }: TravelMapProps) => {
   const t = useTranslations('map');
   const styleUrl = vietmapStyleUrl(environment.vietmapTilemapKey);
 
@@ -133,5 +161,5 @@ export const TravelMap = () => {
     return <MapNotice message={t('missingKey')} />;
   }
 
-  return <VietmapView styleUrl={styleUrl} />;
+  return <VietmapView styleUrl={styleUrl} selectedPlace={selectedPlace} />;
 };

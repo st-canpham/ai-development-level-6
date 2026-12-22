@@ -2,6 +2,7 @@ const RESOURCES = {
   health: 'health',
   auth: 'auth',
   me: 'me',
+  places: 'places',
 };
 
 export const ENDPOINT = {
@@ -16,5 +17,9 @@ export const ENDPOINT = {
   },
   me: {
     index: `${RESOURCES.me}`,
+  },
+  places: {
+    autocomplete: `${RESOURCES.places}/autocomplete`,
+    details: `${RESOURCES.places}/:placeId`,
   },
 };
