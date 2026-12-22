@@ -12,20 +12,110 @@
 
 ## 3. Red tests (test-writer subagent, test files only)
 
-- [ ] 3.1 Write tests citing REQ-11-1..REQ-11-7: shared schema tests (boundaries 1/2/100/101 characters, `lat` 90 / 90.0001, `lng` -180 / -180.0001, non-numeric `lat`, `placeId` 512/513, `:` accepted, `$` refused); `fake-map.provider.test.ts` updated to the new port (the old `searchPlaces` cases move to `autocompletePlaces`); `vietmap-map.provider.test.ts` with a stubbed `fetch` (exact URL and the exact parameter set of REQ-11-7 for both calls, mapping of the docs' JSON samples, items with empty `ref_id` or `name` skipped, `name` falling back to `address`, place `400` / `404` / non-numeric `lat` to `null`, `500` / `423` / `401` / non-JSON / non-array / thrown `fetch` to `MapProviderError`, abort at 5000 ms and success at 4999 ms with fake timers, no key and no provider text in the error); `map-provider.module.test.ts` and `env.schema.test.ts` for REQ-11-6; `places.service.test.ts` (limit 5, error mapping, body of `PLACE_NOT_FOUND` and `MAP_PROVIDER_UNAVAILABLE`); `apps/api/test/places.e2e.test.ts` booting `AppModule` through `setupApp()` for REQ-11-1..REQ-11-5 (guest token, 400 cases with 0 provider calls, 401 cases, 404, 502 with an overridden failing provider, 0 calls to `maps.vietmap.vn` with the default provider); web `place.service.test.ts`. Verify every new test fails at an assertion or at `not implemented`, and paste the red vitest summary below.
-- [ ] 3.2 Browser e2e `apps/web/test/e2e/place-search.spec.ts` (REQ-11-1, REQ-11-3, REQ-11-4) with `test`/`expect` from `support/fixtures.ts`: happy path (a person who is not signed in opens `/map`, type "cầu" in the combobox "Tìm địa điểm", pick the option "Cầu Rồng", the region "Địa điểm đã chọn" shows "Cầu Rồng" and "Phường Hải Châu, Thành phố Đà Nẵng", and the map region holds an image named "Cầu Rồng"); failure (the `/places/autocomplete` call is fulfilled with `502 MAP_PROVIDER_UNAVAILABLE` by `page.route`, the alert "Không tải được địa điểm. Vui lòng thử lại." shows, then after `page.unroute` the "Thử lại" button brings the option "Cầu Rồng"). Verify both fail at an assertion and paste the red Playwright summary below.
-- [ ] 3.3 Commit (`test(places): REQ-11-1..REQ-11-7 failing tests`) with test files and this `tasks.md` only; do not push.
+- [x] 3.1 Write tests citing REQ-11-1..REQ-11-7: shared schema tests (boundaries 1/2/100/101 characters, `lat` 90 / 90.0001, `lng` -180 / -180.0001, non-numeric `lat`, `placeId` 512/513, `:` accepted, `$` refused); `fake-map.provider.test.ts` updated to the new port (the old `searchPlaces` cases move to `autocompletePlaces`); `vietmap-map.provider.test.ts` with a stubbed `fetch` (exact URL and the exact parameter set of REQ-11-7 for both calls, mapping of the docs' JSON samples, items with empty `ref_id` or `name` skipped, `name` falling back to `address`, place `400` / `404` / non-numeric `lat` to `null`, `500` / `423` / `401` / non-JSON / non-array / thrown `fetch` to `MapProviderError`, abort at 5000 ms and success at 4999 ms with fake timers, no key and no provider text in the error); `map-provider.module.test.ts` and `env.schema.test.ts` for REQ-11-6; `places.service.test.ts` (limit 5, error mapping, body of `PLACE_NOT_FOUND` and `MAP_PROVIDER_UNAVAILABLE`); `apps/api/test/places.e2e.test.ts` booting `AppModule` through `setupApp()` for REQ-11-1..REQ-11-5 (guest token, 400 cases with 0 provider calls, 401 cases, 404, 502 with an overridden failing provider, 0 calls to `maps.vietmap.vn` with the default provider); web `place.service.test.ts`. Verify every new test fails at an assertion or at `not implemented`, and paste the red vitest summary below.
+- [x] 3.2 Browser e2e `apps/web/test/e2e/place-search.spec.ts` (REQ-11-1, REQ-11-3, REQ-11-4) with `test`/`expect` from `support/fixtures.ts`: happy path (a person who is not signed in opens `/map`, type "cầu" in the combobox "Tìm địa điểm", pick the option "Cầu Rồng", the region "Địa điểm đã chọn" shows "Cầu Rồng" and "Phường Hải Châu, Thành phố Đà Nẵng", and the map region holds an image named "Cầu Rồng"); failure (the `/places/autocomplete` call is fulfilled with `502 MAP_PROVIDER_UNAVAILABLE` by `page.route`, the alert "Không tải được địa điểm. Vui lòng thử lại." shows, then after `page.unroute` the "Thử lại" button brings the option "Cầu Rồng"). Verify both fail at an assertion and paste the red Playwright summary below.
+- [x] 3.3 Commit (`test(places): REQ-11-1..REQ-11-7 failing tests`) with test files and this `tasks.md` only; do not push.
 
 Red summary (vitest):
 
 ```
-(pasted by the test-writer)
+pnpm test (2026-12-22, stub commit 66a5f91f)
+
+@travel/api     Test Files  7 failed | 14 passed (21)    Tests  106 failed | 327 passed (433)
+@travel/web     Test Files  1 failed | 8 passed (9)      Tests  9 failed | 108 passed (117)
+@travel/shared  Test Files  4 passed (4)                 Tests  119 passed (119)
+@travel/core    Test Files  2 passed (2)                 Tests  60 passed (60)   (unchanged)
+@travel/db      Test Files  1 passed (1)                 Tests  2 passed (2)     (unchanged)
+
+Per file of this change (failed | passed):
+  apps/api/src/providers/map/vietmap-map.provider.test.ts   38 | 1
+  apps/api/test/places.e2e.test.ts                          34 | 21
+  apps/api/src/modules/places/places.service.test.ts        14 | 0
+  apps/api/src/providers/map/fake-map.provider.test.ts       9 | 7
+  apps/api/src/config/env.schema.test.ts                     5 | 65
+  apps/api/src/providers/map/map-provider.module.test.ts     4 | 1
+  apps/api/src/modules/places/place-errors.test.ts           2 | 0
+  apps/web/src/shared/services/place.service.test.ts         9 | 0
+  packages/shared/src/schemas/places.schema.test.ts          0 | 64
+
+Every failure is an assertion or the `not implemented` throw (no import, type
+or syntax error; `pnpm lint` and `pnpm typecheck` pass). Representative lines:
+
+ FAIL  src/providers/map/vietmap-map.provider.test.ts > REQ-11-7 VietmapMapProvider.autocompletePlaces request and mapping > REQ-11-7: sends one GET to autocomplete/v4 with exactly apikey, text, focus and display_type=1
+Error: not implemented
+ ❯ VietmapMapProvider.autocompletePlaces src/providers/map/vietmap-map.provider.ts:32:11
+ FAIL  src/providers/map/vietmap-map.provider.test.ts > REQ-11-4 VietmapMapProvider timeout of 5000 ms > REQ-11-4: an autocomplete call without an answer is aborted at 5000 ms, not at 4999 ms, and rejects with a MapProviderError
+Error: not implemented
+ FAIL  src/providers/map/fake-map.provider.test.ts > REQ-11-1 FakeMapProvider.autocompletePlaces > REQ-11-1: finds places by case-insensitive name
+Error: not implemented
+ ❯ FakeMapProvider.autocompletePlaces src/providers/map/fake-map.provider.ts:32:11
+ FAIL  src/providers/map/map-provider.module.test.ts > REQ-11-6 createMapProvider > REQ-11-6: `vietmap` with a key gives the VietMap adapter, which calls VietMap with that key (REQ-11-7)
+AssertionError: expected FakeMapProvider{ places: [ …(13) ] } to be an instance of VietmapMapProvider
+ FAIL  src/providers/map/map-provider.module.test.ts > REQ-11-6 createMapProvider > REQ-11-6: `vietmap` with VIETMAP_API_KEY unset gives no provider: an error naming VIETMAP_API_KEY
+AssertionError: expected [Function] to throw an error
+ FAIL  src/config/env.schema.test.ts > validateEnv > REQ-11-6 map provider selection > REQ-11-6: refuses production with MAP_PROVIDER unset and names MAP_PROVIDER
+AssertionError: expected 'no error' to match /^Invalid environment variables: /
+ FAIL  src/config/env.schema.test.ts > validateEnv > REQ-11-6 map provider selection > REQ-11-6: refuses MAP_PROVIDER=vietmap with VIETMAP_API_KEY unset and names VIETMAP_API_KEY
+AssertionError: expected 'no error' to match /^Invalid environment variables: /
+ FAIL  src/modules/places/place-errors.test.ts > REQ-11-3 place not found response > REQ-11-3: PLACE_NOT_FOUND is a 404 with message "Place not found"
+Error: not implemented
+ FAIL  src/modules/places/places.service.test.ts > REQ-11-1 PlacesService.autocomplete > REQ-11-1: 6 suggestions of the provider are answered as its first 5, in its order
+Error: not implemented
+ FAIL  src/modules/places/places.service.test.ts > REQ-11-4 PlacesService when the map provider fails > REQ-11-4: a MapProviderError of autocomplete is 502 MAP_PROVIDER_UNAVAILABLE "Map provider unavailable"
+AssertionError: expected Error: not implemented to be an instance of HttpException
+ FAIL  test/places.e2e.test.ts > places API (e2e) > REQ-11-1 place suggestions while typing > REQ-11-1: "cà phê Đà Lạt" near 11.9404, 108.4583 answers 200 with the one café, without a location
+AssertionError: expected 500 to be 200 // Object.is equality
+ FAIL  test/places.e2e.test.ts > places API (e2e) > REQ-11-3 place details with coordinates > REQ-11-3: GET /places/fake-unknown-place answers 404 PLACE_NOT_FOUND "Place not found"
+AssertionError: expected 500 to be 404 // Object.is equality
+ FAIL  test/places.e2e.test.ts > places API (e2e) > REQ-11-4 map provider failure > REQ-11-4: VietMap answering autocomplete with HTTP 500 is 502 { statusCode, code, message }
+AssertionError: expected 500 to be 502 // Object.is equality
+ FAIL  test/places.e2e.test.ts > places API (e2e) > REQ-11-5 place endpoints need an access token > REQ-11-5: a guest and a user signed in with Google both get 200 for GET /places/fake-cau-rong
+AssertionError: expected [ 500, 500 ] to deeply equal [ 200, 200 ]
+ FAIL  test/places.e2e.test.ts > places API (e2e) > REQ-11-6 map provider selection > REQ-11-6: with MAP_PROVIDER=vietmap and VIETMAP_API_KEY, the search goes to VietMap with that key (REQ-11-7)
+AssertionError: expected 500 to be 200 // Object.is equality
+ FAIL  src/shared/services/place.service.test.ts > REQ-11-1 PlaceService.autocomplete > REQ-11-1: gets /places/autocomplete with q, lat and lng as the signed-in guest, and resolves to the suggestions
+Error: not implemented
+ FAIL  src/shared/services/place.service.test.ts > REQ-11-3 PlaceService.getPlace > REQ-11-3: rejects with the 404 PLACE_NOT_FOUND answer of the api
+AssertionError: expected Error: not implemented to be an instance of AxiosError
+
+Green by design (the stub already holds the real code they test):
+- places.schema.test.ts, 64 tests: the Zod schemas and constants are real in the
+  stub (blank `lat=` / `lng=` refused included).
+- places.e2e.test.ts, 21 tests: the 19 `400` cases of REQ-11-2 with 0 provider
+  calls (ZodValidationPipe with the real DTOs) and 2 `401` cases of REQ-11-5
+  with 0 provider calls (the real AccessTokenGuard). Their accepting twins
+  (2 and 100 characters, lat 90 / lng -180, 512 characters, 200 with a token,
+  200 at 10:14:59) are red.
+- env.schema.test.ts, 12 of the 17 REQ-11-6 tests: the default `fake`, the
+  accepted combinations and the unknown values (`google`, `""`, ...) are
+  already decided by the `z.enum` of the stub. Red: `vietmap` without a key (3)
+  and `fake` in production (2). The 9 older tests with exact-object
+  expectations now hold `MAP_PROVIDER`, and the 2 tests that accept production
+  now set `MAP_PROVIDER=vietmap` with a key, as REQ-11-6 will require.
+- fake-map.provider.test.ts, 2 new REQ-11-3 tests (`getPlace` is real) next to
+  the 5 older ones; map-provider.module.test.ts, 1 (`fake` gives the fake
+  provider); vietmap-map.provider.test.ts, 1 (the URL and timeout constants).
 ```
 
 Red summary (Playwright):
 
 ```
-(pasted by the test-writer)
+pnpm test:e2e (2026-12-22, stub commit 66a5f91f): 2 failed, 13 passed (38.4s)
+The 13 passed are the existing auth.spec.ts (8) and map.spec.ts (5) tests.
+
+  ✘  [chromium] › test/e2e/place-search.spec.ts:74:3 › REQ-11-1 REQ-11-3 REQ-11-4 searching a place on the map › REQ-11-1 REQ-11-3: a person who is not signed in types "cầu", picks "Cầu Rồng", and sees it in the panel and on the map
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('option', { name: 'Cầu Rồng', exact: true })
+    Expected: visible
+    Error: element(s) not found
+        at test/e2e/place-search.spec.ts:87:39
+
+  ✘  [chromium] › test/e2e/place-search.spec.ts:113:3 › REQ-11-1 REQ-11-3 REQ-11-4 searching a place on the map › REQ-11-4: when the search answers 502 MAP_PROVIDER_UNAVAILABLE the load alert shows, and "Thử lại" brings the option "Cầu Rồng"
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('alert').filter({ hasText: 'Không tải được địa điểm. Vui lòng thử lại.' })
+    Expected: visible
+    Error: element(s) not found
+        at test/e2e/place-search.spec.ts:141:35
 ```
 
 ## 4. Implementation (implementer subagent, source files only)
