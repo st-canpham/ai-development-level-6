@@ -11,9 +11,9 @@ Replaces the boilerplate's custom `react-router-dom` layer.
 
 ## Server vs client
 
-- Default to Server Components. Add `'use client'` only for state, effects, event handlers or browser APIs (the Google map, geolocation, Web Share).
+- Default to Server Components. Add `'use client'` only for state, effects, event handlers or browser APIs (the map, geolocation, Web Share).
 - Keep `'use client'` at the leaf: a server `page.tsx` renders a client `_components/X.tsx`.
-- The Google map uses `@vis.gl/react-google-maps` (`APIProvider` + `Map`) inside a client component; it loads the Maps script itself. Other libraries that touch `window` are imported dynamically inside `useEffect`.
+- The map uses `@vis.gl/react-maplibre` (`Map`, `Marker`) on `maplibre-gl` with the VietMap style from `config/map.ts`, inside a client component that also imports `maplibre-gl/dist/maplibre-gl.css`. Keep decisions (style URL, views, load status) in pure helpers so vitest can test them without a DOM. Other libraries that touch `window` are imported dynamically inside `useEffect`.
 
 ## Navigation and protection
 

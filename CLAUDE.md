@@ -23,8 +23,8 @@ pnpm test:e2e                    # Playwright browser e2e on :3990/:3991, fake G
 ## Layout
 
 ```
-apps/web/          Next.js 16 App Router + Tailwind v4 + shadcn/ui: UI, Google map, share pages. No domain logic.
-apps/api/          NestJS 11: use cases, validation, auth, Google Maps Platform calls.
+apps/web/          Next.js 16 App Router + Tailwind v4 + shadcn/ui: UI, VietMap map (MapLibre), share pages. No domain logic.
+apps/api/          NestJS 11: use cases, validation, auth, VietMap API calls.
 packages/core/     Pure domain logic (route order, check-in, trending, suggestions). Strict TS.
 packages/shared/   Zod schemas + types for every HTTP request/response.
 packages/db/       Drizzle schema, migrations and `createDb()` (PostgreSQL + PostGIS).
@@ -38,11 +38,12 @@ Packages are built to `dist/` (CommonJS) and consumed by apps through `workspace
 
 - Domain rules live once in `packages/core`, are enforced in `apps/api`, and are never re-implemented in `apps/web`.
 - Data shapes crossing HTTP are Zod schemas in `packages/shared`; no hand-written duplicate interfaces or `class-validator` DTOs.
-- Map vendors are behind the `MAP_PROVIDER` port (`apps/api/src/providers/map`). Tests and CI use `FakeMapProvider` and never call Google; local dev uses it too unless `GOOGLE_MAPS_API_KEY` is set.
-- The fake Google ID token verifier runs only on the explicit opt-in `AUTH_FAKE_GOOGLE_VERIFIER=true` (local dev, api tests, browser e2e); without it the api needs `GOOGLE_OAUTH_CLIENT_ID`, and production rejects the opt-in. Browser e2e never reaches Google either: its api uses the opt-in, and the e2e fixtures abort every request outside localhost and replace the Google sign-in script.
-- `GOOGLE_MAPS_API_KEY` (Places, Routes) exists only in `apps/api`. The web app gets only `NEXT_PUBLIC_GOOGLE_MAPS_KEY` (Maps JavaScript API, restricted by HTTP referrer).
-- Google Maps terms: store only `place_id` long-term; Google content (names, ratings, reviews, photos) is fetched for display, shown on a Google map, and never cached or used to compute our own scores. Trending and suggestion scores come from our own and open data.
-- Development costs nothing: dev keys live in a separate Google Cloud project with a daily quota cap, never the production key.
+- Map vendors are behind the `MAP_PROVIDER` port (`apps/api/src/providers/map`). Tests and CI use `FakeMapProvider` and never call VietMap; local dev uses it too until the VietMap adapter and its `MAP_PROVIDER` switch land (#11).
+- The fake Google ID token verifier runs only on the explicit opt-in `AUTH_FAKE_GOOGLE_VERIFIER=true` (local dev, api tests, browser e2e); without it the api needs `GOOGLE_OAUTH_CLIENT_ID`, and production rejects the opt-in. Browser e2e never reaches Google either: its api uses the opt-in, and the e2e fixtures abort every request outside localhost and replace the Google sign-in script. They also answer the VietMap style URL with a local empty style, so the map renders without calling VietMap.
+- `VIETMAP_API_KEY` (VietMap services key: search, place, route, matrix) exists only in `apps/api`. The web app gets only `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` (VietMap tilemap key: it can only render the map, and is restricted by HTTP referrer in the VietMap console).
+- VietMap data: its terms on storing and caching place data are not confirmed in writing yet, so store only the VietMap `ref_id` long-term until they are. Ratings and reviews are written by our own users (#25); trending and suggestion scores come from our own and open data. Never hide the map's attribution.
+- The person's position (browser geolocation on `/map`) stays in the browser: it is never sent to `apps/api` or written to storage.
+- Development costs nothing: dev uses its own VietMap keys inside the free allowance, with the tilemap key restricted to `localhost`, never the production keys.
 - Never commit `.env*` files other than `.env.example`.
 
 ## Conventions

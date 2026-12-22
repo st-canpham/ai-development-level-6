@@ -161,6 +161,7 @@ stateDiagram-v2
   failed --> ready: load event
   failed --> failed: error event
   ready --> ready: error event<br/>no alert
+  ready --> ready: load event
 ```
 
 | Status | `aria-busy` | `loadError` alert |
