@@ -1,8 +1,10 @@
 import type {
   PlaceAutocompleteQuery,
+  PlaceAutocompleteResponse,
   PlaceResponse,
   PlaceSuggestion,
 } from '@travel/shared';
+import { ENDPOINT } from '@config/endpoint';
 import { ApiService } from '@core/services/api.service';
 
 /**
@@ -17,13 +19,16 @@ export class PlaceService {
    * and `lng`; resolves to the `suggestions` of the answer. `signal` cancels
    * the request.
    */
-  autocomplete(
+  async autocomplete(
     query: PlaceAutocompleteQuery,
     signal?: AbortSignal,
   ): Promise<PlaceSuggestion[]> {
-    void query;
-    void signal;
-    throw new Error('not implemented');
+    const answer = await this.api.get<PlaceAutocompleteResponse>(
+      [ENDPOINT.places.autocomplete],
+      query,
+      { signal },
+    );
+    return answer.suggestions;
   }
 
   /**
@@ -31,8 +36,10 @@ export class PlaceService {
    * path. `signal` cancels the request.
    */
   getPlace(placeId: string, signal?: AbortSignal): Promise<PlaceResponse> {
-    void placeId;
-    void signal;
-    throw new Error('not implemented');
+    return this.api.get<PlaceResponse>(
+      [ENDPOINT.places.details, { placeId: encodeURIComponent(placeId) }],
+      {},
+      { signal },
+    );
   }
 }

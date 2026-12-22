@@ -15,6 +15,9 @@ export const VIETNAM_OVERVIEW_ZOOM = 5;
 /** Zoom of the map once it is centred on the person's position. */
 export const USER_LOCATION_ZOOM = 13;
 
+/** Zoom of the map once it has flown to a picked place. */
+export const PLACE_ZOOM = 16;
+
 /**
  * A position inside this box (edges included) is worth centring the map on.
  * A view default only, not a business rule: nothing in the api depends on it.
