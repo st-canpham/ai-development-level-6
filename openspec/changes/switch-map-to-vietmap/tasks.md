@@ -124,8 +124,28 @@ pnpm test:e2e   (whole suite; `pnpm test:e2e -- <file>` does not filter)
 - [x] 4.2 implementer, helpers: `vietmapStyleUrl`, `initialMapViewState`, `userMapViewState`, `nextMapLoadStatus`, `requestUserPosition`; verify `map.test.ts`, `map-load-status.test.ts` and `user-position.test.ts` are green.
 - [x] 4.3 implementer, map: `TravelMap.tsx` renders the react-maplibre `Map` (style from `vietmapStyleUrl`, first view from `initialMapViewState`, `onLoad` and `onError` feeding `nextMapLoadStatus`, `maplibre-gl/dist/maplibre-gl.css` imported, attribution control left on), `aria-busy` and the `loadError` alert follow the status table of the design; on mount it calls `requestUserPosition(navigator.geolocation)` once, keeps the answer in component state only, and when `userMapViewState` gives a view it calls `jumpTo` on the map and renders a react-maplibre `Marker` (anchor `center`, `role="img"`, `aria-label` from `map.userLocation`); remove `googleMapsKey` from `environment.ts`; `apps/web/.env.example` documents `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` (tilemap key, referrer allowlist) in place of the Google key. Verify `pnpm --filter @travel/web build`, `pnpm --filter @travel/web test` and `pnpm test:e2e` are green.
 - [x] 4.4 implementer, api: `VIETMAP_API_KEY` replaces `GOOGLE_MAPS_API_KEY` in `src/config/env.schema.ts` and `.env.example` (services key, server side only); comments in `src/providers/map/map-provider.interface.ts` and `map-provider.module.ts`, the `description` of `apps/api/package.json` and the comment in `packages/db/src/schema.ts` no longer name Google Maps. Verify `pnpm --filter @travel/api test` is green.
-- [ ] 4.5 Main session, docs and agent rules (subagents may not edit `.claude/`): `CLAUDE.md` (Layout, Boundaries: VietMap keys by side, the `ref_id` rule replacing the Google Maps terms rule, development cost line), `.claude/rules/web.md`, `.claude/rules/api.md`, the `frontend` skill (`SKILL.md`, `references/ui-styling.md` map styles, `references/routing-layout.md` map component), `README.md` (stack table, layout, key setup, env table), `docs/product/phase-1.md` (#11 row and diagram node, #41 added, map vendor paragraph, own reviews from #25, VietMap questions in place of the Google spike). Verify `pnpm format` leaves no diff and that searching the repo for `GOOGLE_MAPS`, `react-google-maps`, `Google Maps` and `Google map` finds only `.github/workflows/claude-review.yml`, `openspec/changes/` the archived auth change, and two sentences in `docs/product/phase-1.md` (travellers using Google Maps today, and why Google Maps Platform is not used).
-- [ ] 4.6 Commit each step (`feat(map): ...`, `docs(map): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+- [x] 4.5 Main session, docs and agent rules (subagents may not edit `.claude/`): `CLAUDE.md` (Layout, Boundaries: VietMap keys by side, the `ref_id` rule replacing the Google Maps terms rule, development cost line), `.claude/rules/web.md`, `.claude/rules/api.md`, the `frontend` skill (`SKILL.md`, `references/ui-styling.md` map styles, `references/routing-layout.md` map component), `README.md` (stack table, layout, key setup, env table), `docs/product/phase-1.md` (#11 row and diagram node, #41 added, map vendor paragraph, own reviews from #25, VietMap questions in place of the Google spike). Verify `pnpm format` leaves no diff and that searching the repo for `GOOGLE_MAPS`, `react-google-maps`, `Google Maps` and `Google map` finds only `.github/workflows/claude-review.yml`, `openspec/changes/` (this change and the archived auth change), the REQ-41-4 tests in `apps/api/src/config/env.schema.test.ts`, and two sentences in `docs/product/phase-1.md` (travellers using Google Maps today, and why Google Maps Platform is not used).
+- [x] 4.6 Commit each step (`feat(map): ...`, `docs(map): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+
+## 4b. REQ-41-3 correction (found by a check with a made-up key)
+
+VietMap answers `200` for the style with any key and `401` only for tiles, and MapLibre fires `load` after failed tiles, so the first version showed an empty map with no alert. Decision of the repo owner (2026-12-22): the alert stays once an error came before the first load.
+
+- [x] 4b.1 Main session: update REQ-41-3 in the delta spec (tile failures, alert stays after `load`), the proposal and the design (context, decision row, flows, state diagram, risks); verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-3 keeps the load alert after failed tiles`).
+- [ ] 4b.2 test-writer: in `map-load-status.test.ts` the transition `failed` + `load` gives `failed`; in `map.spec.ts` the failure test of the map flow uses a style with one vector source whose tiles answer `401` and asserts the alert is shown and still there after the tile requests ended. Verify both fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
+- [ ] 4b.3 implementer: `nextMapLoadStatus` keeps `failed` on `load`; verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green; commit source only.
+
+Red summary of 4b.2 (vitest):
+
+```
+(pasted by the test-writer)
+```
+
+Red summary of 4b.2 (Playwright):
+
+```
+(pasted by the test-writer)
+```
 
 ## 5. Review and gates
 

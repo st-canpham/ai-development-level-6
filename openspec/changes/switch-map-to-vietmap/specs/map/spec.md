@@ -67,23 +67,34 @@ IF the web app has no VietMap tilemap key (empty, or only whitespace), THEN the 
 
 ### Requirement: REQ-41-3 Notice when the map cannot load
 
-IF the request for the VietMap style gets an HTTP status other than `200` or gets no answer, THEN the system SHALL show the alert `Không tải được bản đồ. Vui lòng thử lại.` in Vietnamese or `The map could not be loaded. Please try again.` in English.
+IF a request for the VietMap style or for a map tile fails (an HTTP status other than `200`, or no answer) before the map has finished its first load, THEN the system SHALL show the alert `Không tải được bản đồ. Vui lòng thử lại.` in Vietnamese or `The map could not be loaded. Please try again.` in English, and keep it shown after the map finishes loading.
 
 #### Scenario: Wrong key
 
-- **WHEN** the style request answers `401` with an empty body
+- **WHEN** the style request answers `200` (VietMap serves the style for any key) and every map tile request answers `401` with an empty body
 - **THEN** the page shows the alert `Không tải được bản đồ. Vui lòng thử lại.`
 - **AND** the region named `Bản đồ` has `aria-busy` `false`
 
+#### Scenario: Alert stays after the first load
+
+- **WHEN** a map tile request answers `401` while the map is loading and the map then finishes its first load
+- **THEN** the alert `Không tải được bản đồ. Vui lòng thử lại.` is still shown and the region named `Bản đồ` has `aria-busy` `false`
+
 #### Scenario: Quota used up
 
-- **WHEN** the style request answers `423` with a plain-text body
+- **WHEN** every map tile request answers `423` with a plain-text body
 - **THEN** the page shows the alert `Không tải được bản đồ. Vui lòng thử lại.`
 
 #### Scenario: Too many requests
 
-- **WHEN** the style request answers `429`
+- **WHEN** every map tile request answers `429`
 - **THEN** the page shows the alert `Không tải được bản đồ. Vui lòng thử lại.`
+
+#### Scenario: Style cannot be fetched
+
+- **WHEN** the style request answers `500`
+- **THEN** the page shows the alert `Không tải được bản đồ. Vui lòng thử lại.`
+- **AND** the region named `Bản đồ` has `aria-busy` `false`
 
 #### Scenario: No network
 
@@ -92,13 +103,8 @@ IF the request for the VietMap style gets an HTTP status other than `200` or get
 
 #### Scenario: Error after the map is ready raises no alert
 
-- **WHEN** the map is ready (`aria-busy` `false`) and a later map tile request answers `500`
+- **WHEN** the map is ready (`aria-busy` `false`, no alert) and a later map tile request answers `500`
 - **THEN** the alert is not shown and `aria-busy` stays `false`
-
-#### Scenario: Map that finishes loading after an early error clears the alert
-
-- **WHEN** a map tile request answers `500` while the map is loading and the map then finishes its first load
-- **THEN** the alert is removed and the region named `Bản đồ` has `aria-busy` `false`
 
 ### Requirement: REQ-41-4 VietMap services key of the api
 

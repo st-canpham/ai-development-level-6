@@ -11,7 +11,7 @@ Spec tier: **Full** (7 requirements, new dependencies `maplibre-gl` and `@vis.gl
 - The position stays in the browser: it is sent in no request to the api and written to no storage.
 - The map sits in a region named "Bản đồ" (`Map` in English) that reports `aria-busy` `true` while the map loads and `false` after.
 - Missing tilemap key: the `missingKey` notice now names `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY`, and no request goes to `maps.vietmap.vn`.
-- Style load failure (wrong key `401`, quota `423`, rate limit `429`, no network): the existing `loadError` notice. A failure after the map is ready does not raise the notice.
+- Map load failure (map tiles refused for a wrong key `401`, used-up quota `423` or rate limit `429`, style not fetched, no network): the existing `loadError` notice, which stays until the page is reloaded. A failure after the map is ready does not raise the notice.
 - **BREAKING (local env files)**: the web reads `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in place of `NEXT_PUBLIC_GOOGLE_MAPS_KEY`; the api reads `VIETMAP_API_KEY` in place of `GOOGLE_MAPS_API_KEY` (still optional, still read by nothing until PBI-11). Developers rename the values in their own env files.
 - Browser e2e builds the web with a fake tilemap key; the e2e fixtures answer the VietMap style URL with a local empty style and keep aborting every other request outside localhost.
 - Docs and agent rules name VietMap: `CLAUDE.md`, `.claude/rules/web.md`, `.claude/rules/api.md`, the `frontend` skill, `README.md`, `docs/product/phase-1.md`. The Google Maps terms rule ("store only `place_id`") is replaced by: until VietMap confirms its terms in writing, store only the VietMap `ref_id` long-term; ratings, reviews and scores come from our own and open data.

@@ -7,6 +7,7 @@ See proposal.md (Why). What exists today and shapes the design:
 - Web unit tests (vitest) run without a DOM: only pure modules are unit-tested (`*.test.ts`), components are covered by browser e2e.
 - `apps/api` declares `GOOGLE_MAPS_API_KEY` as an optional string that nothing reads; `MAP_PROVIDER` is always `FakeMapProvider`.
 - VietMap has two keys: a tilemap key for the browser (referrer allowlist in its console; a Map API called with it answers `423`) and a services key for the backend. Its docs state that MapLibre and Mapbox GL accept its `style.json` URLs. Error codes: `401` wrong or missing key (empty body), `423` quota used up or API not enabled (plain text), `429` too many requests. Tiles are billed (1 transaction per 25 tiles).
+- Checked against VietMap on 2026-12-22 with a made-up key: `style.json` answers `200` for any key, and with no key at all (spec version 8, one vector source `openmaptiles` whose tiles carry the key, 187 layers); only the tile requests answer `401`, with an empty body and no CORS header, so the browser reports them as network errors. MapLibre still fires `load` after all tiles failed.
 - The browser Geolocation API works only on HTTPS or `localhost`, asks the person for permission, and counts its `timeout` from the moment permission is given.
 - This capability has no HTTP endpoint or domain rule: the requirements describe what the web client requests and shows, and the pure parts (style URL, views, Vietnam box, load status, position request) stay unit-testable.
 
@@ -40,7 +41,7 @@ See proposal.md (Why). What exists today and shapes the design:
 | No position | Quiet: overview, no marker, no alert | An alert (a denied permission is the person's choice, not an error) |
 | Position marker | react-maplibre `Marker` with our own element named from `map.userLocation` | MapLibre `GeolocateControl` (adds a button and tracking nobody asked for, its dot has no name we control) |
 | Privacy | Position kept in component state only | Sending it to the api or keeping it in `localStorage` (no feature needs it) |
-| Load failure | Any map `error` event before the first `load` event | Fetching `style.json` ourselves first (second billed request); reading status codes from MapLibre errors (their shape is not a contract) |
+| Load failure | Any map `error` event before the first `load` event; the alert then stays, also after `load` | Clearing the alert on `load` (first version: a wrong key gave an empty map with no alert, because `load` fires after failed tiles); clearing it when a later tile loads (needs a tile-loaded signal not yet checked with a real key); fetching a tile ourselves first (second billed request); reading status codes from MapLibre errors (their shape is not a contract) |
 | Load status | Pure function `nextMapLoadStatus(status, event)` | State logic inside the component (web unit tests have no DOM) |
 | Env names | `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY`, `VIETMAP_API_KEY` | Vendor-neutral `MAP_KEY` (hides that the two keys have different exposure rules) |
 | API key rename | In this change | Leaving `GOOGLE_MAPS_API_KEY` until PBI-11 (docs and code would disagree for one PR) |
@@ -102,14 +103,16 @@ sequenceDiagram
   W->>M: style URL, Vietnam overview
   W->>G: getCurrentPosition once
   M->>V: GET style.json?apikey=key
-  alt 200
-    V-->>M: style
+  V-->>M: style 200 for any key
+  M->>V: GET tiles with apikey
+  alt tiles 200
+    V-->>M: tiles
     M-->>W: load event
     Note over W: status ready<br/>aria-busy false
-  else 401, 423, 429 or no answer
+  else tiles 401, 423, 429 or no answer
     V-->>M: error
-    M-->>W: error event
-    Note over W: status failed<br/>loadError alert
+    M-->>W: error events, then load
+    Note over W: status failed, stays<br/>loadError alert
   end
   G-->>U: permission prompt
   alt allowed, inside Vietnam box
@@ -130,11 +133,13 @@ flowchart TD
   K -- "empty" --> N["missingKey notice<br/>0 requests, no prompt"]
   K -- "not empty" --> R["GET style.json<br/>apikey = encoded key"]
   R --> S{"Style answer"}
-  S -- "200" --> RD["map ready<br/>aria-busy false"]
-  S -- "401 wrong key" --> F["loadError alert"]
-  S -- "423 quota or key type" --> F
-  S -- "429 rate limit" --> F
-  S -- "no answer" --> F
+  S -- "not 200 or no answer" --> F["loadError alert<br/>stays until reload"]
+  S -- "200 for any key" --> T{"Tile answers<br/>before first load"}
+  T -- "all 200" --> RD["map ready<br/>aria-busy false"]
+  T -- "401 wrong key" --> F
+  T -- "423 quota or key type" --> F
+  T -- "429 rate limit" --> F
+  T -- "no answer" --> F
 ```
 
 ### 3. Which view the map takes (REQ-41-5, REQ-41-6)
@@ -158,7 +163,7 @@ stateDiagram-v2
   [*] --> loading
   loading --> ready: load event
   loading --> failed: error event
-  failed --> ready: load event
+  failed --> failed: load event<br/>alert stays
   failed --> failed: error event
   ready --> ready: error event<br/>no alert
   ready --> ready: load event
@@ -233,7 +238,7 @@ flowchart LR
 | --- | --- | --- |
 | REQ-41-1 | `vietmapStyleUrl` (key, encoding, trim), `initialMapViewState` | Happy path: exact style URL requested, region `Bản đồ` reaches `aria-busy` `false`, no load alert |
 | REQ-41-2 | `vietmapStyleUrl` returns `null` for `''` and 3 spaces (the notice texts are part of the stub's UI contract) | None (one e2e build, with a key); manual check in the review group |
-| REQ-41-3 | `nextMapLoadStatus` for all 6 transitions | Failure: style answers `401`, the load alert shows |
+| REQ-41-3 | `nextMapLoadStatus` for all 6 transitions | Failure: style `200` with one vector source whose tiles answer `401`, the load alert shows and is still there after the tile requests ended |
 | REQ-41-4 | `env.schema.test.ts` in apps/api (set, unset, `123`, old Google name) | None (no UI) |
 | REQ-41-5 | `userMapViewState` (Ha Noi, box edges), `requestUserPosition` (one call, options, success) | Happy path: position `21.0285`, `105.8542` allowed, marker `Vị trí của bạn` at most 4 px from the region centre |
 | REQ-41-6 | `userMapViewState` returns `null` (Bangkok, Singapore, 4 points just outside), `requestUserPosition` returns `null` (no API, denied, unavailable, timeout) | Failure: permission not given, map ready, no marker, no alert |
@@ -245,7 +250,7 @@ flowchart LR
 | --- | --- | --- |
 | Web build env in `playwright.config.ts` | `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY: 'e2e-tilemap-key'` (the Google line is removed) | Main session (subagents may not edit this file) |
 | Style route in `test/e2e/support/fixtures.ts` | `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key` answers `200` with `{ "version": 8, "sources": {}, "layers": [] }` | test-writer |
-| Style failure case | The spec overrides the route with `page.route` to answer `401` with an empty body | test-writer |
+| Map failure case | The spec overrides the style route with a style that has one vector source and one layer, and answers its tile URLs with `401` and an empty body | test-writer |
 | Position allowed | `test.use({ geolocation: { latitude: 21.0285, longitude: 105.8542 }, permissions: ['geolocation'] })` in one `describe` | test-writer |
 | Position not given | Default context (no `geolocation` permission) | test-writer |
 | Every other host | Still aborted with `blockedbyclient` | unchanged |
@@ -256,7 +261,7 @@ flowchart LR
 - **Overview first, then jump.** The permission prompt can stay open for any length of time, and a returning person who already allowed it gets the position in well under a second, so the map never waits for it. The jump happens once: there is no tracking, and no later position can move the map again.
 - **The box is a view default, not a business rule.** It only decides whether a position is worth centring on a map of Vietnam. It includes parts of neighbouring countries near the border and leaves out points east of longitude `110.0`; both cases only change which view opens. If a later feature needs "inside Vietnam" as a rule the api enforces, that rule goes to `packages/core`.
 - **Quiet when there is no position.** The overview is a complete, usable map, so a denied permission needs no message; the browser already shows its own blocked-permission icon.
-- **Error before first load means failed.** A rejected style request never produces a `load` event, so `failed` stays. A tile or glyph error while loading may show the alert until the map finishes (`failed` to `ready`). Errors after `ready` are ignored so one missing tile does not cover a usable map with an alert.
+- **Error before first load means failed, and failed stays.** VietMap serves the style to any key and refuses only the tiles, and MapLibre fires `load` even when every tile failed, so `load` cannot clear the alert: with a wrong key or a used-up quota the person would see an empty map and no message. The price is that one tile lost to a weak network during the first load keeps the alert on a usable map until a reload. Errors after `ready` are ignored so one missing tile does not cover a usable map with an alert.
 - **`aria-busy` on our own region, a named marker.** They give e2e and assistive technology observables ("the map finished loading", "this is where you are") that do not depend on the library's canvas.
 - **Requirements at the web level.** The project context asks for API-level requirements so mobile can reuse them; a base map and the device position have no API behavior, and a mobile app will use a native map SDK and its own location permission. REQ-41-4 is the only server-side requirement.
 - **`VIETMAP_API_KEY` stays optional.** Nothing reads it in this change; PBI-11 (REQ-11-6) adds the rule that `MAP_PROVIDER=vietmap` needs it.
@@ -272,6 +277,9 @@ flowchart LR
 | The tile server sees which tiles the browser loads, so VietMap can infer the area a person looks at | Inherent to any hosted map; the coordinates themselves go to no server of ours (REQ-41-7) |
 | The marker centre check in e2e is off by a few pixels (sub-pixel layout, marker anchor) | The spec allows 4 px; the marker uses the `center` anchor |
 | `maplibre-gl` touches `window` during server rendering | `TravelMap` is a client component and the library creates the map in an effect; `pnpm build` and e2e (production build) prove it; if the import fails on the server, load the map with `next/dynamic` and `ssr: false` |
+| One failed tile during the first load keeps the alert on a map that otherwise works | Accepted: the message asks to try again and a reload clears it; a later change can clear the alert when a tile loads, once that signal is checked with a real key |
+| MapLibre 6 cannot find its worker file inside the Next bundle (`Worker failed to load`) | `TravelMap` passes `workerUrl`, a URL the bundler emits for `maplibre-gl/dist/maplibre-gl-worker.mjs` (same origin); covered by the e2e happy paths |
+| MapLibre names its canvas `region` `Map` in every language, so in English two nested regions are called `Map` | Accepted for now (Vietnamese is the default locale); a follow-up can pass the map a localized canvas title |
 | The tilemap key is public | Referrer allowlist and per-IP rate limit in the VietMap console; the key cannot call Map APIs (`423`) |
 | Map controls look broken without the library CSS | `maplibre-gl/dist/maplibre-gl.css` is imported in `TravelMap`; seen in the manual check |
 | Old env names are silently ignored after the merge | The `missingKey` notice names the new variable; README and the PR description list the rename |
