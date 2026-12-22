@@ -63,6 +63,14 @@ const STREET_ADDRESS_ANSWER = {
   lng: 106.67590269100003,
 };
 
+const WARD_ONLY_ANSWER = {
+  display: 'Phường Hải Châu,Thành Phố Đà Nẵng',
+  name: '',
+  address: '',
+  lat: 16.0611,
+  lng: 108.2272,
+};
+
 type FetchInput = Parameters<typeof fetch>[0];
 type FetchInit = Parameters<typeof fetch>[1];
 
@@ -375,6 +383,20 @@ describe('REQ-11-7 VietmapMapProvider.getPlace request and mapping', () => {
       name: '197 Đường Trần Phú',
       address: '197 Đường Trần Phú,Phường Chợ Quán,Thành Phố Hồ Chí Minh',
       location: { lat: 10.759222947000069, lng: 106.67590269100003 },
+    });
+  });
+
+  it('REQ-11-7: a place with neither a name nor a street address ("" and "") is named by its display text', async () => {
+    const provider = new VietmapMapProvider(
+      KEY,
+      answering(() => json(WARD_ONLY_ANSWER)),
+    );
+
+    await expect(provider.getPlace('auto:ward-hai-chau')).resolves.toEqual({
+      placeId: 'auto:ward-hai-chau',
+      name: 'Phường Hải Châu,Thành Phố Đà Nẵng',
+      address: 'Phường Hải Châu,Thành Phố Đà Nẵng',
+      location: { lat: 16.0611, lng: 108.2272 },
     });
   });
 

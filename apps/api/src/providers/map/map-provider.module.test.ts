@@ -94,6 +94,7 @@ describe('REQ-11-6 createMapProvider', () => {
   it.each([
     ['unset', undefined],
     ['""', ''],
+    ['"   " (3 spaces)', '   '],
   ])(
     'REQ-11-6: `vietmap` with VIETMAP_API_KEY %s gives no provider: an error naming VIETMAP_API_KEY',
     (_label, vietmapApiKey) => {

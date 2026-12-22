@@ -439,6 +439,8 @@ describe('validateEnv', () => {
     it.each([
       ['unset', {}],
       ['""', { VIETMAP_API_KEY: '' }],
+      ['"   " (3 spaces)', { VIETMAP_API_KEY: '   ' }],
+      ['" " (1 space)', { VIETMAP_API_KEY: ' ' }],
     ])(
       'REQ-11-6: refuses MAP_PROVIDER=vietmap with VIETMAP_API_KEY %s and names VIETMAP_API_KEY',
       (_label, key) => {

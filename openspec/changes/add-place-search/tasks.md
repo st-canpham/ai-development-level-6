@@ -130,13 +130,47 @@ The 13 passed are the existing auth.spec.ts (8) and map.spec.ts (5) tests.
 ## 4b. Review corrections (spec first, then red, then green)
 
 - [x] 4b.1 Spec: REQ-11-6 whitespace key, REQ-11-7 place with neither name nor street address; the picked-place rule moves to the change `keep-picked-place-in-view`; commit (`docs(places): keep the position out of place search and record the picked-place rule`).
-- [ ] 4b.2 Red tests (test-writer, test files only): browser e2e in `place-search.spec.ts` citing REQ-41-7 (position granted in Ha Noi `21.0285, 105.8542`, then typing "cầu": the `/places/autocomplete` request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.0285` or `105.8542`; after picking "Cầu Rồng" and typing "bảo tàng" the request carries `lat` `16.0611` and `lng` `108.2272`; after a drag of the map without a position the request carries a centre other than `16`, `106`); `env.schema.test.ts` for the 3-space key; `vietmap-map.provider.test.ts` for the place with neither name nor address. Paste the red summaries below and commit (`test(places): REQ-41-5, REQ-41-7 and adapter corrections failing tests`).
+- [x] 4b.2 Red tests (test-writer, test files only): browser e2e in `place-search.spec.ts` citing REQ-41-7 (position granted in Ha Noi `21.0285, 105.8542`, then typing "cầu": the `/places/autocomplete` request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.0285` or `105.8542`; after picking "Cầu Rồng" and typing "bảo tàng" the request carries `lat` `16.0611` and `lng` `108.2272`; after a drag of the map without a position the request carries a centre other than `16`, `106`); `env.schema.test.ts` for the 3-space key; `vietmap-map.provider.test.ts` for the place with neither name nor address. Paste the red summaries below and commit (`test(places): REQ-41-5, REQ-41-7 and adapter corrections failing tests`).
 - [ ] 4b.3 Green (implementer, source only): `TravelMap` reports its centre only for moves made by the person, `MapExplorer` sends the picked place, that centre or the overview centre; the env rule trims the key; the adapter falls back to `display`; README and code comments about the position stay true. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
 
 Red summary (4b.2):
 
 ```
-(pasted by the test-writer)
+vitest (pnpm --filter @travel/api exec vitest run src/config/env.schema.test.ts src/providers/map)
+ Test Files  3 failed | 1 passed (4)
+      Tests  4 failed | 130 passed (134)
+
+ FAIL src/config/env.schema.test.ts > validateEnv > REQ-11-6 map provider selection
+  x REQ-11-6: refuses MAP_PROVIDER=vietmap with VIETMAP_API_KEY "   " (3 spaces) and names VIETMAP_API_KEY
+  x REQ-11-6: refuses MAP_PROVIDER=vietmap with VIETMAP_API_KEY " " (1 space) and names VIETMAP_API_KEY
+    AssertionError: expected 'no error' to match /^Invalid environment variables: /   (env.schema.test.ts:453)
+ FAIL src/providers/map/map-provider.module.test.ts > REQ-11-6 createMapProvider
+  x REQ-11-6: `vietmap` with VIETMAP_API_KEY "   " (3 spaces) gives no provider: an error naming VIETMAP_API_KEY
+    AssertionError: expected [Function] to throw an error   (map-provider.module.test.ts:105)
+ FAIL src/providers/map/vietmap-map.provider.test.ts > REQ-11-7 VietmapMapProvider.getPlace request and mapping
+  x REQ-11-7: a place with neither a name nor a street address ("" and "") is named by its display text
+    AssertionError: expected { placeId: 'auto:ward-hai-chau', ...(3) } to deeply equal { ... }
+    -   "name": "Phường Hải Châu,Thành Phố Đà Nẵng",
+    +   "name": "",                                   (vietmap-map.provider.test.ts:395)
+
+Playwright (pnpm test:e2e): 3 failed, 16 passed (1.2m); test/e2e/place-search.spec.ts
+  x REQ-41-7: with the map moved to 21.0285, 105.8542, typing "cầu" searches near 16, 106 and 0 api requests hold the position
+    Error: expect(received).toEqual(expected) // deep equality   (place-search.spec.ts:348)
+    -   "lat": 16,        +   "lat": 21.0285,
+    -   "lng": 106,       +   "lng": 105.8542,
+  x REQ-41-7: after picking "Cầu Rồng", typing "bảo tàng" searches near the picked place, 16.0611, 108.2272
+    Error: expect(received).toEqual(expected) // deep equality   (place-search.spec.ts:384)
+    -   "lat": 16.0611,   +   "lat": 16,
+    -   "lng": 108.2272,  +   "lng": 106,
+    Red today: the text is typed as soon as the place is shown, and the page
+    learns a new centre only when the camera flight ends, so the search still
+    carries the overview centre.
+  x REQ-41-5 (change keep-picked-place-in-view, its task 3.1): see that change.
+
+Green by design (guards a rule that already holds):
+  ok REQ-41-7: without a position, after the person drags the map, typing "cầu" searches near the new map centre, not 16, 106
+The 16 passed are this one, the 2 older tests of place-search.spec.ts, the 5 of
+map.spec.ts and the 8 of auth.spec.ts.
 ```
 
 ## 5. Review and gates
