@@ -6,7 +6,7 @@ Spec tier: **Full** (7 requirements, new dependencies `maplibre-gl` and `@vis.gl
 
 ## What Changes
 
-- Web `/map` shows the VietMap vector map (style `tm`), loaded from `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=<tilemap key>`. It opens on the whole of Vietnam (latitude `16.0`, longitude `106.0`, zoom `5`) in place of Da Nang.
+- Web `/map` shows the VietMap street map as raster tiles, loaded through the style `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=<tilemap key>` (MapLibre cannot read the tiles of VietMap's vector styles, see the design). It opens on the whole of Vietnam (latitude `16.0`, longitude `106.0`, zoom `5`) in place of Da Nang.
 - The map goes to the person's own position by default: when `/map` opens, the browser asks for the position permission once. With a position inside Vietnam (latitude `8.0` to `23.5`, longitude `102.0` to `110.0`) the map jumps to it at zoom `13` and shows a marker named "Vị trí của bạn" (`Your location` in English). Denied, unavailable, later than 10000 ms, unsupported or outside Vietnam: the map stays on the whole of Vietnam, with no marker and no alert.
 - The position stays in the browser: it is sent in no request to the api and written to no storage.
 - The map sits in a region named "Bản đồ" (`Map` in English) that reports `aria-busy` `true` while the map loads and `false` after.

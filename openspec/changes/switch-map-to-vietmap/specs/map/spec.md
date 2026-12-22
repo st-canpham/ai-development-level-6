@@ -10,12 +10,12 @@ The Vietnam overview is the view at latitude `16.0`, longitude `106.0`, zoom `5`
 
 ### Requirement: REQ-41-1 VietMap map on the map page
 
-WHEN a person opens `/map` and the web app has a VietMap tilemap key, the system SHALL show a map that loads its style from `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=<tilemap key>` and opens on the Vietnam overview (latitude `16.0`, longitude `106.0`, zoom `5`).
+WHEN a person opens `/map` and the web app has a VietMap tilemap key, the system SHALL show a map that loads its style from `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=<tilemap key>` and opens on the Vietnam overview (latitude `16.0`, longitude `106.0`, zoom `5`).
 
 #### Scenario: Style is requested with the tilemap key
 
 - **WHEN** the tilemap key is `tm-key-123` and a person opens `/map`
-- **THEN** the browser requests `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123`
+- **THEN** the browser requests `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123`
 
 #### Scenario: Map is ready after the style loads
 
@@ -31,12 +31,12 @@ WHEN a person opens `/map` and the web app has a VietMap tilemap key, the system
 #### Scenario: Key is encoded in the style URL
 
 - **WHEN** the tilemap key is `a b&c=d`
-- **THEN** the style URL is `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=a%20b%26c%3Dd`
+- **THEN** the style URL is `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=a%20b%26c%3Dd`
 
 #### Scenario: Spaces around the key are dropped
 
 - **WHEN** the tilemap key is `  tm-key-123  ` (2 spaces on each side)
-- **THEN** the style URL is `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123`
+- **THEN** the style URL is `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123`
 
 #### Scenario: Map opens on the Vietnam overview
 
@@ -71,7 +71,7 @@ IF a request for the VietMap style or for a map tile fails (an HTTP status other
 
 #### Scenario: Wrong key
 
-- **WHEN** the style request answers `200` (VietMap serves the style for any key) and every map tile request answers `401` with an empty body
+- **WHEN** the style request answers `401` with an empty body
 - **THEN** the page shows the alert `Không tải được bản đồ. Vui lòng thử lại.`
 - **AND** the region named `Bản đồ` has `aria-busy` `false`
 

@@ -7,7 +7,8 @@ See proposal.md (Why). What exists today and shapes the design:
 - Web unit tests (vitest) run without a DOM: only pure modules are unit-tested (`*.test.ts`), components are covered by browser e2e.
 - `apps/api` declares `GOOGLE_MAPS_API_KEY` as an optional string that nothing reads; `MAP_PROVIDER` is always `FakeMapProvider`.
 - VietMap has two keys: a tilemap key for the browser (referrer allowlist in its console; a Map API called with it answers `423`) and a services key for the backend. Its docs state that MapLibre and Mapbox GL accept its `style.json` URLs. Error codes: `401` wrong or missing key (empty body), `423` quota used up or API not enabled (plain text), `429` too many requests. Tiles are billed (1 transaction per 25 tiles).
-- Checked against VietMap on 2026-12-22 with a made-up key: `style.json` answers `200` for any key, and with no key at all (spec version 8, one vector source `openmaptiles` whose tiles carry the key, 187 layers); only the tile requests answer `401`, with an empty body and no CORS header, so the browser reports them as network errors. MapLibre still fires `load` after all tiles failed.
+- Checked against VietMap on 2026-12-22 with a made-up key: the vector `tm` `style.json` answers `200` for any key, and with no key at all (spec version 8, one vector source `openmaptiles` whose tiles carry the key, 187 layers); only the tile requests answer `401`, with an empty body and no CORS header, so the browser reports them as network errors. MapLibre still fires `load` after all tiles failed.
+- Checked on 2026-12-22 with the repo owner's tilemap key: the tiles of every VietMap vector style (`maps/styles/tm`, `maps/styles/lm`, `api/maps/light`, `mt/tm`) answer `200` but are not Mapbox Vector Tiles (not gzip either), and MapLibre 6.20 reports `Unable to parse the tile` for each one. The raster style `api/maps/raster/styles.json` (one raster source, PNG tiles `tm/{z}/{x}/{y}@2x.png`, tile size 256, attribution `Vietmap@copyright`) renders in MapLibre. Unlike the vector styles it answers `401` with an empty body for a wrong or missing key. A services key in place of the tilemap key gives `423` `Your request is limited` on every tile.
 - The browser Geolocation API works only on HTTPS or `localhost`, asks the person for permission, and counts its `timeout` from the moment permission is given.
 - This capability has no HTTP endpoint or domain rule: the requirements describe what the web client requests and shows, and the pure parts (style URL, views, Vietnam box, load status, position request) stay unit-testable.
 
@@ -29,8 +30,8 @@ See proposal.md (Why). What exists today and shapes the design:
 
 | Topic | Choice | Rejected |
 | --- | --- | --- |
-| Map library | `maplibre-gl` `^6.20.0` + `@vis.gl/react-maplibre` `^8.1.3` | `@vietmap/vietmap-gl-js` (vendor fork, last stable release 6.0.1 in 2025-08); `react-map-gl` (same components, adds a `mapbox-gl` peer); Leaflet with raster tiles (no vector style, more tile requests) |
-| Style | `tm` (default street, vector) | `lm`, `dm`, `hm`, raster satellite (no need yet) |
+| Map library | `maplibre-gl` `^6.20.0` + `@vis.gl/react-maplibre` `^8.1.3` | `@vietmap/vietmap-gl-js` (vendor fork, last stable release 6.0.1 in 2025-08, its package has no `main` entry and depends on `express`; not run); `react-map-gl` (same components, adds a `mapbox-gl` peer); Leaflet (enough for raster tiles, but MapLibre keeps the markers and later route lines and goes back to a vector style by changing one URL) |
+| Style | VietMap raster street map, style `api/maps/raster/styles.json` | The vector styles `maps/styles/tm`, `maps/styles/lm`, `api/maps/light` and `mt/tm` (MapLibre cannot parse their tiles, seen with a real key); dark, hybrid and satellite (no need yet) |
 | Key in the URL | Trimmed, then `encodeURIComponent` | Raw value (a key with `&` or a space breaks the query) |
 | First view | Vietnam overview: `16.0`, `106.0`, zoom `5` | Da Nang at zoom 13 (today; a guess that is wrong for most people) |
 | Position source | Browser Geolocation API, asked once when `/map` opens | Only on a button press (the position is then not the default); IP lookup (city-level, wrong on mobile data and VPN, needs a new service) |
@@ -103,13 +104,13 @@ sequenceDiagram
   W->>M: style URL, Vietnam overview
   W->>G: getCurrentPosition once
   M->>V: GET style.json?apikey=key
-  V-->>M: style 200 for any key
+  V-->>M: style 200, one raster source
   M->>V: GET tiles with apikey
   alt tiles 200
     V-->>M: tiles
     M-->>W: load event
     Note over W: status ready<br/>aria-busy false
-  else tiles 401, 423, 429 or no answer
+  else style or tiles 401, 423, 429, no answer
     V-->>M: error
     M-->>W: error events, then load
     Note over W: status failed, stays<br/>loadError alert
@@ -133,10 +134,10 @@ flowchart TD
   K -- "empty" --> N["missingKey notice<br/>0 requests, no prompt"]
   K -- "not empty" --> R["GET style.json<br/>apikey = encoded key"]
   R --> S{"Style answer"}
-  S -- "not 200 or no answer" --> F["loadError alert<br/>stays until reload"]
-  S -- "200 for any key" --> T{"Tile answers<br/>before first load"}
+  S -- "401 wrong key<br/>other status, no answer" --> F["loadError alert<br/>stays until reload"]
+  S -- "200" --> T{"Tile answers<br/>before first load"}
   T -- "all 200" --> RD["map ready<br/>aria-busy false"]
-  T -- "401 wrong key" --> F
+  T -- "401" --> F
   T -- "423 quota or key type" --> F
   T -- "429 rate limit" --> F
   T -- "no answer" --> F
@@ -238,7 +239,7 @@ flowchart LR
 | --- | --- | --- |
 | REQ-41-1 | `vietmapStyleUrl` (key, encoding, trim), `initialMapViewState` | Happy path: exact style URL requested, region `Bản đồ` reaches `aria-busy` `false`, no load alert |
 | REQ-41-2 | `vietmapStyleUrl` returns `null` for `''` and 3 spaces (the notice texts are part of the stub's UI contract) | None (one e2e build, with a key); manual check in the review group |
-| REQ-41-3 | `nextMapLoadStatus` for all 6 transitions | Failure: style `200` with one vector source whose tiles answer `401`, the load alert shows and is still there after the tile requests ended |
+| REQ-41-3 | `nextMapLoadStatus` for all 6 transitions | Failures: the style answers `401`, the load alert shows; the style answers `200` with one raster source whose tiles answer `401`, the load alert shows and is still there after the tile requests ended |
 | REQ-41-4 | `env.schema.test.ts` in apps/api (set, unset, `123`, old Google name) | None (no UI) |
 | REQ-41-5 | `userMapViewState` (Ha Noi, box edges), `requestUserPosition` (one call, options, success) | Happy path: position `21.0285`, `105.8542` allowed, marker `Vị trí của bạn` at most 4 px from the region centre |
 | REQ-41-6 | `userMapViewState` returns `null` (Bangkok, Singapore, 4 points just outside), `requestUserPosition` returns `null` (no API, denied, unavailable, timeout) | Failure: permission not given, map ready, no marker, no alert |
@@ -249,8 +250,8 @@ flowchart LR
 | Piece | Value | Edited by |
 | --- | --- | --- |
 | Web build env in `playwright.config.ts` | `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY: 'e2e-tilemap-key'` (the Google line is removed) | Main session (subagents may not edit this file) |
-| Style route in `test/e2e/support/fixtures.ts` | `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key` answers `200` with `{ "version": 8, "sources": {}, "layers": [] }` | test-writer |
-| Map failure case | The spec overrides the style route with a style that has one vector source and one layer, and answers its tile URLs with `401` and an empty body | test-writer |
+| Style route in `test/e2e/support/fixtures.ts` | `https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=e2e-tilemap-key` answers `200` with `{ "version": 8, "sources": {}, "layers": [] }` | test-writer |
+| Map failure cases | One test answers the style route with `401` and an empty body; another overrides it with a style that has one raster source and one layer, and answers its tile URLs with `401` and an empty body | test-writer |
 | Position allowed | `test.use({ geolocation: { latitude: 21.0285, longitude: 105.8542 }, permissions: ['geolocation'] })` in one `describe` | test-writer |
 | Position not given | Default context (no `geolocation` permission) | test-writer |
 | Every other host | Still aborted with `blockedbyclient` | unchanged |
@@ -261,7 +262,7 @@ flowchart LR
 - **Overview first, then jump.** The permission prompt can stay open for any length of time, and a returning person who already allowed it gets the position in well under a second, so the map never waits for it. The jump happens once: there is no tracking, and no later position can move the map again.
 - **The box is a view default, not a business rule.** It only decides whether a position is worth centring on a map of Vietnam. It includes parts of neighbouring countries near the border and leaves out points east of longitude `110.0`; both cases only change which view opens. If a later feature needs "inside Vietnam" as a rule the api enforces, that rule goes to `packages/core`.
 - **Quiet when there is no position.** The overview is a complete, usable map, so a denied permission needs no message; the browser already shows its own blocked-permission icon.
-- **Error before first load means failed, and failed stays.** VietMap serves the style to any key and refuses only the tiles, and MapLibre fires `load` even when every tile failed, so `load` cannot clear the alert: with a wrong key or a used-up quota the person would see an empty map and no message. The price is that one tile lost to a weak network during the first load keeps the alert on a usable map until a reload. Errors after `ready` are ignored so one missing tile does not cover a usable map with an alert.
+- **Error before first load means failed, and failed stays.** VietMap can answer the style and still refuse the tiles (a quota that runs out, a key of the wrong type; its vector styles are even served to any key), and MapLibre fires `load` even when every tile failed, so `load` cannot clear the alert: with a wrong key or a used-up quota the person would see an empty map and no message. The price is that one tile lost to a weak network during the first load keeps the alert on a usable map until a reload. Errors after `ready` are ignored so one missing tile does not cover a usable map with an alert.
 - **`aria-busy` on our own region, a named marker.** They give e2e and assistive technology observables ("the map finished loading", "this is where you are") that do not depend on the library's canvas.
 - **Requirements at the web level.** The project context asks for API-level requirements so mobile can reuse them; a base map and the device position have no API behavior, and a mobile app will use a native map SDK and its own location permission. REQ-41-4 is the only server-side requirement.
 - **`VIETMAP_API_KEY` stays optional.** Nothing reads it in this change; PBI-11 (REQ-11-6) adds the rule that `MAP_PROVIDER=vietmap` needs it.
@@ -270,7 +271,7 @@ flowchart LR
 
 | Risk | Mitigation |
 | --- | --- |
-| The VietMap `tm` style does not render in plain MapLibre (stated in their docs, not yet seen with a real key) | Task 5.1 checks with the repo owner's key before review; fallback is `@vietmap/vietmap-gl-js` 6.0.1 inside `TravelMap`, with no spec change |
+| The raster map has its labels and icons inside the images: they blur between zoom levels, do not turn with the map, and VietMap's own places cannot be hidden or restyled. One view loads 18 to 24 PNG tiles against 8 to 10 vector tiles, so the tile quota is used about twice as fast | Accepted for the MVP: the position marker, and later place markers and route lines, are drawn by MapLibre on top of the images. The repo owner asks VietMap for vector tiles MapLibre can read; going back to a vector style changes one URL (REQ-41-1) |
 | Headless Chromium has no WebGL, so MapLibre cannot start and the e2e happy paths fail (not probed: this devcontainer has no Chromium yet) | Task 3.1 probes WebGL first; if missing, the main session adds the launch args `--use-angle=swiftshader` and `--enable-unsafe-swiftshader` in `playwright.config.ts` |
 | A permission prompt on page load is refused more often than one after a button press | It appears only on `/map`, whose purpose is the map; a refusal costs nothing (overview); a "my location" button can come later without changing these requirements |
 | The map jumps after the person has already started to drag it | The position arrives at most 10000 ms after permission and only once; accepted for the MVP |
@@ -283,7 +284,7 @@ flowchart LR
 | The tilemap key is public | Referrer allowlist and per-IP rate limit in the VietMap console; the key cannot call Map APIs (`423`) |
 | Map controls look broken without the library CSS | `maplibre-gl/dist/maplibre-gl.css` is imported in `TravelMap`; seen in the manual check |
 | Old env names are silently ignored after the merge | The `missingKey` notice names the new variable; README and the PR description list the rename |
-| VietMap attribution and storage terms are unknown | Keep MapLibre's attribution control (it shows what the style declares) and never hide it with CSS; store only `ref_id` until VietMap answers |
+| VietMap attribution and storage terms are unknown | Keep MapLibre's attribution control (it shows what the style declares: `Vietmap@copyright` for the raster style, seen on the map) and never hide it with CSS; store only `ref_id` until VietMap answers |
 | No automated test renders the missing-key branch | The helper that decides it is unit-tested, the component only branches on `null`; manual check in task 5.1 |
 
 ## Migration Plan
@@ -296,4 +297,5 @@ flowchart LR
 
 ## Open Questions
 
+- Whether VietMap serves vector tiles in the Mapbox Vector Tile format, or which library reads its current vector tiles (asked by the repo owner; until then the map is raster).
 - Which attribution VietMap requires on the map, and its terms on storing and caching place data (asked by the repo owner; neither changes this change's specs or tasks).

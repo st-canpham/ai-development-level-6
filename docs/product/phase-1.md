@@ -165,6 +165,7 @@ Kết quả được cache theo URL; mỗi người có giới hạn số link m
 
 - [ ] Thành phố thí điểm (một thành phố) và người phụ trách biên tập, số giờ mỗi tuần.
 - [ ] Hỏi VietMap bằng văn bản: được lưu và cache những trường nào (`ref_id`, tên, địa chỉ, toạ độ), yêu cầu ghi nguồn trên bản đồ, giới hạn số điểm của Route và Matrix, hạn mức dùng thử thực tế.
+- [ ] Hỏi VietMap: có ô bản đồ vector theo chuẩn Mapbox Vector Tile cho MapLibre không. Hiện MapLibre không đọc được ô vector của VietMap, nên web dùng bản đồ raster (#41).
 - [ ] Spike: oEmbed TikTok trả những trường nào; tỉ lệ nhận diện địa điểm trên 30-50 video thật.
 - [ ] Spike: độ phủ Overture / Foursquare OS / OSM ở thành phố thí điểm.
 - [ ] Giới hạn địa điểm mỗi ngày theo giới hạn và chi phí ma trận thời gian của VietMap.

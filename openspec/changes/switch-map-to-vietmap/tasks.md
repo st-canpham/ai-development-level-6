@@ -181,9 +181,30 @@ pnpm test:e2e   (whole suite)
     `playwright test test/e2e/map.spec.ts --repeat-each 5`: 5 failed, 15 passed.)
 ```
 
+## 4c. REQ-41-1 correction: raster style (found by the check with the real key)
+
+With the repo owner's tilemap key the tiles of the vector style `tm` answer `200`, but MapLibre cannot parse them (`Unable to parse the tile`), so the map stayed empty under the load alert. VietMap's raster style renders. Decision of the repo owner (2026-12-22): the map loads the raster style.
+
+- [x] 4c.1 Main session: REQ-41-1 names `https://maps.vietmap.vn/api/maps/raster/styles.json`; REQ-41-3 "Wrong key" is the style answering `401` (the raster style refuses a wrong key); proposal, design (context, style row, flows, coverage, risks, open question) and the VietMap question list in `docs/product/phase-1.md` follow; verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-1 loads the VietMap raster style`).
+- [ ] 4c.2 test-writer: `map.test.ts` and the style route of `test/e2e/support/fixtures.ts` use the raster style URL; `map.spec.ts` gets the "Wrong key" failure test (style `401`) and its tile failure test uses a raster source. Verify the tests that name the URL fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
+- [ ] 4c.3 implementer: `VIETMAP_STYLE_URL` in `apps/web/src/config/map.ts` is the raster style URL; verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green; commit source only.
+- [ ] 4c.4 Main session: run `pnpm spec:check` and the web build bundle search of 5.2 again, and repeat the check with the real key (overview, a position in Da Nang, a position in Bangkok).
+
+Red summary of 4c.2 (vitest):
+
+```
+(pasted by the test-writer)
+```
+
+Red summary of 4c.2 (Playwright):
+
+```
+(pasted by the test-writer)
+```
+
 ## 5. Review and gates
 
-- [ ] 5.1 Manual check with the real tilemap key (the repo owner sets `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in `apps/web/.env.local` of this worktree): `/map` opens on the whole of Vietnam with styled controls and attribution and the browser asks for the position; after allowing it the map jumps to the real position at zoom 13 with the `Vị trí của bạn` marker on it and no alert (if the `loadError` alert shows with a valid key, note which request failed in the browser console: any map error before the first load raises it); after blocking it (site settings, then reload) the map stays on the whole of Vietnam with no marker and no alert; with a wrong key the `loadError` alert shows; with an empty key the `missingKey` notice shows; the browser network tab lists only `localhost` and `maps.vietmap.vn`. If the map stays blank with a valid key, switch `TravelMap` to `@vietmap/vietmap-gl-js` (design, Risks) and repeat.
+- [ ] 5.1 Manual check with the real tilemap key (the repo owner sets `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in `apps/web/.env.local` of this worktree): `/map` opens on the whole of Vietnam with styled controls and attribution and the browser asks for the position; after allowing it the map jumps to the real position at zoom 13 with the `Vị trí của bạn` marker on it and no alert (if the `loadError` alert shows with a valid key, note which request failed in the browser console: any map error before the first load raises it); after blocking it (site settings, then reload) the map stays on the whole of Vietnam with no marker and no alert; with a wrong key the `loadError` alert shows; with an empty key the `missingKey` notice shows; the browser network tab lists only `localhost` and `maps.vietmap.vn`.
 - [x] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `VIETMAP_API_KEY` and `maps.googleapis.com` finds 0 matches.
 - [x] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
 - [x] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `apps/api`; verify the mutation score is at least 70%.
