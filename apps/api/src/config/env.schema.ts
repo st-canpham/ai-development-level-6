@@ -11,7 +11,8 @@ export const EnvSchema = z
       .string()
       .url()
       .default('postgres://travel:travel@localhost:5432/travel'),
-    GOOGLE_MAPS_API_KEY: z.string().optional(),
+    /** VietMap services key: server side only, unused until issue #11. */
+    VIETMAP_API_KEY: z.string().optional(),
     /**
      * HS256 key for access tokens. Required in production; elsewhere a random
      * key is made at boot (access tokens then stop working after a restart).

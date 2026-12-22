@@ -14,7 +14,7 @@ export interface Route {
 }
 
 /**
- * Port for any map vendor (Google Maps for the MVP). Business code depends on this
+ * Port for any map vendor (VietMap for the MVP). Business code depends on this
  * interface only, so tests use FakeMapProvider and a vendor switch is one adapter.
  */
 export interface MapProvider {
