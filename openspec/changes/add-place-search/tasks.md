@@ -131,7 +131,7 @@ The 13 passed are the existing auth.spec.ts (8) and map.spec.ts (5) tests.
 
 - [x] 4b.1 Spec: REQ-11-6 whitespace key, REQ-11-7 place with neither name nor street address; the picked-place rule moves to the change `keep-picked-place-in-view`; commit (`docs(places): keep the position out of place search and record the picked-place rule`).
 - [x] 4b.2 Red tests (test-writer, test files only): browser e2e in `place-search.spec.ts` citing REQ-41-7 (position granted in Ha Noi `21.0285, 105.8542`, then typing "cầu": the `/places/autocomplete` request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.0285` or `105.8542`; after picking "Cầu Rồng" and typing "bảo tàng" the request carries `lat` `16.0611` and `lng` `108.2272`; after a drag of the map without a position the request carries a centre other than `16`, `106`); `env.schema.test.ts` for the 3-space key; `vietmap-map.provider.test.ts` for the place with neither name nor address. Paste the red summaries below and commit (`test(places): REQ-41-5, REQ-41-7 and adapter corrections failing tests`).
-- [ ] 4b.3 Green (implementer, source only): `TravelMap` reports its centre only for moves made by the person, `MapExplorer` sends the picked place, that centre or the overview centre; the env rule trims the key; the adapter falls back to `display`; README and code comments about the position stay true. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
+- [x] 4b.3 Green (implementer, source only): `TravelMap` reports its centre only for moves made by the person, `MapExplorer` sends the picked place, that centre or the overview centre; the env rule trims the key; the adapter falls back to `display`; README and code comments about the position stay true. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
 
 Red summary (4b.2):
 
@@ -171,6 +171,18 @@ Green by design (guards a rule that already holds):
   ok REQ-41-7: without a position, after the person drags the map, typing "cầu" searches near the new map centre, not 16, 106
 The 16 passed are this one, the 2 older tests of place-search.spec.ts, the 5 of
 map.spec.ts and the 8 of auth.spec.ts.
+```
+
+## 4c. Position privacy radius (spec first, then stub, red, green)
+
+- [x] 4c.1 Design: a hand move whose centre is less than 5000 m from the person's known position is not used as the search centre (REQ-41-7); commit with the stub `isInsidePositionPrivacyRadius(center, position)` and `POSITION_PRIVACY_RADIUS_METERS` (5000) in `apps/web/src/config/map.ts`, body throwing `not implemented`.
+- [ ] 4c.2 Red tests (test-writer, test files only), citing REQ-41-7: unit tests in `apps/web/src/config/map.test.ts` for the helper (same point inside; a centre 4999 m north of `21.0285, 105.8542` inside, 5000 m and 5001 m outside; a point east of the position at the same distances); browser e2e in `place-search.spec.ts`: position granted in Ha Noi, the map has moved to it, the person zooms the map with the keyboard or the wheel without moving it away, then types "cầu": the request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.02` or `105.85`. Paste the red summaries below and commit.
+- [ ] 4c.3 Green (implementer, source only): the helper, and `TravelMap` not reporting a hand move inside the radius when a position is known. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
+
+Red summary (4c.2):
+
+```
+(pasted by the test-writer)
 ```
 
 ## 5. Review and gates

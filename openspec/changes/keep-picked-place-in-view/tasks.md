@@ -35,7 +35,7 @@ at all (measured: `Expected: <= 4, Received: 16`).
 
 ## 4. Implementation (implementer subagent, source files only)
 
-- [ ] 4.1 `TravelMap`: the position marker skips its camera jump while a place is selected; verify `pnpm test:e2e` is green, the five `map.spec.ts` tests included.
+- [x] 4.1 `TravelMap`: the position marker skips its camera jump while a place is selected; verify `pnpm test:e2e` is green, the five `map.spec.ts` tests included.
 
 ## 5. Gates
 
