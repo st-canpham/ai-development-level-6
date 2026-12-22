@@ -120,12 +120,12 @@ The 13 passed are the existing auth.spec.ts (8) and map.spec.ts (5) tests.
 
 ## 4. Implementation (implementer subagent, source files only)
 
-- [ ] 4.1 `FakeMapProvider.autocompletePlaces` / `getPlace`, `MAP_PROVIDER` start-up rules in `env.schema.ts`, `MapProviderModule` factory; verify `fake-map.provider.test.ts`, `map-provider.module.test.ts` and `env.schema.test.ts` are green.
-- [ ] 4.2 `VietmapMapProvider` (`fetch`, `AbortSignal.timeout(5000)`, parameter sets, field and status mapping); verify `vietmap-map.provider.test.ts` is green.
-- [ ] 4.3 `PlacesService`, `placeError()`, `PlacesController`; verify `pnpm --filter @travel/api test` is green, including `places.e2e.test.ts`, and that `/docs` lists both endpoints with Bearer auth.
-- [ ] 4.4 Web: `PlaceService`, `PlaceSearch` (guest session started through `AuthContext` before the first request when nobody is signed in, 300 ms wait, older request cancelled, retry), `SelectedPlace`, `TravelMap` place marker and `flyTo` zoom 16 (a picked place wins over a later position answer); verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green, the five `map.spec.ts` tests of REQ-41 included.
-- [ ] 4.5 Docs: `CLAUDE.md` Boundaries line, `README.md` and `.claude/rules/api.md` name `MAP_PROVIDER=vietmap` as the switch; verify `pnpm format` leaves no diff.
-- [ ] 4.6 Commit each step (`feat(places): ...`, `docs(places): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+- [x] 4.1 `FakeMapProvider.autocompletePlaces` / `getPlace`, `MAP_PROVIDER` start-up rules in `env.schema.ts`, `MapProviderModule` factory; verify `fake-map.provider.test.ts`, `map-provider.module.test.ts` and `env.schema.test.ts` are green.
+- [x] 4.2 `VietmapMapProvider` (`fetch`, `AbortSignal.timeout(5000)`, parameter sets, field and status mapping); verify `vietmap-map.provider.test.ts` is green.
+- [x] 4.3 `PlacesService`, `placeError()`, `PlacesController`; verify `pnpm --filter @travel/api test` is green, including `places.e2e.test.ts`, and that `/docs` lists both endpoints with Bearer auth.
+- [x] 4.4 Web: `PlaceService`, `PlaceSearch` (guest session started through `AuthContext` before the first request when nobody is signed in, 300 ms wait, older request cancelled, retry), `SelectedPlace`, `TravelMap` place marker and `flyTo` zoom 16 (a picked place wins over a later position answer); verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green, the five `map.spec.ts` tests of REQ-41 included.
+- [x] 4.5 Docs: `CLAUDE.md` Boundaries line, `README.md` and `.claude/rules/api.md` name `MAP_PROVIDER=vietmap` as the switch; verify `pnpm format` leaves no diff.
+- [x] 4.6 Commit each step (`feat(places): ...`, `docs(places): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
 
 ## 5. Review and gates
 

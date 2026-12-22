@@ -35,7 +35,7 @@ scripts/           Worktree, spec-check and label tooling.
 - **Node.js 22** (see `.nvmrc`) and **pnpm 10** through Corepack: `corepack enable pnpm`. npm is not used in this repo.
 - **Docker**, for PostgreSQL + PostGIS (and the devcontainer).
 - **gitleaks**, used by the pre-commit hook: `brew install gitleaks` (the devcontainer installs it).
-- **VietMap tilemap key** (optional), created in the VietMap console (maps.vietmap.vn), restricted to `localhost` referrers. Without it the map page shows a notice and nothing is billed. The map page asks the browser for your position to centre the map; the position is never sent to our api or stored (the map tiles around it are still requested from VietMap). `apps/api` uses `FakeMapProvider` until the VietMap adapter lands (#11).
+- **VietMap tilemap key** (optional), created in the VietMap console (maps.vietmap.vn), restricted to `localhost` referrers. Without it the map page shows a notice and nothing is billed. The map page asks the browser for your position to centre the map; the position is never sent to our api or stored (the map tiles around it are still requested from VietMap). `apps/api` uses `FakeMapProvider` (fixed seed places, no network) unless `MAP_PROVIDER=vietmap` is set, which needs `VIETMAP_API_KEY` and spends VietMap quota; production refuses `fake`.
 
 ## Setup
 
@@ -75,6 +75,7 @@ Stop the database with `pnpm services:down`.
 | `apps/api/.env`       | `PORT`                      | `3001`                                           |
 |                       | `CORS_ORIGIN`               | `http://localhost:3000`                          |
 |                       | `DATABASE_URL`              | `postgres://travel:travel@localhost:5432/travel` |
+|                       | `MAP_PROVIDER`              | `fake` (seed places, no network); `vietmap` needs `VIETMAP_API_KEY` and is required in production |
 |                       | `VIETMAP_API_KEY`           | VietMap services key, server side only; empty in local dev |
 | `apps/web/.env.local` | `NEXT_PUBLIC_API_BASE_URL`  | `http://localhost:3001`                          |
 |                       | `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` | VietMap tilemap key, public: restrict it by HTTP referrer |

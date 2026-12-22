@@ -48,7 +48,7 @@ See proposal.md (Why). What exists today and shapes the design:
 | Fake data | Fixed seed list in `fake-places.ts` (Da Nang, Da Lat), 2-level addresses | Empty fake (dev and e2e find nothing) |
 | Errors | `502 MAP_PROVIDER_UNAVAILABLE`, `404 PLACE_NOT_FOUND` | Pass the VietMap status through (leaks vendor details, `423` and `401` mean something else to our clients) |
 | Web marker | MapLibre `Marker` + `flyTo` zoom 16 inside `TravelMap` | A second map component (two cameras to keep in step) |
-| Search UI | shadcn `Command` in a `Popover` (combobox with listbox, adds `cmdk`), 300 ms wait, older request cancelled | Hand-written ARIA combobox (keyboard and screen-reader behavior to rebuild); calling VietMap from the browser (exposes the services key) |
+| Search UI | shadcn `Command` with its list shown inline under the input (combobox with listbox, adds `cmdk`), 300 ms wait, older request cancelled | `Command` inside a `Popover` (a floating layer over the map for no gain while the box sits above the map); hand-written ARIA combobox (keyboard and screen-reader behavior to rebuild); calling VietMap from the browser (exposes the services key) |
 
 ### Components
 
