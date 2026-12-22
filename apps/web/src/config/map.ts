@@ -1,3 +1,46 @@
-// Da Nang city centre.
-export const DEFAULT_MAP_CENTER = { lat: 16.0471, lng: 108.2208 };
-export const DEFAULT_MAP_ZOOM = 13;
+import type { LatLng } from '@travel/shared';
+
+/** VietMap vector style "tm" (street map); the tilemap key goes in `apikey`. */
+export const VIETMAP_STYLE_URL =
+  'https://maps.vietmap.vn/maps/styles/tm/style.json';
+
+/** The whole of Vietnam: the view until the person's position is known. */
+export const VIETNAM_OVERVIEW_CENTER: LatLng = { lat: 16, lng: 106 };
+export const VIETNAM_OVERVIEW_ZOOM = 5;
+
+/** Zoom of the map once it is centred on the person's position. */
+export const USER_LOCATION_ZOOM = 13;
+
+/**
+ * A position inside this box (edges included) is worth centring the map on.
+ * A view default only, not a business rule: nothing in the api depends on it.
+ */
+export const VIETNAM_BOUNDS = {
+  minLat: 8,
+  maxLat: 23.5,
+  minLng: 102,
+  maxLng: 110,
+};
+
+/** View of the map in MapLibre's order: longitude first. */
+export interface MapViewState {
+  longitude: number;
+  latitude: number;
+  zoom: number;
+}
+
+// Stub (L6 commit order): replaced by the implementation commit.
+const notImplemented = (...args: unknown[]): never => {
+  throw new Error('not implemented', { cause: args });
+};
+
+/** Style URL for a tilemap key, or `null` when the key is empty or blank. */
+export const vietmapStyleUrl = (key: string): string | null =>
+  notImplemented(key);
+
+/** First view of the map: the Vietnam overview. */
+export const initialMapViewState = (): MapViewState => notImplemented();
+
+/** View centred on `position`, or `null` when it is outside the Vietnam box. */
+export const userMapViewState = (position: LatLng): MapViewState | null =>
+  notImplemented(position);
