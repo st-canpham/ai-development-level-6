@@ -64,6 +64,16 @@ const FAKE_GSI_SCRIPT = `
 })();
 `;
 
+/**
+ * The style URL the map requests with the tilemap key of the e2e web build
+ * (`NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in playwright.config.ts).
+ */
+export const VIETMAP_STYLE_URL =
+  'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key';
+
+/** A valid style with nothing to draw, so the map asks for no tile or font. */
+export const EMPTY_MAP_STYLE = { version: 8, sources: {}, layers: [] };
+
 const isLocal = (url: string): boolean => {
   const { hostname, protocol } = new URL(url);
   return (
@@ -75,9 +85,12 @@ const isLocal = (url: string): boolean => {
 };
 
 /**
- * Playwright `test` for browser e2e: every request outside localhost is
- * aborted (Google is never called), and the GIS script is replaced by the fake
- * above. Import `test` and `expect` from here, not from '@playwright/test'.
+ * Playwright `test` for browser e2e: no request leaves the machine. Two
+ * outside URLs are answered here in place of their hosts: the GIS script (by
+ * the fake above, so Google is never called) and the one VietMap style URL (by
+ * an empty style, so VietMap is never called). Every other request outside
+ * localhost is aborted, also to those two hosts. Import `test` and `expect`
+ * from here, not from '@playwright/test'.
  */
 export const test = base.extend({
   // `provide` is Playwright's `use`, renamed so the React hooks rule skips it.
@@ -88,6 +101,14 @@ export const test = base.extend({
         await route.fulfill({
           contentType: 'text/javascript',
           body: FAKE_GSI_SCRIPT,
+        });
+        return;
+      }
+      if (url === VIETMAP_STYLE_URL) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(EMPTY_MAP_STYLE),
         });
         return;
       }
