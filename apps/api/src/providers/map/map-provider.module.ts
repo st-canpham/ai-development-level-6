@@ -4,6 +4,7 @@ import type { Env } from '../../config/env.schema';
 import { FakeMapProvider } from './fake-map.provider';
 import { FAKE_PLACES } from './fake-places';
 import { MAP_PROVIDER, type MapProvider } from './map-provider.interface';
+import { VietmapMapProvider } from './vietmap-map.provider';
 
 /** The two env values that pick the map provider. */
 export interface MapProviderSettings {
@@ -20,10 +21,13 @@ export interface MapProviderSettings {
 export const createMapProvider = (
   settings: MapProviderSettings,
 ): MapProvider => {
-  // Stub: the choice by `provider` is not implemented yet, every value gets
-  // the fake provider.
-  void settings;
-  return new FakeMapProvider(FAKE_PLACES);
+  if (settings.provider === 'fake') return new FakeMapProvider(FAKE_PLACES);
+  // validateEnv refuses this at start-up; kept so the adapter never gets an
+  // empty key from another caller.
+  if (settings.vietmapApiKey === undefined || settings.vietmapApiKey === '') {
+    throw new Error('VIETMAP_API_KEY is required when MAP_PROVIDER=vietmap');
+  }
+  return new VietmapMapProvider(settings.vietmapApiKey);
 };
 
 // MAP_PROVIDER=vietmap is the only switch to the real VietMap services; the

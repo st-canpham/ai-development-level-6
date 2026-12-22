@@ -25,11 +25,14 @@ const straightLineMeters = (a: LatLng, b: LatLng): number => {
 export class FakeMapProvider implements MapProvider {
   constructor(private readonly places: Place[] = []) {}
 
-  autocompletePlaces(
+  /** Places whose name contains the query, in the order they were given. */
+  async autocompletePlaces(
     input: AutocompletePlacesInput,
   ): Promise<PlaceSuggestion[]> {
-    void input;
-    throw new Error('not implemented');
+    const wanted = input.query.trim().toLowerCase();
+    return this.places
+      .filter((place) => place.name.toLowerCase().includes(wanted))
+      .map(({ placeId, name, address }) => ({ placeId, name, address }));
   }
 
   async getPlace(placeId: string): Promise<Place | null> {
