@@ -133,7 +133,7 @@ VietMap answers `200` for the style with any key and `401` only for tiles, and M
 
 - [x] 4b.1 Main session: update REQ-41-3 in the delta spec (tile failures, alert stays after `load`), the proposal and the design (context, decision row, flows, state diagram, risks); verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-3 keeps the load alert after failed tiles`).
 - [x] 4b.2 test-writer: in `map-load-status.test.ts` the transition `failed` + `load` gives `failed`; in `map.spec.ts` the failure test of the map flow uses a style with one vector source whose tiles answer `401` and asserts the alert is shown and still there after the tile requests ended. Verify both fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
-- [ ] 4b.3 implementer: `nextMapLoadStatus` keeps `failed` on `load`; verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green; commit source only.
+- [x] 4b.3 implementer: `nextMapLoadStatus` keeps `failed` on `load`; verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green; commit source only.
 
 Red summary of 4b.2 (vitest):
 
