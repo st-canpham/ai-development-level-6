@@ -177,7 +177,7 @@ map.spec.ts and the 8 of auth.spec.ts.
 
 - [x] 4c.1 Design: a hand move whose centre is less than 5000 m from the person's known position is not used as the search centre (REQ-41-7); commit with the stub `isInsidePositionPrivacyRadius(center, position)` and `POSITION_PRIVACY_RADIUS_METERS` (5000) in `apps/web/src/config/map.ts`, body throwing `not implemented`.
 - [x] 4c.2 Red tests (test-writer, test files only), citing REQ-41-7: unit tests in `apps/web/src/config/map.test.ts` for the helper (same point inside; centres 4990 m north, south, east and west of `21.0285, 105.8542` inside and 5010 m outside, a 10 m margin so the test does not depend on the distance formula); browser e2e in `place-search.spec.ts`: position granted in Ha Noi, the map has moved to it, the person zooms the map with the keyboard or the wheel without moving it away, then types "cầu": the request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.02` or `105.85`. Paste the red summaries below and commit.
-- [ ] 4c.3 Green (implementer, source only): the helper, and `TravelMap` not reporting a hand move inside the radius when a position is known. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
+- [x] 4c.3 Green (implementer, source only): the helper, and `TravelMap` not reporting a hand move inside the radius when a position is known. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
 
 Red summary (4c.2):
 

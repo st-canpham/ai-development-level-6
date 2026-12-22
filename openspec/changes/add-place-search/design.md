@@ -257,6 +257,7 @@ flowchart TD
 | Services key in the request URL | Adapter errors carry no URL; `502` body has a fixed message (REQ-11-4); test asserts the key is absent |
 | Fake seed data diverges from VietMap's shape | Both adapters satisfy the same port tests; adapter mapping tested against the JSON samples of the docs |
 | Search results are not ranked near the person unless they move the map at least 5000 m away from their position or pick a place | Accepted to keep the REQ-41-7 promise (owner's decision, 2026-12-22); typing the city name still finds it |
+| A person outside the Vietnam box gets no jump to their position, so the 5000 m guard is off for them: dragging the map by hand onto their own location would send that centre | Accepted: it needs a deliberate drag across the region to one's own spot, and the centre is a view the person chose; revisit if the map ever follows positions outside Vietnam |
 | Suggestions show only ward and province, two branches of one chain look alike | `name` carries the house number and street for addresses; the panel shows the full `display` string after a pick |
 
 ## Migration Plan
