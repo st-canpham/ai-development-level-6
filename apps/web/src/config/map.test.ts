@@ -4,24 +4,26 @@ import { initialMapViewState, userMapViewState, vietmapStyleUrl } from './map';
 // OpenSpec change switch-map-to-vietmap (PBI-41): the pure helpers that decide
 // which style the map loads and which view it takes.
 
-const STYLE_URL = 'https://maps.vietmap.vn/maps/styles/tm/style.json';
+// The raster style of VietMap: MapLibre cannot parse the tiles of its vector
+// styles (`maps/styles/tm/style.json` was the first choice).
+const STYLE_URL = 'https://maps.vietmap.vn/api/maps/raster/styles.json';
 
 describe('REQ-41-1 VietMap map on the map page', () => {
   it('REQ-41-1: builds the style URL with the tilemap key tm-key-123', () => {
     expect(vietmapStyleUrl('tm-key-123')).toBe(
-      'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123',
+      'https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123',
     );
   });
 
   it('REQ-41-1: encodes the key `a b&c=d` in the style URL', () => {
     expect(vietmapStyleUrl('a b&c=d')).toBe(
-      'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=a%20b%26c%3Dd',
+      'https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=a%20b%26c%3Dd',
     );
   });
 
   it('REQ-41-1: drops the 2 spaces on each side of the key', () => {
     expect(vietmapStyleUrl('  tm-key-123  ')).toBe(
-      'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123',
+      'https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123',
     );
   });
 

@@ -66,10 +66,11 @@ const FAKE_GSI_SCRIPT = `
 
 /**
  * The style URL the map requests with the tilemap key of the e2e web build
- * (`NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in playwright.config.ts).
+ * (`NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in playwright.config.ts): the raster
+ * style of VietMap.
  */
 export const VIETMAP_STYLE_URL =
-  'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key';
+  'https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=e2e-tilemap-key';
 
 /** A valid style with nothing to draw, so the map asks for no tile or font. */
 export const EMPTY_MAP_STYLE = { version: 8, sources: {}, layers: [] };

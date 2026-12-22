@@ -186,20 +186,98 @@ pnpm test:e2e   (whole suite)
 With the repo owner's tilemap key the tiles of the vector style `tm` answer `200`, but MapLibre cannot parse them (`Unable to parse the tile`), so the map stayed empty under the load alert. VietMap's raster style renders. Decision of the repo owner (2026-12-22): the map loads the raster style.
 
 - [x] 4c.1 Main session: REQ-41-1 names `https://maps.vietmap.vn/api/maps/raster/styles.json`; REQ-41-3 "Wrong key" is the style answering `401` (the raster style refuses a wrong key); proposal, design (context, style row, flows, coverage, risks, open question) and the VietMap question list in `docs/product/phase-1.md` follow; verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-1 loads the VietMap raster style`).
-- [ ] 4c.2 test-writer: `map.test.ts` and the style route of `test/e2e/support/fixtures.ts` use the raster style URL; `map.spec.ts` gets the "Wrong key" failure test (style `401`) and its tile failure test uses a raster source. Verify the tests that name the URL fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
+- [x] 4c.2 test-writer: `map.test.ts` and the style route of `test/e2e/support/fixtures.ts` use the raster style URL; `map.spec.ts` gets the "Wrong key" failure test (style `401`) and its tile failure test uses a raster source. Verify the tests that name the URL fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
 - [ ] 4c.3 implementer: `VIETMAP_STYLE_URL` in `apps/web/src/config/map.ts` is the raster style URL; verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green; commit source only.
 - [ ] 4c.4 Main session: run `pnpm spec:check` and the web build bundle search of 5.2 again, and repeat the check with the real key (overview, a position in Da Nang, a position in Bangkok).
 
 Red summary of 4c.2 (vitest):
 
 ```
-(pasted by the test-writer)
+pnpm --filter @travel/web exec vitest run
+ Test Files  1 failed | 7 passed (8)
+      Tests  7 failed | 99 passed (106)
+ (the 7 are every test of map.test.ts that names the style URL; its other 32
+  tests, no style URL without a key and the views, stay green, as do the 7
+  other files)
+
+ ❯ src/config/map.test.ts (39 tests | 7 failed)
+   × REQ-41-1: builds the style URL with the tilemap key tm-key-123
+     AssertionError: expected 'https://maps.vietmap.vn/maps/styles/t…' to be 'https://maps.vietmap.vn/api/maps/rast…' // Object.is equality
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123"
+   × REQ-41-1: encodes the key `a b&c=d` in the style URL
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=a%20b%26c%3Dd"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=a%20b%26c%3Dd"
+   × REQ-41-1: drops the 2 spaces on each side of the key
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123"
+   × REQ-41-1: trims first, then encodes: a tab and a newline around the key
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=tm-key-123"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=tm-key-123"
+   × REQ-41-1: trims first, then encodes: a space inside the key (kept, encoded)
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=a%20b"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=a%20b"
+   × REQ-41-1: trims first, then encodes: a key of one character
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=k"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=k"
+   × REQ-41-1: trims first, then encodes: `?`, `#`, `/` and `+` in the key
+     Expected: "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=a%3Fb%23c%2Fd%2Be"
+     Received: "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=a%3Fb%23c%2Fd%2Be"
 ```
 
 Red summary of 4c.2 (Playwright):
 
 ```
-(pasted by the test-writer)
+pnpm test:e2e   (whole suite)
+  5 failed
+  8 passed (39.6s)   (the 8 are auth.spec.ts, unchanged)
+
+ The page still requests maps/styles/tm/style.json, which the fixtures now
+ abort like every other outside URL, so each test of map.spec.ts is red:
+ 3 at the missing request for the raster style, 2 at the load alert that the
+ aborted style raises.
+
+ ✘ map.spec.ts:168 › REQ-41-1 REQ-41-3 viewing the map › REQ-41-1: /map requests the VietMap style with the tilemap key, is busy until it answers, then ready
+   Error: expect(received).toEqual(expected) // deep equality
+   - Expected: Array [ "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=e2e-tilemap-key" ]
+   + Received: Array [ "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key" ]
+   (map.spec.ts:190, expect.poll on the URLs requested from maps.vietmap.vn, 5000 ms)
+ ✘ map.spec.ts:205 › REQ-41-1 REQ-41-3 viewing the map › REQ-41-3: with a wrong key (the raster style answers 401 with an empty body) the load alert shows and the map is not busy
+   Error: expect(received).toEqual(expected) // deep equality
+   - Expected: Array [ 401 ]
+   + Received: Array []
+   (map.spec.ts:219, expect.poll on the statuses answered for the raster style
+    URL, 5000 ms: the page never asked for it. The alert itself is shown on the
+    current code, raised by the aborted old URL, which is why the test checks
+    the answered request first.)
+ ✘ map.spec.ts:228 › REQ-41-1 REQ-41-3 viewing the map › REQ-41-3: when the tiles of the raster style answer 401 with an empty body while the map loads, the load alert shows, and stays after the map finished loading
+   Error: expect(received).toEqual(expected) // deep equality
+   - Expected: Array [ 200 ]
+   + Received: Array []
+   (map.spec.ts:275, expect.poll on the statuses answered for the raster style
+    URL, 5000 ms: the style with the raster source was never requested, so no
+    tile was either)
+ ✘ map.spec.ts:329 › REQ-41-5 REQ-41-6 REQ-41-7 going to my position › position allowed in Ha Noi › REQ-41-5 REQ-41-7: the map centres on 21.0285, 105.8542 with the marker, and the position stays in the browser
+   Error: expect(locator).toHaveCount(expected) failed
+   Locator:  getByRole('alert').filter({ hasText: /\S/ })
+   Expected: 0
+   Received: 1
+   (map.spec.ts:356: the marker is shown in the centre, but the load alert is
+    on the page)
+ ✘ map.spec.ts:395 › REQ-41-5 REQ-41-6 REQ-41-7 going to my position › REQ-41-6: without the position permission the map is ready, with no marker and no alert
+   Error: expect(locator).toHaveCount(expected) failed
+   Locator:  getByRole('alert').filter({ hasText: 'Không tải được bản đồ. Vui lòng thử lại.' })
+   Expected: 0
+   Received: 1
+   (map.spec.ts:405)
+
+ Checked before the fixtures moved to the raster URL (style route still on the
+ old URL, so the current code reaches the routes of the tests): the 2 REQ-41-3
+ tests passed in 5 of 5 runs each (`playwright test test/e2e/map.spec.ts -g
+ "REQ-41-3:" --repeat-each 5`: 10 passed), and the map requested 18 tiles for
+ the overview, all of level 6 (x 48 to 53, y 28 to 30), first `6/50/29`, the
+ tile under the centre. No test of map.spec.ts passes while the page loads the
+ old URL.
 ```
 
 ## 5. Review and gates

@@ -3,8 +3,9 @@ import { expect, test, VIETMAP_STYLE_URL } from './support/fixtures';
 
 // OpenSpec change switch-map-to-vietmap (PBI-41): the `/map` page. Locale
 // vi-VN. The web build has the tilemap key `e2e-tilemap-key`; the fixtures
-// answer the VietMap style URL with an empty style, and the wrong-key test
-// answers the style and its tiles itself, so VietMap is never called.
+// answer the VietMap raster style URL with an empty style, and the two failure
+// tests answer the style (and its tiles) themselves, so VietMap is never
+// called.
 
 const PAGE_TITLE = 'Bản đồ';
 const MAP_REGION = 'Bản đồ';
@@ -35,45 +36,43 @@ const shownAlerts = (page: Page): Locator =>
 
 const isStyleUrl = (url: URL): boolean => url.href === VIETMAP_STYLE_URL;
 
-/** Tile URLs of the style below: on the VietMap host, with the tilemap key. */
+/**
+ * Tile URLs of the style below, as in the real raster style: PNG tiles on the
+ * VietMap host, with the tilemap key.
+ */
 const TILE_URL_TEMPLATE =
-  'https://maps.vietmap.vn/maps/tiles/e2e/{z}/{x}/{y}.pbf?apikey=e2e-tilemap-key';
+  'https://maps.vietmap.vn/tm/{z}/{x}/{y}@2x.png?apikey=e2e-tilemap-key';
 const TILE_URL_PATTERN =
-  /^https:\/\/maps\.vietmap\.vn\/maps\/tiles\/e2e\/\d+\/\d+\/\d+\.pbf\?apikey=e2e-tilemap-key$/;
-/** The tile under the centre of the Vietnam overview (16.0, 106.0, zoom 5). */
+  /^https:\/\/maps\.vietmap\.vn\/tm\/\d+\/\d+\/\d+@2x\.png\?apikey=e2e-tilemap-key$/;
+/**
+ * The tile under the centre of the Vietnam overview (16.0, 106.0, zoom 5).
+ * Tiles of 256 px are requested one zoom level deeper than the zoom of the
+ * map, which counts in tiles of 512 px: level 6, not 5.
+ */
 const OVERVIEW_CENTRE_TILE_URL =
-  'https://maps.vietmap.vn/maps/tiles/e2e/5/25/14.pbf?apikey=e2e-tilemap-key';
+  'https://maps.vietmap.vn/tm/6/50/29@2x.png?apikey=e2e-tilemap-key';
 
 /**
- * Shaped like the real `tm` style, which VietMap serves with `200` for any
- * key: one vector source whose tile URLs carry the key, and one layer that
- * draws it (the map requests tiles only for a source that a layer uses).
+ * Shaped like the real raster style: one raster source of 256 px tiles whose
+ * URLs carry the key, and one raster layer that draws it (the map requests
+ * tiles only for a source that a layer uses).
  */
 const STYLE_WITH_TILES = {
   version: 8,
   sources: {
-    openmaptiles: {
-      type: 'vector',
+    'vietmap-raster': {
+      type: 'raster',
       tiles: [TILE_URL_TEMPLATE],
-      minzoom: 0,
-      maxzoom: 14,
+      tileSize: 256,
     },
   },
-  layers: [
-    {
-      id: 'water',
-      type: 'fill',
-      source: 'openmaptiles',
-      'source-layer': 'water',
-      paint: { 'fill-color': '#a0c8f0' },
-    },
-  ],
+  layers: [{ id: 'vietmap-raster', type: 'raster', source: 'vietmap-raster' }],
 };
 
 const isTileUrl = (url: URL): boolean => TILE_URL_PATTERN.test(url.href);
 
 /**
- * What VietMap answers to a tile request with a wrong key: `401`, an empty
+ * What VietMap answers to a tile request whose key it refuses: `401`, an empty
  * body, and no header that lets a page of another origin read the answer, so
  * the browser refuses it. Playwright adds `access-control-allow-origin: <page
  * origin>` to a fulfilled answer that does not name that header, which would
@@ -81,7 +80,7 @@ const isTileUrl = (url: URL): boolean => TILE_URL_PATTERN.test(url.href);
  * is the only way to keep it out: the browser then refuses the answer as it
  * refuses the real one.
  */
-const WRONG_KEY_TILE_ANSWER = {
+const REFUSED_TILE_ANSWER = {
   status: 401,
   body: '',
   headers: { 'access-control-allow-origin': '' },
@@ -112,6 +111,17 @@ const recordVietmapUrls = (page: Page): string[] => {
     }
   });
   return urls;
+};
+
+/** The status of every answer to the style request (filled while it runs). */
+const recordStyleStatuses = (page: Page): number[] => {
+  const statuses: number[] = [];
+  page.on('response', (response) => {
+    if (response.url() === VIETMAP_STYLE_URL) {
+      statuses.push(response.status());
+    }
+  });
+  return statuses;
 };
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
@@ -178,7 +188,7 @@ test.describe('REQ-41-1 REQ-41-3 viewing the map', () => {
     await expect
       .poll(() => unique(vietmapUrls))
       .toEqual([
-        'https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=e2e-tilemap-key',
+        'https://maps.vietmap.vn/api/maps/raster/styles.json?apikey=e2e-tilemap-key',
       ]);
     await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'true');
     await expect(loadAlert(page)).toHaveCount(0);
@@ -192,16 +202,34 @@ test.describe('REQ-41-1 REQ-41-3 viewing the map', () => {
     expect(unique(vietmapUrls)).toEqual([VIETMAP_STYLE_URL]);
   });
 
-  test('REQ-41-3: with a wrong key (style 200, every tile 401 with an empty body) the load alert shows, and stays after the map finished loading', async ({
+  test('REQ-41-3: with a wrong key (the raster style answers 401 with an empty body) the load alert shows and the map is not busy', async ({
     page,
   }) => {
     const vietmapUrls = recordVietmapUrls(page);
-    const styleStatuses: number[] = [];
-    page.on('response', (response) => {
-      if (response.url() === VIETMAP_STYLE_URL) {
-        styleStatuses.push(response.status());
-      }
-    });
+    const styleStatuses = recordStyleStatuses(page);
+    // A page route wins over the context route of the fixtures.
+    await page.route(isStyleUrl, (route) =>
+      route.fulfill({ status: 401, body: '' }),
+    );
+
+    await page.goto('/map');
+
+    // The page asked for the raster style and got the 401: without this the
+    // alert could come from any other failed request.
+    await expect.poll(() => unique(styleStatuses)).toEqual([401]);
+    await expect(loadAlert(page)).toBeVisible();
+    await expect(shownAlerts(page)).toHaveText([LOAD_ERROR]);
+    await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'false');
+    // A refused style is not asked for again, and nothing else is requested.
+    await drawTwoFrames(page);
+    expect(vietmapUrls).toEqual([VIETMAP_STYLE_URL]);
+  });
+
+  test('REQ-41-3: when the tiles of the raster style answer 401 with an empty body while the map loads, the load alert shows, and stays after the map finished loading', async ({
+    page,
+  }) => {
+    const vietmapUrls = recordVietmapUrls(page);
+    const styleStatuses = recordStyleStatuses(page);
     // Page routes win over the context route of the fixtures.
     await page.route(isStyleUrl, (route) =>
       route.fulfill({
@@ -229,7 +257,7 @@ test.describe('REQ-41-1 REQ-41-3 viewing the map', () => {
       if (tiles.requested === 1) {
         await heldTileMayAnswer;
       }
-      await route.fulfill(WRONG_KEY_TILE_ANSWER);
+      await route.fulfill(REFUSED_TILE_ANSWER);
       tiles.answered401 += 1;
     });
     // The browser reports a refused answer as a failed request.
@@ -242,11 +270,14 @@ test.describe('REQ-41-1 REQ-41-3 viewing the map', () => {
 
     await page.goto('/map');
 
-    // Scenario "Wrong key": tiles answered 401 while the map is loading.
+    // The page asked for the raster style and got it with 200: the alert
+    // below comes from the tiles, not from the style.
+    await expect.poll(() => unique(styleStatuses)).toEqual([200]);
+    // Tiles answered 401 while the map is loading.
     await expect(loadAlert(page)).toBeVisible();
     await expect(shownAlerts(page)).toHaveText([LOAD_ERROR]);
     await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'false');
-    // Every tile but the held one has its 401, and the style came with 200.
+    // Every tile but the held one has its 401.
     await expect.poll(() => tiles.requested - tiles.answered401).toBe(1);
     expect(tiles.answered401).toBeGreaterThanOrEqual(1);
     expect(unique(styleStatuses)).toEqual([200]);
