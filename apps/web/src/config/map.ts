@@ -75,12 +75,24 @@ export const userMapViewState = (position: LatLng): MapViewState | null => {
  */
 export const POSITION_PRIVACY_RADIUS_METERS = 5000;
 
+const MEAN_EARTH_RADIUS_METERS = 6371000;
+
+const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
+
 /** True when `center` is less than the privacy radius from `position`. */
 export const isInsidePositionPrivacyRadius = (
   center: { lat: number; lng: number },
   position: { lat: number; lng: number },
 ): boolean => {
-  void center;
-  void position;
-  throw new Error('not implemented');
+  // Haversine great-circle distance.
+  const centerLat = toRadians(center.lat);
+  const positionLat = toRadians(position.lat);
+  const halfLatDelta = (positionLat - centerLat) / 2;
+  const halfLngDelta = toRadians(position.lng - center.lng) / 2;
+  const haversine =
+    Math.sin(halfLatDelta) ** 2 +
+    Math.cos(centerLat) * Math.cos(positionLat) * Math.sin(halfLngDelta) ** 2;
+  const distanceMeters =
+    2 * MEAN_EARTH_RADIUS_METERS * Math.asin(Math.sqrt(haversine));
+  return distanceMeters < POSITION_PRIVACY_RADIUS_METERS;
 };

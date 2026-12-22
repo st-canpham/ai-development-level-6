@@ -14,6 +14,7 @@ import type { LatLng, PlaceResponse } from '@travel/shared';
 import { environment } from '@config/environment';
 import {
   initialMapViewState,
+  isInsidePositionPrivacyRadius,
   type MapViewState,
   PLACE_ZOOM,
   userMapViewState,
@@ -126,8 +127,9 @@ const VietmapView = ({
   const t = useTranslations('map');
   const [status, setStatus] = useState<MapLoadStatus>('loading');
   // The position stays in this state: it is never stored or sent to the api.
-  // It moves the map, and a move the page makes is never reported (see
-  // handleMoveEnd), so a place search cannot carry it either.
+  // It moves the map, and neither a move the page makes nor a hand move that
+  // ends inside the privacy radius of it is reported (see handleMoveEnd), so
+  // a place search cannot carry it either.
   const [userView, setUserView] = useState<MapViewState | null>(null);
   const hasAskedPosition = useRef(false);
 
@@ -162,10 +164,22 @@ const VietmapView = ({
     if (event.originalEvent === undefined) {
       return;
     }
-    onUserMove?.({
+    const center: LatLng = {
       lat: event.viewState.latitude,
       lng: event.viewState.longitude,
-    });
+    };
+    // A hand move that stays near the person's position (a zoom, a nudge)
+    // would give the position away: the search keeps its previous centre.
+    if (
+      userView !== null &&
+      isInsidePositionPrivacyRadius(center, {
+        lat: userView.latitude,
+        lng: userView.longitude,
+      })
+    ) {
+      return;
+    }
+    onUserMove?.(center);
   };
 
   return (
