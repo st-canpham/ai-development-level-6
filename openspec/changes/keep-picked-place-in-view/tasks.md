@@ -39,5 +39,5 @@ at all (measured: `Expected: <= 4, Received: 16`).
 
 ## 5. Gates
 
-- [ ] 5.1 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for the touched packages (none of `packages/shared` or `apps/api` changes here; the runs of `add-place-search` 5.4 cover both changes); verify every mutation score is at least 70%.
+- [x] 5.1 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for the touched packages (none of `packages/shared` or `apps/api` changes here; the runs of `add-place-search` 5.4 cover both changes); verify every mutation score is at least 70%.
 - [ ] 5.2 Ships in the PR of `add-place-search` (`Closes #11`); archive with `/openspec-archive-change keep-picked-place-in-view` after `add-place-search`.

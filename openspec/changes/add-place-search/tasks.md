@@ -221,9 +221,9 @@ Playwright: whole e2e suite, 1 failed, 19 passed (40.3s)
 ## 5. Review and gates
 
 - [ ] 5.1 Manual check with the real provider (the user sets `MAP_PROVIDER=vietmap` and the services key in their local api env file): on `/map`, typing "cà phê Đà Lạt" lists VietMap places with 2-level addresses, picking one flies the map and pins a marker; typing "quận 5" still finds places; the browser network tab shows calls only to the api and to VietMap tiles, none to `maps.vietmap.vn/api/autocomplete` or `/api/place`. Record in `design.md`: the HTTP status and body shape of Place v4 for a made-up `refid` (correct the spec first if it is not `400`, `404` or a `200` without coordinates), and whether the same query sent twice with two different `focus` values returns the same `ref_id` for the same place.
-- [ ] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `api/autocomplete/v4`, `api/place/v4` and `VIETMAP_API_KEY` finds 0 matches.
-- [ ] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
-- [ ] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `packages/shared` and `apps/api`; verify every mutation score is at least 70%.
+- [x] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `api/autocomplete/v4`, `api/place/v4` and `VIETMAP_API_KEY` finds 0 matches.
+- [x] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
+- [x] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `packages/shared` and `apps/api`; verify every mutation score is at least 70%.
 - [ ] 5.5 Open the PR with `.github/pull_request_template.md`, `Closes #11`, labels `type: feature`, `priority: p1 high`, `status: in review` (issue #11 to `status: in review` too); add `claude-review` and answer or fix every comment; verify CI is green.
 
 ## Workflow follow-up
