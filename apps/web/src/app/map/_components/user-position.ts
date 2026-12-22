@@ -7,11 +7,6 @@ export const USER_POSITION_OPTIONS: PositionOptions = {
   maximumAge: 300_000,
 };
 
-// Stub (L6 commit order): replaced by the implementation commit.
-const notImplemented = (...args: unknown[]): never => {
-  throw new Error('not implemented', { cause: args });
-};
-
 /**
  * Asks the browser once for the person's position. Resolves to `null` when
  * the browser has no position API, the person denies the permission, or no
@@ -20,4 +15,22 @@ const notImplemented = (...args: unknown[]): never => {
  */
 export const requestUserPosition = (
   geolocation: Geolocation | undefined,
-): Promise<LatLng | null> => notImplemented(geolocation);
+): Promise<LatLng | null> =>
+  new Promise((resolve) => {
+    if (geolocation === undefined) {
+      resolve(null);
+      return;
+    }
+    geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+      },
+      () => {
+        resolve(null);
+      },
+      USER_POSITION_OPTIONS,
+    );
+  });

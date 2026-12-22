@@ -29,18 +29,35 @@ export interface MapViewState {
   zoom: number;
 }
 
-// Stub (L6 commit order): replaced by the implementation commit.
-const notImplemented = (...args: unknown[]): never => {
-  throw new Error('not implemented', { cause: args });
+/** Style URL for a tilemap key, or `null` when the key is empty or blank. */
+export const vietmapStyleUrl = (key: string): string | null => {
+  const trimmedKey = key.trim();
+  if (trimmedKey.length === 0) {
+    return null;
+  }
+  return `${VIETMAP_STYLE_URL}?apikey=${encodeURIComponent(trimmedKey)}`;
 };
 
-/** Style URL for a tilemap key, or `null` when the key is empty or blank. */
-export const vietmapStyleUrl = (key: string): string | null =>
-  notImplemented(key);
-
 /** First view of the map: the Vietnam overview. */
-export const initialMapViewState = (): MapViewState => notImplemented();
+export const initialMapViewState = (): MapViewState => ({
+  longitude: VIETNAM_OVERVIEW_CENTER.lng,
+  latitude: VIETNAM_OVERVIEW_CENTER.lat,
+  zoom: VIETNAM_OVERVIEW_ZOOM,
+});
 
 /** View centred on `position`, or `null` when it is outside the Vietnam box. */
-export const userMapViewState = (position: LatLng): MapViewState | null =>
-  notImplemented(position);
+export const userMapViewState = (position: LatLng): MapViewState | null => {
+  const isInsideVietnamBox =
+    position.lat >= VIETNAM_BOUNDS.minLat &&
+    position.lat <= VIETNAM_BOUNDS.maxLat &&
+    position.lng >= VIETNAM_BOUNDS.minLng &&
+    position.lng <= VIETNAM_BOUNDS.maxLng;
+  if (!isInsideVietnamBox) {
+    return null;
+  }
+  return {
+    longitude: position.lng,
+    latitude: position.lat,
+    zoom: USER_LOCATION_ZOOM,
+  };
+};
