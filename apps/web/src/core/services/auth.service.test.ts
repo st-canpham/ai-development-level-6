@@ -27,7 +27,7 @@ import { authSessionStore } from './auth-session.store';
 vi.mock('@config/environment', () => ({
   environment: {
     apiBaseUrl: 'http://api.test',
-    googleMapsKey: '',
+    vietmapTilemapKey: '',
     googleClientId: '',
   },
 }));

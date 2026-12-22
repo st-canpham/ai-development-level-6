@@ -45,7 +45,8 @@ Phạm vi MVP: **một thành phố thí điểm** (cần chốt), thiết kế 
 | -------------------------------------------------------------------- | ----------------------------------------------------------- | ----- |
 | [#13](https://github.com/st-canpham/ai-development-level-6/issues/13) | Dùng thử không cần đăng ký, đăng nhập Google để lưu        | Full  |
 | [#29](https://github.com/st-canpham/ai-development-level-6/issues/29) | Giao diện mobile-first, cài như app (PWA)                   | Quick |
-| [#11](https://github.com/st-canpham/ai-development-level-6/issues/11) | Chuyển sang Google Maps, tìm kiếm địa điểm trên bản đồ     | Full  |
+| [#41](https://github.com/st-canpham/ai-development-level-6/issues/41) | Chuyển bản đồ web sang VietMap, mở ở vị trí người dùng      | Full  |
+| [#11](https://github.com/st-canpham/ai-development-level-6/issues/11) | Tìm kiếm địa điểm trên bản đồ (VietMap)                     | Full  |
 | [#15](https://github.com/st-canpham/ai-development-level-6/issues/15) | Tạo chuyến đi: điểm đến + số ngày (ngày cụ thể tuỳ chọn)    | Full  |
 | [#16](https://github.com/st-canpham/ai-development-level-6/issues/16) | Một danh sách chia theo ngày: khu "Chưa xếp", kéo thả       | Full  |
 | [#17](https://github.com/st-canpham/ai-development-level-6/issues/17) | Bản đồ lịch trình: marker đánh số, tuyến, thời gian từng chặng | Quick |
@@ -56,7 +57,8 @@ Phạm vi MVP: **một thành phố thí điểm** (cần chốt), thiết kế 
 
 | Issue                                                                | Tính năng                                                        | Tier  |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------- | ----- |
-| [#33](https://github.com/st-canpham/ai-development-level-6/issues/33) | Thẻ chi tiết địa điểm: review Google, thẻ biên tập, số lịch trình | Quick |
+| [#33](https://github.com/st-canpham/ai-development-level-6/issues/33) | Thẻ chi tiết địa điểm: đánh giá của người dùng, thẻ biên tập, số lịch trình | Quick |
+| [#25](https://github.com/st-canpham/ai-development-level-6/issues/25) | Đánh giá và review địa điểm do người dùng viết                   | Full  |
 | [#12](https://github.com/st-canpham/ai-development-level-6/issues/12) | Nhập dữ liệu địa điểm mở, chống trùng, ánh xạ danh mục           | Full  |
 | [#34](https://github.com/st-canpham/ai-development-level-6/issues/34) | Bộ sưu tập biên tập và thẻ đặc điểm                              | Full  |
 | [#35](https://github.com/st-canpham/ai-development-level-6/issues/35) | Nhập địa điểm từ link TikTok, YouTube, Facebook (AI)              | Full  |
@@ -79,7 +81,8 @@ flowchart LR
   s13["#13 Đăng nhập, chế độ khách"] --> s15["#15 Chuyến đi"]
   s13 --> s14["#14 Sở thích"]
   s15 --> s16["#16 Danh sách chia ngày"]
-  s11["#11 Google Maps, tìm kiếm"] --> s16
+  s41["#41 Bản đồ VietMap"] --> s11["#11 Tìm kiếm địa điểm"]
+  s11 --> s16
   s16 --> s17["#17 Bản đồ lịch trình"]
   s16 --> s18["#18 Sắp tuyến trong ngày"]
   s18 --> s32["#32 Xếp lịch giúp tôi"]
@@ -87,6 +90,8 @@ flowchart LR
   s16 --> s33
   s16 --> s12["#12 Dữ liệu mở"]
   s12 --> s34["#34 Biên tập, thẻ"]
+  s12 --> s25["#25 Review riêng"]
+  s25 --> s33
   s11 --> s35["#35 Nhập từ link"]
   s16 --> s35
   s14 --> s28["#28 Gợi ý"]
@@ -96,7 +101,7 @@ flowchart LR
   s29["#29 Mobile-first, PWA"]
 ```
 
-Làm được ngay từ đầu: **#11**, **#13**, **#29**.
+Làm được ngay từ đầu: **#41**, **#13**, **#29**.
 
 ## 6. Dữ liệu địa điểm
 
@@ -106,9 +111,9 @@ Ba lớp, xếp theo thời điểm có dữ liệu:
 | ------------ | -------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Dữ liệu nền  | Có những địa điểm nào, loại gì         | Overture Places, Foursquare OS Places, OpenStreetMap (#12)                                |
 | Biên tập     | Chỗ nào đáng đi, đặc điểm gì           | Bộ sưu tập và thẻ do đội ngũ tuyển chọn (#34)                                              |
-| Dữ liệu riêng | Người dùng thật sự thích chỗ nào       | Lượt thêm vào chuyến đi, link video được xác nhận (#35); phase 2: check-in, review       |
+| Dữ liệu riêng | Người dùng thật sự thích chỗ nào       | Lượt thêm vào chuyến đi, link video được xác nhận (#35), review riêng (#25); phase 2: check-in |
 
-**Google Maps** dùng cho bản đồ, tìm kiếm, tuyến đường và hiển thị số sao, review, ảnh. Theo điều khoản Google, chỉ lưu lâu dài `place_id`; nội dung Google chỉ để hiển thị, không dùng để tính điểm.
+**VietMap** dùng cho bản đồ, tìm kiếm và tuyến đường (Google Maps Platform không dùng được ở Việt Nam, quyết định 2026-12-18; chọn VietMap ngày 2026-12-22). Số sao và review do người dùng app viết (#25), không lấy từ nhà cung cấp bản đồ. Điều khoản lưu và cache dữ liệu của VietMap chưa có bằng văn bản, nên tạm thời chỉ lưu lâu dài `ref_id`; điểm gợi ý chỉ tính từ dữ liệu riêng và dữ liệu mở.
 
 **Điểm chất lượng** của một địa điểm pha trộn dữ liệu riêng với điểm ban đầu, để dữ liệu riêng tự chiếm ưu thế khi nhiều dần:
 
@@ -140,8 +145,8 @@ Kết quả được cache theo URL; mỗi người có giới hạn số link m
 ## 9. Nguyên tắc kỹ thuật
 
 - Quy tắc nghiệp vụ (sắp tuyến, chia ngày, tính giờ, ánh xạ danh mục, chống trùng, chấm điểm gợi ý) nằm trong `packages/core`, được API thực thi; web không tự tính lại. Mobile app sau này dùng chung API.
-- Nhà cung cấp bên ngoài nằm sau port: `MAP_PROVIDER` (Google, có `FakeMapProvider`), `PLACE_EXTRACTOR` (AI, có bản giả).
-- **Phát triển không tốn tiền:** test và CI chỉ dùng bản giả; dev local mặc định dùng bản giả; project Google dev có hạn mức cứng theo ngày và cảnh báo ngân sách; key dev và production tách riêng.
+- Nhà cung cấp bên ngoài nằm sau port: `MAP_PROVIDER` (VietMap, có `FakeMapProvider`), `PLACE_EXTRACTOR` (AI, có bản giả).
+- **Phát triển không tốn tiền:** test và CI chỉ dùng bản giả; dev local mặc định dùng bản giả; key VietMap của dev nằm trong hạn mức miễn phí, tilemap key giới hạn theo `localhost`; key dev và production tách riêng.
 - Key REST và key AI chỉ ở `apps/api`; web chỉ có key hiển thị bản đồ, giới hạn theo domain.
 - Nội dung riêng tư mặc định; người khác truy cập nhận 404.
 
@@ -149,8 +154,8 @@ Kết quả được cache theo URL; mỗi người có giới hạn số link m
 
 | Rủi ro                                          | Cách giảm                                                                       |
 | ----------------------------------------------- | ------------------------------------------------------------------------------- |
-| Chi phí Google tăng theo lượt xem               | Chỉ gọi chi tiết khi mở thẻ, field mask, hạn mức và cảnh báo ngân sách           |
-| Phụ thuộc Google                                | Port `MAP_PROVIDER`; điểm gợi ý chỉ dựa trên dữ liệu riêng và dữ liệu mở        |
+| Chi phí VietMap tăng theo lượt dùng             | Chờ 300 ms khi gõ tìm kiếm, giới hạn số điểm mỗi ngày (ma trận), theo dõi hạn mức |
+| Phụ thuộc VietMap                               | Port `MAP_PROVIDER`; điểm gợi ý chỉ dựa trên dữ liệu riêng và dữ liệu mở        |
 | Video không có tên địa điểm đọc được            | Spike đo tỉ lệ trước; luôn có ô tự gõ tên                                       |
 | Công biên tập                                   | Một thành phố, 100-200 địa điểm; cần người phụ trách                            |
 | Đối thủ (Wanderlog, các app nhập từ TikTok)     | Tập trung Việt Nam: tiếng Việt không dấu, dữ liệu địa phương, Zalo, "Xếp lịch giúp tôi" |
@@ -159,12 +164,13 @@ Kết quả được cache theo URL; mỗi người có giới hạn số link m
 ## 11. Quyết định cần chốt
 
 - [ ] Thành phố thí điểm (một thành phố) và người phụ trách biên tập, số giờ mỗi tuần.
-- [ ] Spike: bảng giá, SKU theo trường dữ liệu và điều khoản cache của Google Maps Platform.
+- [ ] Hỏi VietMap bằng văn bản: được lưu và cache những trường nào (`ref_id`, tên, địa chỉ, toạ độ), yêu cầu ghi nguồn trên bản đồ, giới hạn số điểm của Route và Matrix, hạn mức dùng thử thực tế.
+- [ ] Hỏi VietMap: có ô bản đồ vector theo chuẩn Mapbox Vector Tile cho MapLibre không. Hiện MapLibre không đọc được ô vector của VietMap, nên web dùng bản đồ raster (#41).
 - [ ] Spike: oEmbed TikTok trả những trường nào; tỉ lệ nhận diện địa điểm trên 30-50 video thật.
 - [ ] Spike: độ phủ Overture / Foursquare OS / OSM ở thành phố thí điểm.
-- [ ] Giới hạn địa điểm mỗi ngày theo giới hạn ma trận thời gian của Google.
+- [ ] Giới hạn địa điểm mỗi ngày theo giới hạn và chi phí ma trận thời gian của VietMap.
 
 ## 12. Ngoài phase 1
 
-- **Phase 2** ([#31](https://github.com/st-canpham/ai-development-level-6/issues/31)): check-in bằng ảnh (#20), tiến độ chuyến đi (#21), chia sẻ ảnh check-in (#22), công khai và sao chép lịch trình (#36), cộng đồng (#24), review riêng (#25), kiểm duyệt (#26), trending (#27).
+- **Phase 2** ([#31](https://github.com/st-canpham/ai-development-level-6/issues/31)): check-in bằng ảnh (#20), tiến độ chuyến đi (#21), chia sẻ ảnh check-in (#22), công khai và sao chép lịch trình (#36), cộng đồng (#24), kiểm duyệt (#26), trending (#27).
 - **Sau đó:** mobile app native; chế độ random cho người lười (dùng lại bộ chấm điểm của #28); creator đăng bộ sưu tập; đối tác nhà hàng, homestay, đặt xe, thuê xe.

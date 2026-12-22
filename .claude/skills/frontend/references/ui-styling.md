@@ -47,7 +47,7 @@ Tokens live in `src/app/globals.css` (`:root` and `.dark`). `--primary` is the t
 
 ## Map styles
 
-Google Maps brings its own styles. Size the map with Tailwind through the `Map` component's `className` (`h-[70vh] w-full rounded-lg`); do not restyle Google's map controls or attribution with global CSS (the terms require them to stay visible).
+MapLibre brings its own styles (`maplibre-gl/dist/maplibre-gl.css`, imported by the map component). Size the map with Tailwind on the map's wrapper (`h-[70vh] w-full rounded-lg`); do not restyle or hide the map controls or the attribution with global CSS (the map vendor's attribution must stay visible).
 
 ## Do not
 

@@ -1,3 +1,67 @@
-// Da Nang city centre.
-export const DEFAULT_MAP_CENTER = { lat: 16.0471, lng: 108.2208 };
-export const DEFAULT_MAP_ZOOM = 13;
+import type { LatLng } from '@travel/shared';
+
+/**
+ * VietMap's raster street map style (PNG tiles); the tilemap key goes in
+ * `apikey`. Raster because MapLibre cannot read the tiles of VietMap's vector
+ * styles.
+ */
+export const VIETMAP_STYLE_URL =
+  'https://maps.vietmap.vn/api/maps/raster/styles.json';
+
+/** The whole of Vietnam: the view until the person's position is known. */
+export const VIETNAM_OVERVIEW_CENTER: LatLng = { lat: 16, lng: 106 };
+export const VIETNAM_OVERVIEW_ZOOM = 5;
+
+/** Zoom of the map once it is centred on the person's position. */
+export const USER_LOCATION_ZOOM = 13;
+
+/**
+ * A position inside this box (edges included) is worth centring the map on.
+ * A view default only, not a business rule: nothing in the api depends on it.
+ */
+export const VIETNAM_BOUNDS = {
+  minLat: 8,
+  maxLat: 23.5,
+  minLng: 102,
+  maxLng: 110,
+};
+
+/** View of the map in MapLibre's order: longitude first. */
+export interface MapViewState {
+  longitude: number;
+  latitude: number;
+  zoom: number;
+}
+
+/** Style URL for a tilemap key, or `null` when the key is empty or blank. */
+export const vietmapStyleUrl = (key: string): string | null => {
+  const trimmedKey = key.trim();
+  if (trimmedKey.length === 0) {
+    return null;
+  }
+  return `${VIETMAP_STYLE_URL}?apikey=${encodeURIComponent(trimmedKey)}`;
+};
+
+/** First view of the map: the Vietnam overview. */
+export const initialMapViewState = (): MapViewState => ({
+  longitude: VIETNAM_OVERVIEW_CENTER.lng,
+  latitude: VIETNAM_OVERVIEW_CENTER.lat,
+  zoom: VIETNAM_OVERVIEW_ZOOM,
+});
+
+/** View centred on `position`, or `null` when it is outside the Vietnam box. */
+export const userMapViewState = (position: LatLng): MapViewState | null => {
+  const isInsideVietnamBox =
+    position.lat >= VIETNAM_BOUNDS.minLat &&
+    position.lat <= VIETNAM_BOUNDS.maxLat &&
+    position.lng >= VIETNAM_BOUNDS.minLng &&
+    position.lng <= VIETNAM_BOUNDS.maxLng;
+  if (!isInsideVietnamBox) {
+    return null;
+  }
+  return {
+    longitude: position.lng,
+    latitude: position.lat,
+    zoom: USER_LOCATION_ZOOM,
+  };
+};

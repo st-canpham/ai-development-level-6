@@ -17,7 +17,7 @@ export const userRole = pgEnum('user_role', ['guest', 'user', 'admin']);
  * A guest (no sign-up) or a person signed in with Google. Owned data in later
  * features points at `users.id` whatever the role, so a guest that signs in
  * keeps or transfers its data (OpenSpec change add-guest-and-google-sign-in).
- * Name and avatar come from the user's own Google account, not Google Maps.
+ * Name and avatar come from the user's own Google account, not a map vendor.
  */
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),

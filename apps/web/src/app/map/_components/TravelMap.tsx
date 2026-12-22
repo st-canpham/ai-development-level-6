@@ -1,17 +1,31 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CircleAlert } from 'lucide-react';
-import {
-  APILoadingStatus,
-  APIProvider,
-  Map as GoogleMap,
-  useApiLoadingStatus,
-} from '@vis.gl/react-google-maps';
+import { Map as MapLibreMap, Marker, useMap } from '@vis.gl/react-maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { environment } from '@config/environment';
-import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '@config/map';
+import {
+  initialMapViewState,
+  type MapViewState,
+  userMapViewState,
+  vietmapStyleUrl,
+} from '@config/map';
 import { Alert, AlertDescription } from '@shared/components/ui/alert';
+import {
+  type MapLoadEvent,
+  type MapLoadStatus,
+  nextMapLoadStatus,
+} from './map-load-status';
+import { requestUserPosition } from './user-position';
+
+// MapLibre looks for its worker file next to its own module, which a bundle
+// does not keep: the bundler emits the file and gives its URL here.
+const MAPLIBRE_WORKER_URL = new URL(
+  'maplibre-gl/dist/maplibre-gl-worker.mjs',
+  import.meta.url,
+).href;
 
 interface MapNoticeProps {
   message: string;
@@ -24,51 +38,100 @@ const MapNotice = ({ message }: MapNoticeProps) => (
   </Alert>
 );
 
-const FAILED_STATUSES: string[] = [
-  APILoadingStatus.FAILED,
-  APILoadingStatus.AUTH_FAILURE,
-];
+interface UserLocationMarkerProps {
+  view: MapViewState;
+  label: string;
+}
 
-// Google calls this global when it rejects the key (invalid, wrong referrer,
-// API not enabled); the library only reports a script that fails to load.
-const AUTH_FAILURE_CALLBACK = 'gm_authFailure';
-type WindowWithAuthFailure = Window &
-  Partial<Record<typeof AUTH_FAILURE_CALLBACK, () => void>>;
-
-const MapLoadNotice = () => {
-  const t = useTranslations('map');
-  const status = useApiLoadingStatus();
-  const [hasAuthFailure, setHasAuthFailure] = useState(false);
+// Rendered inside the map, so the map exists when the effect runs.
+const UserLocationMarker = ({ view, label }: UserLocationMarkerProps) => {
+  const { current: map } = useMap();
 
   useEffect(() => {
-    const target = window as WindowWithAuthFailure;
-    target[AUTH_FAILURE_CALLBACK] = () => setHasAuthFailure(true);
-    return () => {
-      delete target[AUTH_FAILURE_CALLBACK];
-    };
+    // A jump, not a flight: no animation, and no tiles of the zooms between.
+    map?.jumpTo({ center: [view.longitude, view.latitude], zoom: view.zoom });
+  }, [map, view]);
+
+  return (
+    <Marker longitude={view.longitude} latitude={view.latitude} anchor="center">
+      <span
+        role="img"
+        aria-label={label}
+        className="block size-4 rounded-full border-2 border-background bg-primary shadow-md"
+      />
+    </Marker>
+  );
+};
+
+interface VietmapViewProps {
+  styleUrl: string;
+}
+
+// Owns the map, its load status and the position of the person. Rendered only
+// with a style URL, so without a tilemap key nothing here runs.
+const VietmapView = ({ styleUrl }: VietmapViewProps) => {
+  const t = useTranslations('map');
+  const [status, setStatus] = useState<MapLoadStatus>('loading');
+  // The position stays in this state: it is never sent anywhere or stored.
+  const [userView, setUserView] = useState<MapViewState | null>(null);
+  const hasAskedPosition = useRef(false);
+
+  useEffect(() => {
+    // React strict mode runs this effect twice in dev: the browser is asked
+    // once. There is no cleanup, so the one answer always reaches the state.
+    if (hasAskedPosition.current) {
+      return;
+    }
+    hasAskedPosition.current = true;
+    void requestUserPosition(navigator.geolocation).then((position) => {
+      setUserView(position === null ? null : userMapViewState(position));
+    });
   }, []);
 
-  if (!hasAuthFailure && !FAILED_STATUSES.includes(status)) {
-    return null;
-  }
-  return <MapNotice message={t('loadError')} />;
+  const handleMapEvent = (event: MapLoadEvent) => {
+    setStatus((current) => nextMapLoadStatus(current, event));
+  };
+
+  const handleLoad = () => {
+    handleMapEvent('load');
+  };
+
+  const handleError = () => {
+    handleMapEvent('error');
+  };
+
+  return (
+    <>
+      {status === 'failed' && <MapNotice message={t('loadError')} />}
+      <div
+        role="region"
+        aria-label={t('regionLabel')}
+        aria-busy={status === 'loading'}
+        className="h-[70vh] w-full overflow-hidden rounded-lg border"
+      >
+        <MapLibreMap
+          mapStyle={styleUrl}
+          initialViewState={initialMapViewState()}
+          workerUrl={MAPLIBRE_WORKER_URL}
+          onLoad={handleLoad}
+          onError={handleError}
+        >
+          {userView !== null && (
+            <UserLocationMarker view={userView} label={t('userLocation')} />
+          )}
+        </MapLibreMap>
+      </div>
+    </>
+  );
 };
 
 export const TravelMap = () => {
   const t = useTranslations('map');
+  const styleUrl = vietmapStyleUrl(environment.vietmapTilemapKey);
 
-  if (environment.googleMapsKey.length === 0) {
+  if (styleUrl === null) {
     return <MapNotice message={t('missingKey')} />;
   }
 
-  return (
-    <APIProvider apiKey={environment.googleMapsKey}>
-      <MapLoadNotice />
-      <GoogleMap
-        className="h-[70vh] w-full overflow-hidden rounded-lg border"
-        defaultCenter={DEFAULT_MAP_CENTER}
-        defaultZoom={DEFAULT_MAP_ZOOM}
-      />
-    </APIProvider>
-  );
+  return <VietmapView styleUrl={styleUrl} />;
 };

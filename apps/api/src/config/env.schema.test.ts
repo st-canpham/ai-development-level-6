@@ -53,7 +53,7 @@ describe('validateEnv', () => {
         PORT: '3011',
         CORS_ORIGIN: 'http://localhost:3010',
         DATABASE_URL: 'postgres://u:p@db:5432/travel_wt1',
-        GOOGLE_MAPS_API_KEY: 'k',
+        VIETMAP_API_KEY: 'k',
         AUTH_JWT_SECRET: SECRET_32,
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
         ACCESS_TOKEN_TTL_SECONDS: '60',
@@ -64,7 +64,7 @@ describe('validateEnv', () => {
       PORT: 3011,
       CORS_ORIGIN: 'http://localhost:3010',
       DATABASE_URL: 'postgres://u:p@db:5432/travel_wt1',
-      GOOGLE_MAPS_API_KEY: 'k',
+      VIETMAP_API_KEY: 'k',
       AUTH_JWT_SECRET: SECRET_32,
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
       AUTH_FAKE_GOOGLE_VERIFIER: false,
@@ -158,7 +158,7 @@ describe('validateEnv', () => {
     { PORT: 'abc' },
     { DATABASE_URL: 'not a url' },
     { CORS_ORIGIN: 3000 },
-    { GOOGLE_MAPS_API_KEY: 123 },
+    { VIETMAP_API_KEY: 123 },
     { AUTH_JWT_SECRET: 'x'.repeat(31) },
     { ACCESS_TOKEN_TTL_SECONDS: '0' },
     { ACCESS_TOKEN_TTL_SECONDS: '900.5' },
@@ -311,5 +311,66 @@ describe('validateEnv', () => {
         expect(message).not.toContain(CLIENT_ID_REQUIRED);
       },
     );
+  });
+
+  describe('REQ-41-4 VietMap services key of the api', () => {
+    /** What `validateEnv(LOCAL)` gives: no map key of any vendor. */
+    const LOCAL_DEFAULTS = {
+      NODE_ENV: 'development',
+      PORT: 3001,
+      CORS_ORIGIN: 'http://localhost:3000',
+      DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      AUTH_FAKE_GOOGLE_VERIFIER: true,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+    };
+
+    it('REQ-41-4: holds VIETMAP_API_KEY `k` when it is set to `k`', () => {
+      expect(validateEnv({ ...LOCAL, VIETMAP_API_KEY: 'k' })).toEqual({
+        ...LOCAL_DEFAULTS,
+        VIETMAP_API_KEY: 'k',
+      });
+    });
+
+    it('REQ-41-4: starts without VIETMAP_API_KEY, a key the schema knows but does not default', () => {
+      const withKey = validateEnv({ ...LOCAL, VIETMAP_API_KEY: 'k' });
+      const withoutKey = validateEnv(LOCAL);
+
+      expect(Object.keys(withKey)).toContain('VIETMAP_API_KEY');
+      expect(Object.keys(withoutKey)).not.toContain('VIETMAP_API_KEY');
+      expect(withoutKey).toEqual(LOCAL_DEFAULTS);
+    });
+
+    it('REQ-41-4: rejects VIETMAP_API_KEY set to the number 123 and names the variable', () => {
+      const message = errorMessageOf({ ...LOCAL, VIETMAP_API_KEY: 123 });
+
+      expect(message).toMatch(/^Invalid environment variables: /);
+      expect(message).toContain('VIETMAP_API_KEY');
+    });
+
+    it('REQ-41-4: ignores the old GOOGLE_MAPS_API_KEY `k`: neither name is in the configuration', () => {
+      const env = validateEnv({ ...LOCAL, GOOGLE_MAPS_API_KEY: 'k' });
+
+      expect(Object.keys(env)).not.toContain('GOOGLE_MAPS_API_KEY');
+      expect(Object.keys(env)).not.toContain('VIETMAP_API_KEY');
+      expect(env).toEqual(LOCAL_DEFAULTS);
+    });
+
+    it('REQ-41-4: does not validate the old GOOGLE_MAPS_API_KEY (the number 123 is ignored too)', () => {
+      const config = { ...LOCAL, GOOGLE_MAPS_API_KEY: 123 };
+
+      expect(errorMessageOf(config)).toBe('no error');
+      expect(validateEnv(config)).toEqual(LOCAL_DEFAULTS);
+    });
+
+    it('REQ-41-4: reads the key only from VIETMAP_API_KEY when both names are set', () => {
+      expect(
+        validateEnv({
+          ...LOCAL,
+          GOOGLE_MAPS_API_KEY: 'old',
+          VIETMAP_API_KEY: 'k',
+        }),
+      ).toEqual({ ...LOCAL_DEFAULTS, VIETMAP_API_KEY: 'k' });
+    });
   });
 });
