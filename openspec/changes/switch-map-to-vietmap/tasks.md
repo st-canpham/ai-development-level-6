@@ -188,7 +188,7 @@ With the repo owner's tilemap key the tiles of the vector style `tm` answer `200
 - [x] 4c.1 Main session: REQ-41-1 names `https://maps.vietmap.vn/api/maps/raster/styles.json`; REQ-41-3 "Wrong key" is the style answering `401` (the raster style refuses a wrong key); proposal, design (context, style row, flows, coverage, risks, open question) and the VietMap question list in `docs/product/phase-1.md` follow; verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-1 loads the VietMap raster style`).
 - [x] 4c.2 test-writer: `map.test.ts` and the style route of `test/e2e/support/fixtures.ts` use the raster style URL; `map.spec.ts` gets the "Wrong key" failure test (style `401`) and its tile failure test uses a raster source. Verify the tests that name the URL fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
 - [x] 4c.3 implementer: `VIETMAP_STYLE_URL` in `apps/web/src/config/map.ts` is the raster style URL; verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green; commit source only.
-- [ ] 4c.4 Main session: run `pnpm spec:check` and the web build bundle search of 5.2 again, and repeat the check with the real key (overview, a position in Da Nang, a position in Bangkok).
+- [x] 4c.4 Main session: run `pnpm spec:check` and the web build bundle search of 5.2 again, and repeat the check with the real key (overview, a position in Da Nang, a position in Bangkok).
 
 Red summary of 4c.2 (vitest):
 
