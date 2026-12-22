@@ -30,5 +30,5 @@ WHEN a person opens `/map` with a tilemap key and the browser returns the person
 #### Scenario: Position arrives after a place was picked
 
 - **WHEN** a person picks the place "Cầu Rồng" (latitude `16.0611`, longitude `108.2272`) in the place search and the browser then returns latitude `21.0285`, longitude `105.8542`
-- **THEN** the marker named `Cầu Rồng` stays at most `4` pixels from the centre of the region named `Bản đồ`
+- **THEN** the tip of the pin named `Cầu Rồng` (the middle of its bottom edge) stays at most `4` pixels from the centre of the region named `Bản đồ`
 - **AND** a marker named `Vị trí của bạn` is shown
