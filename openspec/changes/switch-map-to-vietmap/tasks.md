@@ -132,19 +132,53 @@ pnpm test:e2e   (whole suite; `pnpm test:e2e -- <file>` does not filter)
 VietMap answers `200` for the style with any key and `401` only for tiles, and MapLibre fires `load` after failed tiles, so the first version showed an empty map with no alert. Decision of the repo owner (2026-12-22): the alert stays once an error came before the first load.
 
 - [x] 4b.1 Main session: update REQ-41-3 in the delta spec (tile failures, alert stays after `load`), the proposal and the design (context, decision row, flows, state diagram, risks); verify `pnpm exec openspec validate switch-map-to-vietmap --strict` passes; commit (`docs(map): REQ-41-3 keeps the load alert after failed tiles`).
-- [ ] 4b.2 test-writer: in `map-load-status.test.ts` the transition `failed` + `load` gives `failed`; in `map.spec.ts` the failure test of the map flow uses a style with one vector source whose tiles answer `401` and asserts the alert is shown and still there after the tile requests ended. Verify both fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
+- [x] 4b.2 test-writer: in `map-load-status.test.ts` the transition `failed` + `load` gives `failed`; in `map.spec.ts` the failure test of the map flow uses a style with one vector source whose tiles answer `401` and asserts the alert is shown and still there after the tile requests ended. Verify both fail at an assertion against the current code, paste the red summaries below, commit test files and this `tasks.md` only.
 - [ ] 4b.3 implementer: `nextMapLoadStatus` keeps `failed` on `load`; verify `pnpm --filter @travel/web test` and `pnpm test:e2e` are green; commit source only.
 
 Red summary of 4b.2 (vitest):
 
 ```
-(pasted by the test-writer)
+pnpm --filter @travel/web exec vitest run
+ Test Files  1 failed | 7 passed (8)
+      Tests  3 failed | 103 passed (106)
+ (106 = the 105 of before plus 1 new test, the wrong-key sequence; the other
+  7 tests of map-load-status.test.ts, the 5 unchanged transitions among them,
+  stay green)
+
+ ❯ src/app/map/_components/map-load-status.test.ts (10 tests | 3 failed)
+   × REQ-41-3: failed + load stays failed (the alert stays after the first load)
+     AssertionError: expected 'ready' to be 'failed' // Object.is equality
+     Expected: "failed"
+     Received: "ready"
+     (map-load-status.test.ts:24, nextMapLoadStatus('failed', 'load'))
+   × REQ-41-3: a wrong key (2 tiles answer 401, then the first load) ends failed
+     AssertionError: expected 'ready' to be 'failed' // Object.is equality
+     (map-load-status.test.ts:48, the load after 2 errors)
+   × REQ-41-3: the alert stays after the first load (a tile error while loading, then the load, ends failed)
+     AssertionError: expected 'ready' to be 'failed' // Object.is equality
+     (map-load-status.test.ts:55, the load after 1 error)
 ```
 
 Red summary of 4b.2 (Playwright):
 
 ```
-(pasted by the test-writer)
+pnpm test:e2e   (whole suite)
+  1 failed
+  11 passed (32.8s)   (8 of auth.spec.ts and the 3 other tests of map.spec.ts, unchanged)
+
+ ✘ map.spec.ts:195 › REQ-41-1 REQ-41-3 viewing the map › REQ-41-3: with a wrong key (style 200, every tile 401 with an empty body) the load alert shows, and stays after the map finished loading
+   Error: the load alert is still shown after the first load of the map
+   expect(locator).toBeVisible() failed
+   Locator: getByRole('alert').filter({ hasText: 'Không tải được bản đồ. Vui lòng thử lại.' })
+   Expected: visible
+   Timeout: 5000ms
+   Error: element(s) not found
+   (map.spec.ts:288, the assertion after the last tile request ended. Everything
+    before it passes on the current code: the alert is visible and `aria-busy`
+    is `false` while 5 of the 6 tiles have their 401 and 1 is held back, the
+    style answered 200, and after the held tile got its 401 the 6 requests
+    ended and stayed quiet for 1000 ms. Same line in 5 of 5 runs with
+    `playwright test test/e2e/map.spec.ts --repeat-each 5`: 5 failed, 15 passed.)
 ```
 
 ## 5. Review and gates

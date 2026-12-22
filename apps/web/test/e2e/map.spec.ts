@@ -3,7 +3,8 @@ import { expect, test, VIETMAP_STYLE_URL } from './support/fixtures';
 
 // OpenSpec change switch-map-to-vietmap (PBI-41): the `/map` page. Locale
 // vi-VN. The web build has the tilemap key `e2e-tilemap-key`; the fixtures
-// answer the VietMap style URL with an empty style, so VietMap is never called.
+// answer the VietMap style URL with an empty style, and the wrong-key test
+// answers the style and its tiles itself, so VietMap is never called.
 
 const PAGE_TITLE = 'Bản đồ';
 const MAP_REGION = 'Bản đồ';
@@ -33,6 +34,74 @@ const shownAlerts = (page: Page): Locator =>
   page.getByRole('alert').filter({ hasText: /\S/ });
 
 const isStyleUrl = (url: URL): boolean => url.href === VIETMAP_STYLE_URL;
+
+/** Tile URLs of the style below: on the VietMap host, with the tilemap key. */
+const TILE_URL_TEMPLATE =
+  'https://maps.vietmap.vn/maps/tiles/e2e/{z}/{x}/{y}.pbf?apikey=e2e-tilemap-key';
+const TILE_URL_PATTERN =
+  /^https:\/\/maps\.vietmap\.vn\/maps\/tiles\/e2e\/\d+\/\d+\/\d+\.pbf\?apikey=e2e-tilemap-key$/;
+/** The tile under the centre of the Vietnam overview (16.0, 106.0, zoom 5). */
+const OVERVIEW_CENTRE_TILE_URL =
+  'https://maps.vietmap.vn/maps/tiles/e2e/5/25/14.pbf?apikey=e2e-tilemap-key';
+
+/**
+ * Shaped like the real `tm` style, which VietMap serves with `200` for any
+ * key: one vector source whose tile URLs carry the key, and one layer that
+ * draws it (the map requests tiles only for a source that a layer uses).
+ */
+const STYLE_WITH_TILES = {
+  version: 8,
+  sources: {
+    openmaptiles: {
+      type: 'vector',
+      tiles: [TILE_URL_TEMPLATE],
+      minzoom: 0,
+      maxzoom: 14,
+    },
+  },
+  layers: [
+    {
+      id: 'water',
+      type: 'fill',
+      source: 'openmaptiles',
+      'source-layer': 'water',
+      paint: { 'fill-color': '#a0c8f0' },
+    },
+  ],
+};
+
+const isTileUrl = (url: URL): boolean => TILE_URL_PATTERN.test(url.href);
+
+/**
+ * What VietMap answers to a tile request with a wrong key: `401`, an empty
+ * body, and no header that lets a page of another origin read the answer, so
+ * the browser refuses it. Playwright adds `access-control-allow-origin: <page
+ * origin>` to a fulfilled answer that does not name that header, which would
+ * let the page read the 401. Naming it with an empty value (no origin allowed)
+ * is the only way to keep it out: the browser then refuses the answer as it
+ * refuses the real one.
+ */
+const WRONG_KEY_TILE_ANSWER = {
+  status: 401,
+  body: '',
+  headers: { 'access-control-allow-origin': '' },
+};
+
+/** No tile request has ended for this long: the map has nothing left to load. */
+const TILE_QUIET_MS = 1_000;
+
+/** Resolves when the page has drawn 2 more frames (the map works per frame). */
+const drawTwoFrames = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
 
 /** The URLs the page requests from VietMap, in order (filled while it runs). */
 const recordVietmapUrls = (page: Page): string[] => {
@@ -123,26 +192,102 @@ test.describe('REQ-41-1 REQ-41-3 viewing the map', () => {
     expect(unique(vietmapUrls)).toEqual([VIETMAP_STYLE_URL]);
   });
 
-  test('REQ-41-3: a style request answered 401 with an empty body shows the load alert', async ({
+  test('REQ-41-3: with a wrong key (style 200, every tile 401 with an empty body) the load alert shows, and stays after the map finished loading', async ({
     page,
   }) => {
+    const vietmapUrls = recordVietmapUrls(page);
     const styleStatuses: number[] = [];
     page.on('response', (response) => {
       if (response.url() === VIETMAP_STYLE_URL) {
         styleStatuses.push(response.status());
       }
     });
-    // A page route wins over the context route of the fixtures.
+    // Page routes win over the context route of the fixtures.
     await page.route(isStyleUrl, (route) =>
-      route.fulfill({ status: 401, body: '' }),
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(STYLE_WITH_TILES),
+      }),
     );
+
+    const tiles = {
+      requested: 0,
+      answered401: 0,
+      refused: 0,
+      lastRefusedAt: 0,
+    };
+    // The first tile request is held back: as long as one tile has no answer
+    // the map cannot finish its first load, so the two scenarios are seen one
+    // after the other (the alert while loading, then the alert after the load).
+    let answerHeldTile: () => void = () => undefined;
+    const heldTileMayAnswer = new Promise<void>((resolve) => {
+      answerHeldTile = resolve;
+    });
+    await page.route(isTileUrl, async (route) => {
+      tiles.requested += 1;
+      if (tiles.requested === 1) {
+        await heldTileMayAnswer;
+      }
+      await route.fulfill(WRONG_KEY_TILE_ANSWER);
+      tiles.answered401 += 1;
+    });
+    // The browser reports a refused answer as a failed request.
+    page.on('requestfailed', (request) => {
+      if (isTileUrl(new URL(request.url()))) {
+        tiles.refused += 1;
+        tiles.lastRefusedAt = Date.now();
+      }
+    });
 
     await page.goto('/map');
 
+    // Scenario "Wrong key": tiles answered 401 while the map is loading.
     await expect(loadAlert(page)).toBeVisible();
-    await expect(loadAlert(page)).toHaveText(LOAD_ERROR);
+    await expect(shownAlerts(page)).toHaveText([LOAD_ERROR]);
     await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'false');
-    expect(unique(styleStatuses)).toEqual([401]);
+    // Every tile but the held one has its 401, and the style came with 200.
+    await expect.poll(() => tiles.requested - tiles.answered401).toBe(1);
+    expect(tiles.answered401).toBeGreaterThanOrEqual(1);
+    expect(unique(styleStatuses)).toEqual([200]);
+
+    // Scenario "Alert stays after the first load": the last tile gets its 401,
+    // so nothing is left to load and the map reports its first load.
+    answerHeldTile();
+    // The page has no element that says "the first load happened" (`aria-busy`
+    // is `false` from the first error on), so the test waits for it: every
+    // tile request has ended, none has ended for TILE_QUIET_MS, and the page
+    // has drawn 2 more frames. The map reports the load in the frame after its
+    // last tile failed; the code that cleared the alert on that load removed
+    // it about 40 ms after the last tile, far inside the quiet period.
+    await expect
+      .poll(
+        () => ({
+          tilesWithoutAnswer: tiles.requested - tiles.answered401,
+          tilesNotEnded: tiles.requested - tiles.refused,
+          isQuiet: Date.now() - tiles.lastRefusedAt >= TILE_QUIET_MS,
+        }),
+        { timeout: 10_000 },
+      )
+      .toEqual({ tilesWithoutAnswer: 0, tilesNotEnded: 0, isQuiet: true });
+    await drawTwoFrames(page);
+
+    // The map asked VietMap only for the style and for tiles of its source,
+    // among them the tile under the centre of the Vietnam overview.
+    expect(tiles.answered401).toBe(tiles.requested);
+    expect(unique(vietmapUrls)).toContain(OVERVIEW_CENTRE_TILE_URL);
+    expect(
+      unique(vietmapUrls).filter(
+        (url) => url !== VIETMAP_STYLE_URL && !isTileUrl(new URL(url)),
+      ),
+    ).toEqual([]);
+
+    await expect(
+      loadAlert(page),
+      'the load alert is still shown after the first load of the map',
+    ).toBeVisible();
+    await expect(shownAlerts(page)).toHaveText([LOAD_ERROR]);
+    await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'false');
   });
 });
 
