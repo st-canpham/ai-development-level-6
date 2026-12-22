@@ -183,10 +183,10 @@ pnpm test:e2e   (whole suite)
 
 ## 5. Review and gates
 
-- [ ] 5.1 Manual check with the real tilemap key (the repo owner sets `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in `apps/web/.env.local` of this worktree): `/map` opens on the whole of Vietnam with styled controls and attribution and the browser asks for the position; after allowing it the map jumps to the real position at zoom 13 with the `Vị trí của bạn` marker on it; after blocking it (site settings, then reload) the map stays on the whole of Vietnam with no marker and no alert; with a wrong key the `loadError` alert shows; with an empty key the `missingKey` notice shows; the browser network tab lists only `localhost` and `maps.vietmap.vn`. If the map stays blank with a valid key, switch `TravelMap` to `@vietmap/vietmap-gl-js` (design, Risks) and repeat.
-- [ ] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `VIETMAP_API_KEY` and `maps.googleapis.com` finds 0 matches.
-- [ ] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
-- [ ] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `apps/api`; verify the mutation score is at least 70%.
+- [ ] 5.1 Manual check with the real tilemap key (the repo owner sets `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in `apps/web/.env.local` of this worktree): `/map` opens on the whole of Vietnam with styled controls and attribution and the browser asks for the position; after allowing it the map jumps to the real position at zoom 13 with the `Vị trí của bạn` marker on it and no alert (if the `loadError` alert shows with a valid key, note which request failed in the browser console: any map error before the first load raises it); after blocking it (site settings, then reload) the map stays on the whole of Vietnam with no marker and no alert; with a wrong key the `loadError` alert shows; with an empty key the `missingKey` notice shows; the browser network tab lists only `localhost` and `maps.vietmap.vn`. If the map stays blank with a valid key, switch `TravelMap` to `@vietmap/vietmap-gl-js` (design, Risks) and repeat.
+- [x] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `VIETMAP_API_KEY` and `maps.googleapis.com` finds 0 matches.
+- [x] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
+- [x] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `apps/api`; verify the mutation score is at least 70%.
 - [ ] 5.5 Open the PR with `.github/pull_request_template.md`, `Closes #41`, the env rename under a "Developers must" heading, labels `type: enhancement`, `priority: p1 high`, `status: in review` (issue #41 to `status: in review` too); add `claude-review` and answer or fix every comment; verify CI is green. The PR needs the other code owner's approval (it changes `CLAUDE.md`, `.claude/` and `apps/*/package.json`).
 
 ## Workflow follow-up

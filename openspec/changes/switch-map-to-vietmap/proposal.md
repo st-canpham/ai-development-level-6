@@ -14,6 +14,7 @@ Spec tier: **Full** (7 requirements, new dependencies `maplibre-gl` and `@vis.gl
 - Map load failure (map tiles refused for a wrong key `401`, used-up quota `423` or rate limit `429`, style not fetched, no network): the existing `loadError` notice, which stays until the page is reloaded. A failure after the map is ready does not raise the notice.
 - **BREAKING (local env files)**: the web reads `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in place of `NEXT_PUBLIC_GOOGLE_MAPS_KEY`; the api reads `VIETMAP_API_KEY` in place of `GOOGLE_MAPS_API_KEY` (still optional, still read by nothing until PBI-11). Developers rename the values in their own env files.
 - Browser e2e builds the web with a fake tilemap key; the e2e fixtures answer the VietMap style URL with a local empty style and keep aborting every other request outside localhost.
+- `docs/product/phase-1.md` also records two decisions already taken in epic #10: own reviews (PBI-25) move from phase 2 to phase 1 and the place card (PBI-33) shows only our own data, because no Google content is available.
 - Docs and agent rules name VietMap: `CLAUDE.md`, `.claude/rules/web.md`, `.claude/rules/api.md`, the `frontend` skill, `README.md`, `docs/product/phase-1.md`. The Google Maps terms rule ("store only `place_id`") is replaced by: until VietMap confirms its terms in writing, store only the VietMap `ref_id` long-term; ratings, reviews and scores come from our own and open data.
 
 ## Capabilities
@@ -30,7 +31,7 @@ None (`auth` is not touched).
 
 - **apps/web**: `TravelMap.tsx` (MapLibre map in place of the Google map), `src/config/map.ts` (style URL, first view, Vietnam box and position view helpers), a load-status helper and a position helper next to `TravelMap.tsx`, `src/config/environment.ts`, `messages/vi/map.json`, `messages/en/map.json`, `.env.example`, `playwright.config.ts`, `test/e2e/support/fixtures.ts`, new `test/e2e/map.spec.ts`.
 - **apps/api**: `src/config/env.schema.ts` and `.env.example` (`VIETMAP_API_KEY`), comments in `src/providers/map`, `package.json` description. No endpoint changes.
-- **packages/shared, packages/core, packages/db**: unchanged.
+- **packages/shared, packages/core**: unchanged. **packages/db**: one comment in `src/schema.ts` no longer names Google Maps.
 - **Dependencies**: add `maplibre-gl` (`^6.20.0`, BSD-3-Clause) and `@vis.gl/react-maplibre` (`^8.1.3`, MIT) to apps/web; remove `@vis.gl/react-google-maps`. Both new versions are older than the 21-day release age, so no exclusion is needed.
 - **External service**: VietMap tilemap (style, tiles, glyphs, sprites from `maps.vietmap.vn`), called only by the browser with the tilemap key. Tiles are billed as 1 transaction per 25 tiles, inside the free allowance for development.
 - **Developers**: set `NEXT_PUBLIC_VIETMAP_TILEMAP_KEY` in `apps/web/.env.local` and restrict the key to `localhost` referrers in the VietMap console; the agent does not read or edit env files.

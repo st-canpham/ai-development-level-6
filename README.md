@@ -35,7 +35,7 @@ scripts/           Worktree, spec-check and label tooling.
 - **Node.js 22** (see `.nvmrc`) and **pnpm 10** through Corepack: `corepack enable pnpm`. npm is not used in this repo.
 - **Docker**, for PostgreSQL + PostGIS (and the devcontainer).
 - **gitleaks**, used by the pre-commit hook: `brew install gitleaks` (the devcontainer installs it).
-- **VietMap tilemap key** (optional), created in the VietMap console (maps.vietmap.vn), restricted to `localhost` referrers. Without it the map page shows a notice and nothing is billed. The map page asks the browser for your position to centre the map; the position never leaves the browser. `apps/api` uses `FakeMapProvider` until the VietMap adapter lands (#11).
+- **VietMap tilemap key** (optional), created in the VietMap console (maps.vietmap.vn), restricted to `localhost` referrers. Without it the map page shows a notice and nothing is billed. The map page asks the browser for your position to centre the map; the position is never sent to our api or stored (the map tiles around it are still requested from VietMap). `apps/api` uses `FakeMapProvider` until the VietMap adapter lands (#11).
 
 ## Setup
 
