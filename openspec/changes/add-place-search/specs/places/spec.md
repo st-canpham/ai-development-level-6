@@ -61,7 +61,7 @@ IF a place request has `q` shorter than 2 or longer than 100 characters after tr
 
 #### Scenario: Coordinates that are not numbers
 
-- **WHEN** a guest calls `GET /places/autocomplete` with `q` `"cầu"`, `lat` `"abc"` and `lng` `108.2208`
+- **WHEN** a guest calls `GET /places/autocomplete` with `q` `"cầu"`, `lng` `108.2208` and `lat` `"abc"` or the empty value `lat=`
 - **THEN** the system answers `400` and the map provider receives 0 calls
 
 #### Scenario: Place id with a provider prefix is accepted
