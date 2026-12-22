@@ -32,7 +32,10 @@ const SEARCH_WAIT_MS = 300;
 const placeService = new PlaceService();
 
 interface PlaceSearchProps {
-  /** Suggestions near this point rank first (the map centre). */
+  /**
+   * Suggestions near this point rank first: the picked place or the map
+   * centre the person chose, never the person's position.
+   */
   near: LatLng;
   /** Called with the place of the picked suggestion, once it is loaded. */
   onSelect: (place: PlaceResponse) => void;

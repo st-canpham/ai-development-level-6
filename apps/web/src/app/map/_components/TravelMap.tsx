@@ -48,7 +48,7 @@ const MapNotice = ({ message }: MapNoticeProps) => (
 interface UserLocationMarkerProps {
   view: MapViewState;
   label: string;
-  /** `false` once a place is picked: the map stays on the place. */
+  /** `false` while a picked place is shown: the map stays on the place. */
   shouldCenter: boolean;
 }
 
@@ -113,7 +113,7 @@ const PlaceMarker = ({ place }: PlaceMarkerProps) => {
 interface VietmapViewProps {
   styleUrl: string;
   selectedPlace: PlaceResponse | null;
-  onCenterChange?: (center: LatLng) => void;
+  onUserMove?: (center: LatLng) => void;
 }
 
 // Owns the map, its load status and the position of the person. Rendered only
@@ -121,11 +121,13 @@ interface VietmapViewProps {
 const VietmapView = ({
   styleUrl,
   selectedPlace,
-  onCenterChange,
+  onUserMove,
 }: VietmapViewProps) => {
   const t = useTranslations('map');
   const [status, setStatus] = useState<MapLoadStatus>('loading');
-  // The position stays in this state: it is never sent anywhere or stored.
+  // The position stays in this state: it is never stored or sent to the api.
+  // It moves the map, and a move the page makes is never reported (see
+  // handleMoveEnd), so a place search cannot carry it either.
   const [userView, setUserView] = useState<MapViewState | null>(null);
   const hasAskedPosition = useRef(false);
 
@@ -154,7 +156,13 @@ const VietmapView = ({
   };
 
   const handleMoveEnd = (event: ViewStateChangeEvent) => {
-    onCenterChange?.({
+    // Only a move by the person's hand carries the pointer, wheel, touch or
+    // key event behind it. The jump to the person's position and the flight
+    // to a picked place carry none and are not reported (REQ-41-7).
+    if (event.originalEvent === undefined) {
+      return;
+    }
+    onUserMove?.({
       lat: event.viewState.latitude,
       lng: event.viewState.longitude,
     });
@@ -181,7 +189,7 @@ const VietmapView = ({
             <UserLocationMarker
               view={userView}
               label={t('userLocation')}
-              shouldCenter
+              shouldCenter={selectedPlace === null}
             />
           )}
           {selectedPlace !== null && <PlaceMarker place={selectedPlace} />}
@@ -194,13 +202,17 @@ const VietmapView = ({
 interface TravelMapProps {
   /** The picked place: shown as a marker named by the place name. */
   selectedPlace?: PlaceResponse | null;
-  /** Called with the map centre after each move; never without a map. */
-  onCenterChange?: (center: LatLng) => void;
+  /**
+   * Called with the map centre after each move the person makes by hand
+   * (drag, wheel, touch, keys); never for a move the page makes itself, and
+   * never without a map.
+   */
+  onUserMove?: (center: LatLng) => void;
 }
 
 export const TravelMap = ({
   selectedPlace = null,
-  onCenterChange,
+  onUserMove,
 }: TravelMapProps) => {
   const t = useTranslations('map');
   const styleUrl = vietmapStyleUrl(environment.vietmapTilemapKey);
@@ -213,7 +225,7 @@ export const TravelMap = ({
     <VietmapView
       styleUrl={styleUrl}
       selectedPlace={selectedPlace}
-      onCenterChange={onCenterChange}
+      onUserMove={onUserMove}
     />
   );
 };
