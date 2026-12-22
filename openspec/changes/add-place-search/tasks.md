@@ -176,13 +176,46 @@ map.spec.ts and the 8 of auth.spec.ts.
 ## 4c. Position privacy radius (spec first, then stub, red, green)
 
 - [x] 4c.1 Design: a hand move whose centre is less than 5000 m from the person's known position is not used as the search centre (REQ-41-7); commit with the stub `isInsidePositionPrivacyRadius(center, position)` and `POSITION_PRIVACY_RADIUS_METERS` (5000) in `apps/web/src/config/map.ts`, body throwing `not implemented`.
-- [ ] 4c.2 Red tests (test-writer, test files only), citing REQ-41-7: unit tests in `apps/web/src/config/map.test.ts` for the helper (same point inside; a centre 4999 m north of `21.0285, 105.8542` inside, 5000 m and 5001 m outside; a point east of the position at the same distances); browser e2e in `place-search.spec.ts`: position granted in Ha Noi, the map has moved to it, the person zooms the map with the keyboard or the wheel without moving it away, then types "cầu": the request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.02` or `105.85`. Paste the red summaries below and commit.
+- [x] 4c.2 Red tests (test-writer, test files only), citing REQ-41-7: unit tests in `apps/web/src/config/map.test.ts` for the helper (same point inside; centres 4990 m north, south, east and west of `21.0285, 105.8542` inside and 5010 m outside, a 10 m margin so the test does not depend on the distance formula); browser e2e in `place-search.spec.ts`: position granted in Ha Noi, the map has moved to it, the person zooms the map with the keyboard or the wheel without moving it away, then types "cầu": the request carries `lat` `16` and `lng` `106` and 0 api requests contain `21.02` or `105.85`. Paste the red summaries below and commit.
 - [ ] 4c.3 Green (implementer, source only): the helper, and `TravelMap` not reporting a hand move inside the radius when a position is known. Verify `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:e2e` are green.
 
 Red summary (4c.2):
 
 ```
-(pasted by the test-writer)
+vitest: pnpm --filter @travel/web test
+ Test Files  1 failed | 8 passed (9)
+      Tests  13 failed | 118 passed (131)
+ src/config/map.test.ts > REQ-41-7 a map centre near the position is not a search centre
+ (each fails with `Error: not implemented` at isInsidePositionPrivacyRadius, src/config/map.ts:85)
+ x REQ-41-7: the position itself (21.0285, 105.8542) is inside the radius
+ x REQ-41-7: a centre 1 m north of 21.0285, 105.8542 is inside the radius
+ x REQ-41-7: a centre 4990 m north of 21.0285, 105.8542 is inside the radius
+ x REQ-41-7: a centre 4990 m south of 21.0285, 105.8542 is inside the radius
+ x REQ-41-7: a centre 4990 m east of 21.0285, 105.8542 is inside the radius
+ x REQ-41-7: a centre 4990 m west of 21.0285, 105.8542 is inside the radius
+ x REQ-41-7: a centre 5010 m north of 21.0285, 105.8542 is outside the radius
+ x REQ-41-7: a centre 5010 m south of 21.0285, 105.8542 is outside the radius
+ x REQ-41-7: a centre 5010 m east of 21.0285, 105.8542 is outside the radius
+ x REQ-41-7: a centre 5010 m west of 21.0285, 105.8542 is outside the radius
+ x REQ-41-7: a centre in Da Nang (16.0611, 108.2272) is outside the radius of Ha Noi
+ x REQ-41-7: the overview centre (16, 106) is outside the radius of Ha Noi
+ x REQ-41-7: 4990 m east is inside and 5010 m east is outside at the latitude of Ca Mau (9.1769, 105.1524) too
+ Green by design: REQ-41-7: the privacy radius is 5000 m (the constant is in the stub).
+ The tests stand 10 m on each side of the limit (4990 m, 5010 m), not at 4999/5000/5001 m, so
+ they hold for haversine or equirectangular distance and for either usual Earth radius.
+
+Playwright: whole e2e suite, 1 failed, 19 passed (40.3s)
+ x test/e2e/place-search.spec.ts:380 REQ-41-7 a place search never sends the position of the
+   person > position allowed in Ha Noi > REQ-41-7: with the map moved to 21.0285, 105.8542 and
+   then zoomed in with the + key, typing "cầu" searches near 16, 106 and 0 api requests hold
+   21.02 or 105.85
+   place-search.spec.ts:427 expect(nearOf(search)).toEqual(OVERVIEW_CENTRE)
+   Expected { lat: 16, lng: 106 }
+   Received { lat: 21.028500000000008, lng: 105.85419999999999 }
+ Gesture: a click on the map beside the marker (keyboard focus), then the + key. A probe showed
+ that `+`, `=` and a click followed by `=` each end in a move that carries the key event, and
+ that one `mouse.wheel` call at the centre reports no hand move in today's code (the search
+ kept 16, 106), so the wheel is not used.
 ```
 
 ## 5. Review and gates

@@ -39,6 +39,16 @@ const DRAG_PX = 200;
  */
 const DRAG_REST_MS = 400;
 
+/**
+ * Start of the latitude and of the longitude of every point within about
+ * 1000 m of Ha Noi: a centre that a zoom nudged by metres still holds them.
+ */
+const NEAR_POSITION_TEXTS = ['21.02', '105.85'];
+/** The click that puts the keyboard on the map lands this far off its centre. */
+const FOCUS_CLICK_OFFSET_PX = { x: 150, y: 100 };
+/** The map ends a keyboard zoom (300 ms) well inside this time. */
+const KEY_ZOOM_REST_MS = 1500;
+
 const AUTOCOMPLETE_PATH = '/places/autocomplete';
 const UNAVAILABLE = {
   statusCode: 502,
@@ -101,6 +111,9 @@ const cauRongMarker = (page: Page): Locator =>
 
 const holdsPosition = (text: string): boolean =>
   POSITION_TEXTS.some((position) => text.includes(position));
+
+const isNearPosition = (text: string): boolean =>
+  NEAR_POSITION_TEXTS.some((position) => text.includes(position));
 
 /** Distance on each axis between the centres of two visible elements. */
 const centreOffset = async (
@@ -359,6 +372,72 @@ test.describe('REQ-41-7 a place search never sends the position of the person', 
             (request) =>
               holdsPosition(request.url()) ||
               holdsPosition(request.postData() ?? ''),
+          )
+          .map((request) => `${request.method()} ${request.url()}`),
+      ).toEqual([]);
+    });
+
+    test('REQ-41-7: with the map moved to 21.0285, 105.8542 and then zoomed in with the + key, typing "cầu" searches near 16, 106 and 0 api requests hold 21.02 or 105.85', async ({
+      page,
+    }) => {
+      const requests: Request[] = [];
+      page.on('request', (request) => requests.push(request));
+
+      await page.goto('/map');
+      // The map has moved to the position: its marker is in the centre.
+      await expect(positionMarker(page)).toBeVisible();
+      await expect(mapRegion(page)).toHaveAttribute('aria-busy', 'false');
+      await expect(async () => {
+        const offset = await centreOffset(
+          positionMarker(page),
+          mapRegion(page),
+        );
+        expect(offset.x).toBeLessThanOrEqual(MAX_CENTRE_OFFSET_PX);
+        expect(offset.y).toBeLessThanOrEqual(MAX_CENTRE_OFFSET_PX);
+      }).toPass({ timeout: 5_000 });
+      const box = await mapRegion(page).boundingBox();
+      expect(box).not.toBeNull();
+
+      // The person clicks the map beside the marker, which puts the keyboard
+      // on it, and zooms in with the + key: a move by hand (it carries the key
+      // event) that leaves the centre on the position.
+      await page.mouse.click(
+        (box?.x ?? 0) + (box?.width ?? 0) / 2 + FOCUS_CLICK_OFFSET_PX.x,
+        (box?.y ?? 0) + (box?.height ?? 0) / 2 + FOCUS_CLICK_OFFSET_PX.y,
+      );
+      await page.keyboard.press('+');
+      await rest(page, KEY_ZOOM_REST_MS);
+      await drawTwoFrames(page);
+      // Zoomed, not moved away: the position is still in the centre.
+      const offsetAfterZoom = await centreOffset(
+        positionMarker(page),
+        mapRegion(page),
+      );
+      expect(offsetAfterZoom.x).toBeLessThanOrEqual(MAX_CENTRE_OFFSET_PX);
+      expect(offsetAfterZoom.y).toBeLessThanOrEqual(MAX_CENTRE_OFFSET_PX);
+
+      const [search] = await Promise.all([
+        waitForSearchOf(page, 'cầu'),
+        searchBox(page).fill('cầu'),
+      ]);
+      await expect(cauRongOption(page)).toBeVisible();
+
+      // A hand move less than 5000 m from the position is not a search
+      // centre: the search stays near the overview centre.
+      expect(nearOf(search)).toEqual(OVERVIEW_CENTRE);
+      const apiOrigin = new URL(search.url()).origin;
+      const apiRequests = requests.filter(
+        (request) => new URL(request.url()).origin === apiOrigin,
+      );
+      expect(apiRequests.map((request) => request.url())).toContain(
+        search.url(),
+      );
+      expect(
+        apiRequests
+          .filter(
+            (request) =>
+              isNearPosition(request.url()) ||
+              isNearPosition(request.postData() ?? ''),
           )
           .map((request) => `${request.method()} ${request.url()}`),
       ).toEqual([]);
