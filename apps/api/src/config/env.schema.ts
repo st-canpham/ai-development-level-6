@@ -58,7 +58,7 @@ export const EnvSchema = z
     }
     if (
       env.MAP_PROVIDER === 'vietmap' &&
-      (env.VIETMAP_API_KEY === undefined || env.VIETMAP_API_KEY === '')
+      (env.VIETMAP_API_KEY === undefined || env.VIETMAP_API_KEY.trim() === '')
     ) {
       ctx.addIssue({
         code: 'custom',

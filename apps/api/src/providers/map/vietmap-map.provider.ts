@@ -80,8 +80,9 @@ export class VietmapMapProvider implements MapProvider {
     const { display, name, address, lat, lng } = parsed.data;
     return {
       placeId,
-      // A street address has no place name: VietMap sends "".
-      name: name === '' ? address : name,
+      // A street address has no place name, and a ward or province has
+      // neither a name nor a street address: VietMap sends "" for each.
+      name: [name, address].find((text) => text !== '') ?? display,
       address: display,
       location: { lat, lng },
     };

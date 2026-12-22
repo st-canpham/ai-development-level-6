@@ -23,8 +23,11 @@ export const createMapProvider = (
 ): MapProvider => {
   if (settings.provider === 'fake') return new FakeMapProvider(FAKE_PLACES);
   // validateEnv refuses this at start-up; kept so the adapter never gets an
-  // empty key from another caller.
-  if (settings.vietmapApiKey === undefined || settings.vietmapApiKey === '') {
+  // empty or blank key from another caller.
+  if (
+    settings.vietmapApiKey === undefined ||
+    settings.vietmapApiKey.trim() === ''
+  ) {
     throw new Error('VIETMAP_API_KEY is required when MAP_PROVIDER=vietmap');
   }
   return new VietmapMapProvider(settings.vietmapApiKey);
