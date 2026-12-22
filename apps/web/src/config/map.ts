@@ -68,3 +68,19 @@ export const userMapViewState = (position: LatLng): MapViewState | null => {
     zoom: USER_LOCATION_ZOOM,
   };
 };
+
+/**
+ * A map centre closer than this to the person's position is treated as the
+ * position itself and never becomes a place-search centre (REQ-41-7).
+ */
+export const POSITION_PRIVACY_RADIUS_METERS = 5000;
+
+/** True when `center` is less than the privacy radius from `position`. */
+export const isInsidePositionPrivacyRadius = (
+  center: { lat: number; lng: number },
+  position: { lat: number; lng: number },
+): boolean => {
+  void center;
+  void position;
+  throw new Error('not implemented');
+};
