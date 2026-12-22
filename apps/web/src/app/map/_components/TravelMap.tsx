@@ -181,7 +181,7 @@ const VietmapView = ({
             <UserLocationMarker
               view={userView}
               label={t('userLocation')}
-              shouldCenter={selectedPlace === null}
+              shouldCenter
             />
           )}
           {selectedPlace !== null && <PlaceMarker place={selectedPlace} />}
