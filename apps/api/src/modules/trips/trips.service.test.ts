@@ -268,6 +268,67 @@ describe('REQ-46-1 TripsService.create', () => {
   });
 });
 
+// Review correction: without a `name`, the trip is named with the first 100
+// characters of the destination's name, so the name fits the limit of REQ-46-2.
+describe('REQ-46-1 TripsService.create default name of a long destination', () => {
+  const longPlace = (length: number): Place => ({
+    placeId: 'fake-ten-dai',
+    name: 'a'.repeat(length),
+    address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+    location: { lat: 16.0611, lng: 108.2272 },
+  });
+
+  it('REQ-46-1: a place named 120 characters "a" and no name in the body gives a name of 100 "a" and destination.name of 120 "a"', async () => {
+    getPlace.mockResolvedValue(longPlace(120));
+
+    const trip = await service.create(G1, {
+      destinationPlaceId: 'fake-ten-dai',
+      dayCount: 3,
+    });
+
+    expect(trip.name).toBe('a'.repeat(100));
+    expect(trip.destination.name).toBe('a'.repeat(120));
+    expect(TripSchema.safeParse(trip).success).toBe(true);
+    const stored = await repository.findById(trip.id);
+    expect(stored?.name).toBe('a'.repeat(100));
+    expect(stored?.destinationName).toBe('a'.repeat(120));
+    await expect(service.get(G1, trip.id)).resolves.toEqual(trip);
+  });
+
+  it('REQ-46-1: a place named 101 characters gives the first 100 of them, and one named 100 characters keeps them all', async () => {
+    const name101 = `${'b'.repeat(100)}c`;
+    getPlace.mockResolvedValueOnce({ ...longPlace(1), name: name101 });
+    getPlace.mockResolvedValueOnce(longPlace(100));
+
+    const cut = await service.create(G1, {
+      destinationPlaceId: 'fake-ten-dai',
+      dayCount: 3,
+    });
+    const whole = await service.create(G1, {
+      destinationPlaceId: 'fake-ten-dai',
+      dayCount: 3,
+    });
+
+    expect(cut.name).toBe('b'.repeat(100));
+    expect(cut.destination.name).toBe(name101);
+    expect(whole.name).toBe('a'.repeat(100));
+    expect(whole.destination.name).toBe('a'.repeat(100));
+  });
+
+  it('REQ-46-1: a name in the body is kept as it is for a place named 120 characters "a"', async () => {
+    getPlace.mockResolvedValue(longPlace(120));
+
+    const trip = await service.create(G1, {
+      destinationPlaceId: 'fake-ten-dai',
+      name: 'Đà Nẵng',
+      dayCount: 3,
+    });
+
+    expect(trip.name).toBe('Đà Nẵng');
+    expect(trip.destination.name).toBe('a'.repeat(120));
+  });
+});
+
 describe('REQ-46-3 TripsService.list and get', () => {
   it('REQ-46-3: G1 who created "Huế" and then "Đà Lạt" gets 2 trips, "Đà Lạt" first', async () => {
     const hue = await createTrip(G1, 'Huế', { at: T0 });
@@ -558,6 +619,47 @@ describe('REQ-46-2 TripsService.update field validation', () => {
       await expect(service.update(G1, hue.id, body)).resolves.toEqual({
         ...hue,
         ...body,
+      });
+    },
+  );
+});
+
+// Review correction: a start date is from 2000-01-01 to 2100-12-31.
+describe('REQ-46-2 TripsService.update start date range', () => {
+  it.each([
+    ['1999-12-31', { startDate: '1999-12-31' }],
+    ['2101-01-01', { startDate: '2101-01-01' }],
+    ['0000-01-01', { startDate: '0000-01-01' }],
+    ['0001-01-01', { startDate: '0001-01-01' }],
+    [
+      '1999-12-31 with the name "Huế mùa xuân"',
+      { name: 'Huế mùa xuân', startDate: '1999-12-31' },
+    ],
+  ])(
+    'REQ-46-2: the owner sending startDate %s gets 400, the trip is unchanged and the map provider receives 0 calls',
+    async (_label, body) => {
+      const hue = await createTrip(G1, 'Huế', { startDate: '2027-01-15' });
+      getPlace.mockClear();
+      clock.now = T2;
+      const update = vi.spyOn(repository, 'update');
+
+      const error = await failureOf(() => service.update(G1, hue.id, body));
+
+      expectBadRequest(error);
+      expect(update).not.toHaveBeenCalled();
+      await expect(service.get(G1, hue.id)).resolves.toEqual(hue);
+      expect(getPlace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([['2000-01-01'], ['2100-12-31']])(
+    'REQ-46-2: the owner sending startDate %s is answered the trip with that date',
+    async (startDate) => {
+      const hue = await createTrip(G1, 'Huế');
+
+      await expect(service.update(G1, hue.id, { startDate })).resolves.toEqual({
+        ...hue,
+        startDate,
       });
     },
   );

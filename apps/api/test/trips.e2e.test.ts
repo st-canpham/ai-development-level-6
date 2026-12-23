@@ -365,6 +365,137 @@ describe('trips API (e2e, PostgreSQL)', () => {
     });
   });
 
+  // Review correction: without a `name`, the trip is named with the first 100
+  // characters of the destination's name.
+  describe('REQ-46-1 default name of a destination longer than 100 characters', () => {
+    it('REQ-46-1: guest G1 posting without a name for a place the map provider names 120 characters "a" gets 201 with a name of 100 "a" and destination.name of 120 "a"', async () => {
+      const g1 = await startGuest();
+      getPlaceCalls.mockResolvedValueOnce({
+        placeId: 'fake-ten-dai',
+        name: 'a'.repeat(120),
+        address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+        location: { lat: 16.0611, lng: 108.2272 },
+      });
+
+      const response = await postTrip(g1.accessToken, {
+        destinationPlaceId: 'fake-ten-dai',
+        dayCount: 3,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body).toEqual({
+        id: expect.stringMatching(UUID),
+        name: 'a'.repeat(100),
+        destination: {
+          name: 'a'.repeat(120),
+          address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+          location: { lat: 16.0611, lng: 108.2272 },
+        },
+        dayCount: 3,
+        startDate: null,
+        createdAt: START_TEXT,
+        updatedAt: START_TEXT,
+      });
+      expect(TripSchema.safeParse(response.body).success).toBe(true);
+      expect(getPlaceCalls.mock.calls).toEqual([['fake-ten-dai']]);
+      const rows = await db.select().from(trips);
+      expect(rows.map((row) => [row.name, row.destinationName])).toEqual([
+        ['a'.repeat(100), 'a'.repeat(120)],
+      ]);
+
+      // The trip can be read and changed afterwards: its name fits REQ-46-2.
+      const read = await getTrip(g1.accessToken, String(response.body.id));
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual(response.body);
+    });
+  });
+
+  // Review correction: a start date is from 2000-01-01 to 2100-12-31.
+  describe('REQ-46-2 start date outside 2000 to 2100', () => {
+    it.each([['1999-12-31'], ['2101-01-01'], ['0000-01-01'], ['0001-01-01']])(
+      'REQ-46-2: a post with startDate "%s" answers 400, the map provider receives 0 calls and G1 has no trip',
+      async (startDate) => {
+        const g1 = await guestToken();
+
+        const response = await postTrip(g1, {
+          destinationPlaceId: 'fake-cau-rong',
+          dayCount: 2,
+          startDate,
+        });
+        const list = await listTrips(g1);
+
+        expect(response.status).toBe(400);
+        expect(response.body.statusCode).toBe(400);
+        expect(getPlaceCalls.mock.calls).toEqual([]);
+        expect(list.status).toBe(200);
+        expect(list.body).toEqual({ trips: [] });
+        expect(await db.select().from(trips)).toEqual([]);
+      },
+    );
+
+    it('REQ-46-2: startDate "2000-01-01" and startDate "2100-12-31" answer 201 with those dates', async () => {
+      const g1 = await guestToken();
+
+      const first = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 2,
+        startDate: '2000-01-01',
+      });
+      const last = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 2,
+        startDate: '2100-12-31',
+      });
+
+      expect([first.status, last.status]).toEqual([201, 201]);
+      expect([first.body.startDate, last.body.startDate]).toEqual([
+        '2000-01-01',
+        '2100-12-31',
+      ]);
+      const rows = await db.select().from(trips);
+      expect(rows.map((row) => row.startDate).sort()).toEqual([
+        '2000-01-01',
+        '2100-12-31',
+      ]);
+    });
+
+    it.each([['0000-01-01'], ['1999-12-31'], ['2101-01-01'], ['0001-01-01']])(
+      'REQ-46-2: a patch with { startDate: "%s" } on its own trip answers 400, the trip is unchanged and the map provider receives 0 calls',
+      async (startDate) => {
+        const g1 = await guestToken();
+        const hue = await createTrip(g1, 'Huế', { startDate: '2027-01-15' });
+        getPlaceCalls.mockClear();
+        tick();
+
+        const response = await patchTrip(g1, hue.id, { startDate });
+        const read = await getTrip(g1, hue.id);
+
+        expect(response.status).toBe(400);
+        expect(response.body.statusCode).toBe(400);
+        expect(getPlaceCalls.mock.calls).toEqual([]);
+        expect(read.status).toBe(200);
+        expect(read.body).toEqual(hue);
+        const rows = await db.select().from(trips);
+        expect(rows.map((row) => row.startDate)).toEqual(['2027-01-15']);
+      },
+    );
+
+    it('REQ-46-2: a patch with { startDate: "2000-01-01" } and then { startDate: "2100-12-31" } answers 200 with those dates', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      tick();
+
+      const first = await patchTrip(g1, hue.id, { startDate: '2000-01-01' });
+      const last = await patchTrip(g1, hue.id, { startDate: '2100-12-31' });
+
+      expect([first.status, last.status]).toEqual([200, 200]);
+      expect([first.body.startDate, last.body.startDate]).toEqual([
+        '2000-01-01',
+        '2100-12-31',
+      ]);
+    });
+  });
+
   describe('REQ-46-2 trip field validation', () => {
     it.each([
       ['dayCount 0', { destinationPlaceId: 'fake-cau-rong', dayCount: 0 }],

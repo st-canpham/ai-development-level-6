@@ -178,6 +178,43 @@ describe('REQ-46-2 CreateTripRequestSchema field validation', () => {
     });
   });
 
+  // Review correction: a start date is from 2000-01-01 to 2100-12-31.
+  it.each([
+    ['1999-12-31 (the day before the first one)', '1999-12-31'],
+    ['2101-01-01 (the day after the last one)', '2101-01-01'],
+    ['0000-01-01 (PostgreSQL has no year 0)', '0000-01-01'],
+    ['0001-01-01', '0001-01-01'],
+    ['1900-01-01', '1900-01-01'],
+    ['9999-12-31', '9999-12-31'],
+  ])(
+    'REQ-46-2: the startDate %s, outside 2000-01-01 to 2100-12-31, is refused',
+    (_label, startDate) => {
+      expect(accepts(CreateTripRequestSchema, { ...CREATE, startDate })).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    ['2000-01-01 (the first day)', '2000-01-01'],
+    ['2000-02-29 (leap day of 2000)', '2000-02-29'],
+    ['2100-12-31 (the last day)', '2100-12-31'],
+  ])(
+    'REQ-46-2: the startDate %s, inside 2000-01-01 to 2100-12-31, is accepted',
+    (_label, startDate) => {
+      expect(CreateTripRequestSchema.parse({ ...CREATE, startDate })).toEqual({
+        ...CREATE,
+        startDate,
+      });
+    },
+  );
+
+  it('REQ-46-2: 2100-02-29 is refused: 2100 is not a leap year', () => {
+    expect(
+      accepts(CreateTripRequestSchema, { ...CREATE, startDate: '2100-02-29' }),
+    ).toBe(false);
+  });
+
   it.each([
     ['an empty text', ''],
     ['"cầu rồng" (a space and accents)', 'cầu rồng'],
@@ -291,6 +328,33 @@ describe('REQ-46-2 UpdateTripRequestSchema field validation', () => {
   ])('REQ-46-2: %s is accepted', (_label, body) => {
     expect(UpdateTripRequestSchema.parse(body)).toEqual(body);
   });
+
+  // Review correction: a start date is from 2000-01-01 to 2100-12-31.
+  it.each([
+    ['1999-12-31', { startDate: '1999-12-31' }],
+    ['2101-01-01', { startDate: '2101-01-01' }],
+    ['0000-01-01', { startDate: '0000-01-01' }],
+    ['0001-01-01', { startDate: '0001-01-01' }],
+    [
+      '1999-12-31 with a valid name and dayCount',
+      { name: 'Huế', dayCount: 3, startDate: '1999-12-31' },
+    ],
+  ])(
+    'REQ-46-2: the startDate %s, outside 2000-01-01 to 2100-12-31, is refused',
+    (_label, body) => {
+      expect(accepts(UpdateTripRequestSchema, body)).toBe(false);
+    },
+  );
+
+  it.each([
+    ['2000-01-01', { startDate: '2000-01-01' }],
+    ['2100-12-31', { startDate: '2100-12-31' }],
+  ])(
+    'REQ-46-2: the startDate %s, inside 2000-01-01 to 2100-12-31, is accepted',
+    (_label, body) => {
+      expect(UpdateTripRequestSchema.parse(body)).toEqual(body);
+    },
+  );
 });
 
 describe('REQ-46-1 REQ-46-3 trip responses', () => {

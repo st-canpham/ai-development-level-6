@@ -20,6 +20,8 @@ const SUBMIT = 'Bắt đầu lên kế hoạch';
 const DESTINATION_REQUIRED = 'Chọn một điểm đến trong danh sách.';
 const DAY_COUNT_RANGE = 'Số ngày từ 1 đến 30.';
 const CREATE_ERROR = 'Không tạo được chuyến đi.';
+const LOAD_ERROR = 'Không tải được chuyến đi.';
+const START_DATE_INVALID = 'Ngày đi không hợp lệ.';
 const RETRY = 'Thử lại';
 const HEADER_TRIPS_LINK = 'Chuyến đi';
 const LIST_TITLE = 'Chuyến đi của tôi';
@@ -39,6 +41,8 @@ const UNKNOWN_TRIP_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
 const TRIP_URL =
   /\/trips\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRIPS_PATH = '/trips';
+const REFRESH_PATH = '/auth/refresh';
+const GUEST_PATH = '/auth/guest';
 const UNAVAILABLE = {
   statusCode: 502,
   code: 'MAP_PROVIDER_UNAVAILABLE',
@@ -78,6 +82,55 @@ const isApiCall =
       (typeof path === 'string' ? pathname === path : path.test(pathname))
     );
   };
+
+const loadAlert = (page: Page): Locator =>
+  page.getByRole('alert').filter({ hasText: LOAD_ERROR });
+
+/** The `method` requests the page sends from now on to a path `matches`. */
+const recordCalls = (
+  page: Page,
+  method: string,
+  matches: (pathname: string) => boolean,
+): string[] => {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === method && matches(pathname)) {
+      sent.push(`${method} ${pathname}`);
+    }
+  });
+  return sent;
+};
+
+/**
+ * Answers `POST /auth/refresh` with `503` in place of the api, which never
+ * sees the call: the refresh cookie of the person stays valid. The CORS
+ * preflight goes on. Returns the function that removes the handler.
+ */
+const failSessionRestore = async (page: Page): Promise<() => Promise<void>> => {
+  const isRefreshCall = (url: URL): boolean => url.pathname === REFRESH_PATH;
+  const origin = new URL(page.url()).origin;
+  const answer503 = async (route: Route): Promise<void> => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      headers: {
+        'access-control-allow-origin': origin,
+        'access-control-allow-credentials': 'true',
+      },
+      body: JSON.stringify({
+        statusCode: 503,
+        message: 'Service Unavailable',
+      }),
+    });
+  };
+  await page.route(isRefreshCall, answer503);
+  return () => page.unroute(isRefreshCall, answer503);
+};
 
 /** The `POST /trips` requests the page sends (filled while it runs). */
 const recordCreateCalls = (page: Page): string[] => {
@@ -350,6 +403,129 @@ test.describe('REQ-46-7 the trips of a guest follow the sign-in', () => {
     await expect(
       page.getByRole('listitem').filter({ has: tripLink }),
     ).toContainText('3 ngày');
+  });
+});
+
+// Review correction (design: "A reload never replaces a guest that may still
+// exist"): a page starts a guest only when the session restore answered "no
+// session". When the restore fails another way, the page shows its load error
+// and "Thử lại" restores again; a new guest would orphan the person's trips.
+test.describe('REQ-46-3 a session restore that fails never starts a new guest', () => {
+  test('REQ-46-3: a guest with the trip "Cầu Rồng" reloads /trips while POST /auth/refresh answers 503: "Không tải được chuyến đi." shows, no POST /auth/guest is sent, and "Thử lại" with the api healthy lists the trip', async ({
+    page,
+  }) => {
+    await createCauRongTrip(page);
+    await openTripList(page);
+    const tripLink = page.getByRole('link', { name: CAU_RONG, exact: true });
+    await expect(tripLink).toBeVisible();
+
+    const guestCalls = recordCalls(
+      page,
+      'POST',
+      (pathname) => pathname === GUEST_PATH,
+    );
+    const restoreApi = await failSessionRestore(page);
+    const [refresh] = await Promise.all([
+      page.waitForResponse(isApiCall('POST', REFRESH_PATH)),
+      page.reload(),
+    ]);
+
+    expect(refresh.status()).toBe(503);
+    await expect(loadAlert(page)).toBeVisible();
+    await expect(
+      loadAlert(page).getByRole('button', { name: RETRY, exact: true }),
+    ).toBeVisible();
+    // Neither the trips of another person nor "no trips" is shown.
+    await expect(page.getByText(LIST_EMPTY, { exact: true })).toHaveCount(0);
+    await expect(tripLink).toHaveCount(0);
+    expect(guestCalls).toEqual([]);
+
+    await restoreApi();
+    const [retried] = await Promise.all([
+      page.waitForResponse(isApiCall('POST', REFRESH_PATH)),
+      loadAlert(page).getByRole('button', { name: RETRY, exact: true }).click(),
+    ]);
+
+    expect(retried.status()).toBe(200);
+    await expect(tripLink).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ has: tripLink }),
+    ).toContainText('3 ngày');
+    await expect(loadAlert(page)).toHaveCount(0);
+    expect(guestCalls).toEqual([]);
+  });
+
+  test('REQ-46-3: the same guest reloads the trip page while POST /auth/refresh answers 503: "Không tải được chuyến đi." shows in place of "Không tìm thấy chuyến đi.", no POST /auth/guest is sent, and "Thử lại" shows the trip', async ({
+    page,
+  }) => {
+    await createCauRongTrip(page);
+    const heading = page.getByRole('heading', {
+      level: 1,
+      name: CAU_RONG,
+      exact: true,
+    });
+
+    const guestCalls = recordCalls(
+      page,
+      'POST',
+      (pathname) => pathname === GUEST_PATH,
+    );
+    const restoreApi = await failSessionRestore(page);
+    const [refresh] = await Promise.all([
+      page.waitForResponse(isApiCall('POST', REFRESH_PATH)),
+      page.reload(),
+    ]);
+
+    expect(refresh.status()).toBe(503);
+    await expect(loadAlert(page)).toBeVisible();
+    await expect(page.getByText(NOT_FOUND, { exact: true })).toHaveCount(0);
+    await expect(heading).toHaveCount(0);
+    expect(guestCalls).toEqual([]);
+
+    await restoreApi();
+    await loadAlert(page)
+      .getByRole('button', { name: RETRY, exact: true })
+      .click();
+
+    await expect(heading).toBeVisible();
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+    expect(guestCalls).toEqual([]);
+  });
+});
+
+// Review correction: a start date is from 2000-01-01 to 2100-12-31.
+test.describe('REQ-46-2 a start date outside 2000 to 2100 in the edit form', () => {
+  test('REQ-46-2: "Sửa", "Ngày đi (không bắt buộc)" 01/01/0001, "Lưu" shows "Ngày đi không hợp lệ.", sends no PATCH and leaves the trip without dates', async ({
+    page,
+  }) => {
+    await createCauRongTrip(page);
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+    const patchCalls = recordCalls(page, 'PATCH', (pathname) =>
+      TRIP_URL.test(pathname),
+    );
+
+    await page.getByRole('button', { name: EDIT, exact: true }).click();
+    const startDateBox = page.getByLabel(START_DATE_LABEL, { exact: true });
+    await startDateBox.fill('0001-01-01');
+    // The browser keeps the typed date: the refusal is the form's, not its.
+    await expect(startDateBox).toHaveValue('0001-01-01');
+    await page.getByRole('button', { name: SAVE, exact: true }).click();
+
+    await expect(
+      page.getByText(START_DATE_INVALID, { exact: true }),
+    ).toBeVisible();
+    // The form stays open with the typed date, and nothing was sent.
+    await expect(startDateBox).toHaveValue('0001-01-01');
+    await expect(startDateBox).toHaveAttribute('aria-invalid', 'true');
+    expect(patchCalls).toEqual([]);
+
+    await page.reload();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: CAU_RONG, exact: true }),
+    ).toBeVisible();
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+    expect(patchCalls).toEqual([]);
   });
 });
 

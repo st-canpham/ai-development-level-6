@@ -169,7 +169,96 @@ Notes for step 4 (what the tests pin beyond the spec text):
 ## 4b. Review corrections (spec first, then stub, red, green)
 
 - [x] 4b.1 Spec and design: `startDate` from `2000-01-01` to `2100-12-31` (REQ-46-2), default name cut to 100 characters (REQ-46-1), no new guest when the session restore fails without a "no session" answer, "Số ngày" visibility, "Ngày đi không hợp lệ."; stub: the i18n key of that text and its place in the edit form.
-- [ ] 4b.2 Red tests (test-writer, test files only): shared schema and api tests for the date range (`1999-12-31`, `2000-01-01`, `2100-12-31`, `2101-01-01`, `0000-01-01`, on `POST` and `PATCH`, 0 provider calls) and for the 120-character destination name; web unit test for the session rule if the code allows it; browser e2e citing REQ-46-3: a guest with a trip reloads `/trips` while `POST /auth/refresh` answers `503`, sees "Không tải được chuyến đi." and no `POST /auth/guest` is sent, then "Thử lại" with the api healthy lists the trip; browser e2e citing REQ-46-2: the edit form with start date `0001-01-01` shows "Ngày đi không hợp lệ.". Paste the red summary here.
+- [x] 4b.2 Red tests (test-writer, test files only): shared schema and api tests for the date range (`1999-12-31`, `2000-01-01`, `2100-12-31`, `2101-01-01`, `0000-01-01`, on `POST` and `PATCH`, 0 provider calls) and for the 120-character destination name; web unit test for the session rule if the code allows it; browser e2e citing REQ-46-3: a guest with a trip reloads `/trips` while `POST /auth/refresh` answers `503`, sees "Không tải được chuyến đi." and no `POST /auth/guest` is sent, then "Thử lại" with the api healthy lists the trip; browser e2e citing REQ-46-2: the edit form with start date `0001-01-01` shows "Ngày đi không hợp lệ.". Paste the red summary here.
+
+Red summary of the corrections (vitest):
+
+```
+pnpm --filter @travel/<package> test, one package at a time (2026-12-23, stub commit 829f082b)
+
+@travel/shared  Test Files  1 failed | 4 passed (5)     Tests  11 failed | 209 passed (220)
+@travel/api     Test Files  2 failed | 22 passed (24)   Tests  16 failed | 582 passed (598)
+@travel/web     Test Files  11 passed (11)              Tests  210 passed (210)
+@travel/core    Test Files  2 passed (2)                Tests  60 passed (60)   (unchanged)
+@travel/db      Test Files  1 passed (1)                Tests  2 passed (2)     (unchanged)
+pnpm test:scripts, pnpm typecheck, pnpm spec:check (28 IDs) and eslint on the test files pass.
+
+Every failing test is new (added by this task); every test that existed before
+is green and unchanged. Failures by file (failed | passed, new tests only):
+  packages/shared/src/schemas/trips.schema.test.ts    11 | 6
+  apps/api/src/modules/trips/trips.service.test.ts     7 | 3
+  apps/api/test/trips.e2e.test.ts                      9 | 2
+  apps/web/src/core/services/auth.service.test.ts      0 | 3   (green by design)
+
+ FAIL  src/schemas/trips.schema.test.ts > REQ-46-2 CreateTripRequestSchema field validation > REQ-46-2: the startDate 1999-12-31 (the day before the first one), outside 2000-01-01 to 2100-12-31, is refused
+AssertionError: expected true to be false // Object.is equality
+ (the same for 2101-01-01, 0000-01-01, 0001-01-01, 1900-01-01 and 9999-12-31)
+ FAIL  src/schemas/trips.schema.test.ts > REQ-46-2 UpdateTripRequestSchema field validation > REQ-46-2: the startDate 1999-12-31, outside 2000-01-01 to 2100-12-31, is refused
+AssertionError: expected true to be false // Object.is equality
+ (the same for 2101-01-01, 0000-01-01, 0001-01-01, and 1999-12-31 with a valid name and dayCount)
+
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-1 TripsService.create default name of a long destination > REQ-46-1: a place named 120 characters "a" and no name in the body gives a name of 100 "a" and destination.name of 120 "a"
+AssertionError: expected 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…' to be 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…' // Object.is equality
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-1 TripsService.create default name of a long destination > REQ-46-1: a place named 101 characters gives the first 100 of them, and one named 100 characters keeps them all
+AssertionError: expected 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…' to be 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…' // Object.is equality
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-2 TripsService.update start date range > REQ-46-2: the owner sending startDate 1999-12-31 gets 400, the trip is unchanged and the map provider receives 0 calls
+Error: expected the call to fail
+ (the update resolves; the same for 2101-01-01, 0000-01-01, 0001-01-01, and 1999-12-31 with a name)
+
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-1 default name of a destination longer than 100 characters > REQ-46-1: guest G1 posting without a name for a place the map provider names 120 characters "a" gets 201 with a name of 100 "a" and destination.name of 120 "a"
+AssertionError: expected { …(7) } to deeply equal { id: StringMatching{…}, …(6) }
+ (201, with a name of 120 characters)
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 start date outside 2000 to 2100 > REQ-46-2: a post with startDate "1999-12-31" answers 400, the map provider receives 0 calls and G1 has no trip
+AssertionError: expected 201 to be 400 // Object.is equality
+ (the same for 2101-01-01 and 0001-01-01)
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 start date outside 2000 to 2100 > REQ-46-2: a post with startDate "0000-01-01" answers 400, the map provider receives 0 calls and G1 has no trip
+AssertionError: expected 500 to be 400 // Object.is equality
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 start date outside 2000 to 2100 > REQ-46-2: a patch with { startDate: "0000-01-01" } on its own trip answers 400, the trip is unchanged and the map provider receives 0 calls
+AssertionError: expected 500 to be 400 // Object.is equality
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 start date outside 2000 to 2100 > REQ-46-2: a patch with { startDate: "1999-12-31" } on its own trip answers 400, the trip is unchanged and the map provider receives 0 calls
+AssertionError: expected 200 to be 400 // Object.is equality
+ (the same for 2101-01-01 and 0001-01-01)
+
+Green by design (they pin behavior that is already right):
+- shared: startDate 2000-01-01, 2000-02-29 and 2100-12-31 accepted and
+  2100-02-29 refused on create; 2000-01-01 and 2100-12-31 accepted on update.
+- api: a name in the body is kept for a place named 120 characters; PATCH and
+  POST with 2000-01-01 and 2100-12-31 answer 200 and 201 (service and endpoint).
+- web, auth.service.test.ts (REQ-46-3): `AuthService.restore` rejects on a 503
+  and on a network error after 1 request, none to /auth/guest, and answers null
+  only on 401. The defect is in `AuthContext` (the restore failure is swallowed,
+  so `ensureSession` starts a guest) and in `useSessionLoad`; both are React
+  code and the web vitest has no DOM, so that rule is red in browser e2e only.
+```
+
+Red summary of the corrections (Playwright):
+
+```
+pnpm test:e2e -- trips.spec.ts (2026-12-23; the api and the web start, the whole suite runs)
+
+  3 failed
+  28 passed (49.8s)   (every test that existed before)
+
+  x REQ-46-3: a guest with the trip "Cầu Rồng" reloads /trips while POST /auth/refresh answers 503: "Không tải được chuyến đi." shows, no POST /auth/guest is sent, and "Thử lại" with the api healthy lists the trip
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('alert').filter({ hasText: 'Không tải được chuyến đi.' })
+    Expected: visible    Error: element(s) not found
+  x REQ-46-3: the same guest reloads the trip page while POST /auth/refresh answers 503: "Không tải được chuyến đi." shows in place of "Không tìm thấy chuyến đi.", no POST /auth/guest is sent, and "Thử lại" shows the trip
+    (same: the load alert is not found)
+  x REQ-46-2: "Sửa", "Ngày đi (không bắt buộc)" 01/01/0001, "Lưu" shows "Ngày đi không hợp lệ.", sends no PATCH and leaves the trip without dates
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByText('Ngày đi không hợp lệ.', { exact: true })
+    Expected: visible    Error: element(s) not found
+
+In each, the steps before the failing `expect` pass: the reload gets the 503
+of the route handler, and Chromium's date input keeps `0001-01-01` after `fill`.
+```
+
+Notes for 4b.3 (what the tests pin beyond the spec text):
+
+- "Thử lại" after a failed restore sends `POST /auth/refresh` again (the `/trips` test waits for its `200`), and no `POST /auth/guest` is sent before or after it.
+- The start date error leaves the edit form open with the typed date, marks the input `aria-invalid`, and sends no `PATCH`.
+- The default name is the first 100 characters as `String.prototype.slice` counts them (tested with ASCII only); `0001-01-01`, `1900-01-01` and `9999-12-31` are refused like the dates of the scenario.
 - [ ] 4b.3 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
 ## 5. Review and gates
