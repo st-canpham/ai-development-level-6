@@ -11,6 +11,11 @@ import {
 // runs the fake map provider ("Cầu Rồng" is `fake-cau-rong`), and the fixtures
 // abort every request outside localhost. Each test starts in a new browser
 // context, so as a new person without an account and without trips.
+//
+// Only the place reference of a destination is stored (REQ-46-1): a trip made
+// on the home page has no name, and the web shows the name of the destination,
+// which the api reads from the map provider for each answer (REQ-46-3), as its
+// title.
 
 const DESTINATION_LABEL = 'Bạn muốn đi đâu?';
 const START_DATE_LABEL = 'Ngày đi (không bắt buộc)';
@@ -29,6 +34,9 @@ const LIST_EMPTY = 'Bạn chưa có chuyến đi nào.';
 const EDIT = 'Sửa';
 const SAVE = 'Lưu';
 const NAME_LABEL = 'Tên chuyến đi';
+const NAME_INVALID = 'Nhập tên chuyến đi (tối đa 100 ký tự).';
+const UNTITLED = 'Chuyến đi chưa đặt tên';
+const DESTINATION_UNAVAILABLE = 'Chưa tải được thông tin điểm đến.';
 const DELETE = 'Xoá chuyến đi';
 const DELETE_DIALOG = 'Xoá chuyến đi này?';
 const DELETE_CONFIRM = 'Xoá';
@@ -151,15 +159,40 @@ const pickCauRong = async (page: Page): Promise<void> => {
   await cauRongOption(page).click();
 };
 
-/** Creates the trip "Cầu Rồng" of 3 days on the home page; ends on its page. */
-const createCauRongTrip = async (page: Page): Promise<void> => {
+const pageHeading = (page: Page, name: string): Locator =>
+  page.getByRole('heading', { level: 1, name, exact: true });
+
+/**
+ * Creates an unnamed trip of 3 days to "Cầu Rồng" on the home page and ends
+ * on its page, once its days show. The heading is left to each test.
+ */
+const createUnnamedTrip = async (page: Page): Promise<void> => {
   await pickCauRong(page);
   await dayCountBox(page).fill('3');
   await submitButton(page).click();
   await expect(page).toHaveURL(TRIP_URL);
-  await expect(
-    page.getByRole('heading', { level: 1, name: CAU_RONG, exact: true }),
-  ).toBeVisible();
+  await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+};
+
+/**
+ * The same, and the page is headed "Cầu Rồng": the trip has no name, so the
+ * title is the destination's name the api read from the map provider.
+ */
+const createCauRongTrip = async (page: Page): Promise<void> => {
+  await createUnnamedTrip(page);
+  await expect(pageHeading(page, CAU_RONG)).toBeVisible();
+};
+
+/** The JSON bodies of the `PATCH /trips/<id>` requests the page sends. */
+const recordPatchBodies = (page: Page): unknown[] => {
+  const bodies: unknown[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'PATCH' && TRIP_URL.test(pathname)) {
+      bodies.push(JSON.parse(request.postData() ?? 'null') as unknown);
+    }
+  });
+  return bodies;
 };
 
 /** Goes to `/trips` through the header link, keeping the session of the page. */
@@ -173,7 +206,7 @@ const openTripList = async (page: Page): Promise<void> => {
 };
 
 test.describe('REQ-46-1 REQ-46-3 creating a trip on the home page', () => {
-  test('REQ-46-1 REQ-46-3: a person without an account picks "Cầu Rồng", types 3 days, lands on the trip page with "Ngày 1" to "Ngày 3", and /trips lists the trip', async ({
+  test('REQ-46-1 REQ-46-3: a person without an account picks "Cầu Rồng", types 3 days, lands on the page of an unnamed trip headed "Cầu Rồng" with "Ngày 1" to "Ngày 3", and /trips lists the trip under "Cầu Rồng"', async ({
     page,
   }) => {
     const createCalls = recordCreateCalls(page);
@@ -193,28 +226,44 @@ test.describe('REQ-46-1 REQ-46-3 creating a trip on the home page', () => {
     await dayCountBox(page).fill('3');
     await submitButton(page).click();
 
-    // REQ-46-1: the web goes to the page of the new trip.
+    // REQ-46-1: the web goes to the page of the new trip. No name was sent,
+    // so the trip has none.
     await expect(page).toHaveURL(TRIP_URL);
-    await expect(
-      page.getByRole('heading', { level: 1, name: CAU_RONG, exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
-    ).toBeVisible();
     await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
     expect(createCalls.map((body) => JSON.parse(body) as unknown)).toEqual([
       { destinationPlaceId: 'fake-cau-rong', dayCount: 3 },
     ]);
+    // REQ-46-3: the destination is read from the map provider, and its name
+    // is the title of the unnamed trip.
+    await expect(pageHeading(page, CAU_RONG)).toBeVisible();
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+    await expect(pageHeading(page, UNTITLED)).toHaveCount(0);
+    await expect(
+      page.getByText(DESTINATION_UNAVAILABLE, { exact: true }),
+    ).toHaveCount(0);
 
-    // REQ-46-3: the list holds the trip, with its destination and its days.
+    // The same after a reload: nothing of the destination is kept in the page.
+    await page.reload();
+    await expect(pageHeading(page, CAU_RONG)).toBeVisible();
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+
+    // REQ-46-3: the list holds the trip, titled with its destination, and its
+    // days. An unnamed trip carries the destination's name once, as its title.
     await openTripList(page);
     const tripLink = page.getByRole('link', { name: CAU_RONG, exact: true });
     await expect(tripLink).toBeVisible();
     await expect(tripLink).toHaveAttribute('href', TRIP_URL);
-    await expect(
-      page.getByRole('listitem').filter({ has: tripLink }),
-    ).toContainText('3 ngày');
+    const tripItem = page.getByRole('listitem').filter({ has: tripLink });
+    await expect(tripItem).toContainText('3 ngày');
+    await expect(tripItem.getByText(CAU_RONG, { exact: true })).toHaveCount(1);
     await expect(page.getByText(LIST_EMPTY, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: UNTITLED, exact: true }),
+    ).toHaveCount(0);
   });
 
   test('REQ-46-1: with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày" and hides "Số ngày", and the trip page shows "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"', async ({
@@ -319,15 +368,107 @@ test.describe('REQ-46-1 REQ-46-3 creating a trip on the home page', () => {
   });
 });
 
+test.describe('REQ-46-3 a trip whose destination the map provider cannot return', () => {
+  test('REQ-46-3: when GET /trips/<id> answers the trip with destination null and name null, the page is headed "Chuyến đi chưa đặt tên" and shows "Chưa tải được thông tin điểm đến." with its 3 days, and the list names it "Chuyến đi chưa đặt tên"', async ({
+    page,
+  }) => {
+    await pickCauRong(page);
+    await dayCountBox(page).fill('3');
+    const [created] = await Promise.all([
+      page.waitForResponse(isApiCall('POST', TRIPS_PATH)),
+      submitButton(page).click(),
+    ]);
+    expect(created.status()).toBe(201);
+    const apiOrigin = new URL(created.url()).origin;
+    const { id: tripId } = (await created.json()) as { id: string };
+    await expect(page).toHaveURL(TRIP_URL);
+
+    // The api answers as while the map provider fails: the same trip, with
+    // `destination` null. The real answer is fetched and only those two
+    // fields are replaced, so ids, dates and CORS headers are the api's.
+    const withoutDestination = (trip: object): object => ({
+      ...trip,
+      name: null,
+      destination: null,
+    });
+    const isTripRead = (url: URL): boolean =>
+      url.origin === apiOrigin && url.pathname === `${TRIPS_PATH}/${tripId}`;
+    const isListRead = (url: URL): boolean =>
+      url.origin === apiOrigin && url.pathname === TRIPS_PATH;
+    await page.route(isTripRead, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: withoutDestination((await response.json()) as object),
+      });
+    });
+    await page.route(isListRead, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const { trips } = (await response.json()) as { trips: object[] };
+      await route.fulfill({
+        response,
+        json: { trips: trips.map(withoutDestination) },
+      });
+    });
+
+    // The page `/trips/<id>` of the web has the same path: only the api's.
+    const [read] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          isTripRead(new URL(response.url())),
+      ),
+      page.reload(),
+    ]);
+
+    expect(read.status()).toBe(200);
+    await expect(pageHeading(page, UNTITLED)).toBeVisible();
+    await expect(
+      page.getByText(DESTINATION_UNAVAILABLE, { exact: true }),
+    ).toBeVisible();
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+    // Not an error: the person can still change and delete the trip.
+    await expect(loadAlert(page)).toHaveCount(0);
+    await expect(page.getByText(NOT_FOUND, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: EDIT, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: DELETE, exact: true }),
+    ).toBeVisible();
+
+    await openTripList(page);
+    const tripLink = page.getByRole('link', { name: UNTITLED, exact: true });
+    await expect(tripLink).toBeVisible();
+    await expect(tripLink).toHaveAttribute('href', `${TRIPS_PATH}/${tripId}`);
+    const tripItem = page.getByRole('listitem').filter({ has: tripLink });
+    await expect(tripItem).toContainText('3 ngày');
+    await expect(tripItem.getByText(CAU_RONG, { exact: true })).toHaveCount(0);
+  });
+});
+
 test.describe('REQ-46-4 REQ-46-5 changing and deleting a trip', () => {
-  test('REQ-46-4 REQ-46-5: the owner renames the trip to "Huế mùa xuân", sets the start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", deletes it through the dialog, and the list is empty', async ({
+  test('REQ-46-4 REQ-46-5: the owner names the trip "Huế mùa xuân" (the heading is the new name and the destination line still reads "Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng"), sets the start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", deletes it through the dialog, and the list is empty', async ({
     page,
   }) => {
     await createCauRongTrip(page);
     await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
 
-    // REQ-46-4: rename and set the start date.
+    // REQ-46-4: name the trip and set the start date. The trip has no name
+    // yet, so the box opens empty: "Cầu Rồng" is the destination, not a name.
     await page.getByRole('button', { name: EDIT, exact: true }).click();
+    await expect(page.getByLabel(NAME_LABEL, { exact: true })).toHaveValue('');
     await page.getByLabel(NAME_LABEL, { exact: true }).fill('Huế mùa xuân');
     await page.getByLabel(START_DATE_LABEL, { exact: true }).fill('2027-01-15');
     const [patch] = await Promise.all([
@@ -348,7 +489,19 @@ test.describe('REQ-46-4 REQ-46-5 changing and deleting a trip', () => {
       'Ngày 2 · 16/01/2027',
       'Ngày 3 · 17/01/2027',
     ]);
-    // The destination is not the name: it stays.
+    // The destination is not the name: it stays, read from the map provider
+    // for the answer of the change, and the old title is gone.
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+    await expect(pageHeading(page, CAU_RONG)).toHaveCount(0);
+    await expect(
+      page.getByText(DESTINATION_UNAVAILABLE, { exact: true }),
+    ).toHaveCount(0);
+
+    // The same after a reload.
+    await page.reload();
+    await expect(pageHeading(page, 'Huế mùa xuân')).toBeVisible();
     await expect(
       page.getByText(CAU_RONG_DESTINATION, { exact: true }),
     ).toBeVisible();
@@ -372,10 +525,83 @@ test.describe('REQ-46-4 REQ-46-5 changing and deleting a trip', () => {
       page.getByRole('link', { name: 'Huế mùa xuân', exact: true }),
     ).toHaveCount(0);
   });
+
+  // Design decision "Unnamed trips in the web".
+  test('REQ-46-4: in the edit form of an unnamed trip, "Tên chuyến đi" is empty; changing only "Số ngày" to 5 saves { dayCount: 5 } without a name error, and the heading stays "Cầu Rồng"', async ({
+    page,
+  }) => {
+    await createUnnamedTrip(page);
+    const patchBodies = recordPatchBodies(page);
+
+    await page.getByRole('button', { name: EDIT, exact: true }).click();
+    await expect(page.getByLabel(NAME_LABEL, { exact: true })).toHaveValue('');
+    await page.getByLabel(DAY_COUNT_LABEL, { exact: true }).fill('5');
+    await page.getByRole('button', { name: SAVE, exact: true }).click();
+
+    await expect(dayHeadings(page)).toHaveText([
+      'Ngày 1',
+      'Ngày 2',
+      'Ngày 3',
+      'Ngày 4',
+      'Ngày 5',
+    ]);
+    await expect(page.getByText(NAME_INVALID, { exact: true })).toHaveCount(0);
+    // The form closed, and the name was not sent: the trip stays unnamed.
+    await expect(
+      page.getByRole('button', { name: SAVE, exact: true }),
+    ).toHaveCount(0);
+    expect(patchBodies).toEqual([{ dayCount: 5 }]);
+    await expect(pageHeading(page, CAU_RONG)).toBeVisible();
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+  });
+
+  test('REQ-46-4: emptying "Tên chuyến đi" of the trip named "Huế mùa xuân" shows "Nhập tên chuyến đi (tối đa 100 ký tự)." and sends no PATCH; in the list the named trip shows "Cầu Rồng" under its name', async ({
+    page,
+  }) => {
+    await createUnnamedTrip(page);
+    await page.getByRole('button', { name: EDIT, exact: true }).click();
+    await page.getByLabel(NAME_LABEL, { exact: true }).fill('Huế mùa xuân');
+    const [named] = await Promise.all([
+      page.waitForResponse(isApiCall('PATCH', TRIP_URL)),
+      page.getByRole('button', { name: SAVE, exact: true }).click(),
+    ]);
+    expect(named.status()).toBe(200);
+    await expect(pageHeading(page, 'Huế mùa xuân')).toBeVisible();
+    const patchBodies = recordPatchBodies(page);
+
+    await page.getByRole('button', { name: EDIT, exact: true }).click();
+    const nameBox = page.getByLabel(NAME_LABEL, { exact: true });
+    await expect(nameBox).toHaveValue('Huế mùa xuân');
+    await nameBox.fill('');
+    await page.getByRole('button', { name: SAVE, exact: true }).click();
+
+    // A PATCH cannot clear a name: the form refuses and stays open.
+    await expect(page.getByText(NAME_INVALID, { exact: true })).toBeVisible();
+    await expect(nameBox).toHaveAttribute('aria-invalid', 'true');
+    expect(patchBodies).toEqual([]);
+    await expect(pageHeading(page, 'Huế mùa xuân')).toBeVisible();
+
+    // The list: a trip with its own name also shows where it goes.
+    await openTripList(page);
+    const tripLink = page.getByRole('link', {
+      name: 'Huế mùa xuân',
+      exact: true,
+    });
+    await expect(tripLink).toBeVisible();
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ has: tripLink })
+        .getByText(CAU_RONG, { exact: true }),
+    ).toHaveCount(1);
+    expect(patchBodies).toEqual([]);
+  });
 });
 
 test.describe('REQ-46-7 the trips of a guest follow the sign-in', () => {
-  test('REQ-46-7: a guest creates the trip "Cầu Rồng", signs in with Google, and the trip is still listed, also after a reload', async ({
+  test('REQ-46-7: a guest creates an unnamed trip to "Cầu Rồng", signs in with Google, and the trip is still listed under its destination "Cầu Rồng", also after a reload', async ({
     page,
   }) => {
     await createCauRongTrip(page);

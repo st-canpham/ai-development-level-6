@@ -67,6 +67,18 @@ const CAU_RONG_DESTINATION = {
   address: 'Phường Hải Châu, Thành phố Đà Nẵng',
   location: { lat: 16.0611, lng: 108.2272 },
 };
+const HO_XUAN_HUONG_DESTINATION = {
+  name: 'Hồ Xuân Hương',
+  address: 'Phường Xuân Hương - Đà Lạt, Tỉnh Lâm Đồng',
+  location: { lat: 11.9412, lng: 108.4449 },
+};
+/** What REQ-46-1 forbids in storage: the provider's data of fake-cau-rong. */
+const CAU_RONG_PROVIDER_VALUES: unknown[] = [
+  'Cầu Rồng',
+  'Phường Hải Châu, Thành phố Đà Nẵng',
+  16.0611,
+  108.2272,
+];
 const RESOURCE_NOT_FOUND = {
   statusCode: 404,
   code: 'RESOURCE_NOT_FOUND',
@@ -195,7 +207,27 @@ describe('trips API (e2e, PostgreSQL)', () => {
     return TripListResponseSchema.parse(response.body).trips;
   };
 
-  const namesOf = (list: Trip[]): string[] => list.map((trip) => trip.name);
+  const namesOf = (list: Trip[]): (string | null)[] =>
+    list.map((trip) => trip.name);
+
+  /** The place references the map provider was asked for, in call order. */
+  const lookups = (): string[] =>
+    getPlaceCalls.mock.calls.map(([placeId]) => placeId);
+
+  /** Every row of every table of the `public` schema, as PostgreSQL holds it. */
+  const everyStoredRow = async (): Promise<Record<string, unknown>[]> => {
+    const tables = await client.query<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+    );
+    const rows: Record<string, unknown>[] = [];
+    for (const { tablename } of tables.rows) {
+      const found = await client.query<Record<string, unknown>>(
+        `SELECT * FROM "${tablename}"`,
+      );
+      rows.push(...found.rows);
+    }
+    return rows;
+  };
 
   beforeAll(async () => {
     client = new PGlite();
@@ -247,7 +279,7 @@ describe('trips API (e2e, PostgreSQL)', () => {
   });
 
   describe('REQ-46-1 create a trip', () => {
-    it('REQ-46-1: guest G1 posting { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets 201 with the trip "Cầu Rồng", and reads the same trip back', async () => {
+    it('REQ-46-1: guest G1 posting { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets 201 with name null and the destination "Cầu Rồng", and reads the same trip back', async () => {
       const g1 = await guestToken();
 
       const response = await postTrip(g1, {
@@ -258,7 +290,7 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(response.status).toBe(201);
       expect(response.body).toEqual({
         id: expect.stringMatching(UUID),
-        name: 'Cầu Rồng',
+        name: null,
         destination: CAU_RONG_DESTINATION,
         dayCount: 3,
         startDate: null,
@@ -274,7 +306,7 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(read.body).toEqual(response.body);
     });
 
-    it('REQ-46-1: the row in `trips` is owned by G1 and keeps the place reference fake-cau-rong', async () => {
+    it('REQ-46-1: only the place reference is stored: the row in `trips` is owned by G1 and holds fake-cau-rong, a null name and no other column of the map provider', async () => {
       const g1 = await startGuest();
 
       const response = await postTrip(g1.accessToken, {
@@ -283,21 +315,97 @@ describe('trips API (e2e, PostgreSQL)', () => {
       });
 
       expect(response.status).toBe(201);
-      expect(await db.select().from(trips)).toEqual([
+      const rows = await db.select().from(trips);
+      expect(rows).toEqual([
         {
           id: response.body.id,
           ownerId: g1.user.id,
-          name: 'Cầu Rồng',
-          destinationName: 'Cầu Rồng',
-          destinationAddress: 'Phường Hải Châu, Thành phố Đà Nẵng',
-          destinationLat: 16.0611,
-          destinationLng: 108.2272,
+          name: null,
           destinationRefId: 'fake-cau-rong',
           dayCount: 3,
           startDate: null,
           createdAt: START,
           updatedAt: START,
         },
+      ]);
+      expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
+        'createdAt',
+        'dayCount',
+        'destinationRefId',
+        'id',
+        'name',
+        'ownerId',
+        'startDate',
+        'updatedAt',
+      ]);
+    });
+
+    it('REQ-46-1: the `trips` table has exactly the columns id, owner_id, name, destination_ref_id, day_count, start_date, created_at, updated_at', async () => {
+      const columns = await client.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'trips' ORDER BY column_name",
+      );
+
+      expect(columns.rows.map((row) => row.column_name)).toEqual([
+        'created_at',
+        'day_count',
+        'destination_ref_id',
+        'id',
+        'name',
+        'owner_id',
+        'start_date',
+        'updated_at',
+      ]);
+    });
+
+    it('REQ-46-1: after the post, read, list and rename of a trip to fake-cau-rong, nothing in storage holds "Cầu Rồng", "Phường Hải Châu, Thành phố Đà Nẵng", 16.0611 or 108.2272', async () => {
+      const g1 = await guestToken();
+      const response = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 3,
+      });
+      expect(response.status).toBe(201);
+      const tripId = String(response.body.id);
+      expect((await getTrip(g1, tripId)).status).toBe(200);
+      expect((await listTrips(g1)).status).toBe(200);
+      expect(
+        (await patchTrip(g1, tripId, { name: 'Đà Nẵng 3 ngày' })).status,
+      ).toBe(200);
+
+      const stored = await everyStoredRow();
+      const storedValues = stored.flatMap((row) => Object.values(row));
+
+      // The trip itself is in storage, so the check looks at real rows.
+      expect(storedValues).toContain('fake-cau-rong');
+      expect(storedValues).toContain('Đà Nẵng 3 ngày');
+      expect(
+        storedValues.filter((value) =>
+          CAU_RONG_PROVIDER_VALUES.includes(value),
+        ),
+      ).toEqual([]);
+      const storedText = JSON.stringify(stored);
+      expect(storedText).not.toContain('Cầu Rồng');
+      expect(storedText).not.toContain('Phường Hải Châu');
+      expect(storedText).not.toContain('16.0611');
+      expect(storedText).not.toContain('108.2272');
+    });
+
+    it('REQ-46-1: the stored reference is the destinationPlaceId of the body, also when the map provider answers the place under another reference', async () => {
+      const g1 = await guestToken();
+      getPlaceCalls.mockResolvedValueOnce({
+        placeId: 'fake-cau-rong-khac',
+        ...CAU_RONG_DESTINATION,
+      });
+
+      const response = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 3,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.destination).toEqual(CAU_RONG_DESTINATION);
+      const rows = await db.select().from(trips);
+      expect(rows.map((row) => row.destinationRefId)).toEqual([
+        'fake-cau-rong',
       ]);
     });
 
@@ -315,19 +423,20 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(response.body).toEqual({
         id: expect.stringMatching(UUID),
         name: 'Đà Lạt mùa xuân',
-        destination: {
-          name: 'Hồ Xuân Hương',
-          address: 'Phường Xuân Hương - Đà Lạt, Tỉnh Lâm Đồng',
-          location: { lat: 11.9412, lng: 108.4449 },
-        },
+        destination: HO_XUAN_HUONG_DESTINATION,
         dayCount: 2,
         startDate: '2027-01-15',
         createdAt: START_TEXT,
         updatedAt: START_TEXT,
       });
+      expect(response.body.destination.name).toBe('Hồ Xuân Hương');
       const read = await getTrip(u1.accessToken, String(response.body.id));
       expect(read.status).toBe(200);
       expect(read.body).toEqual(response.body);
+      const rows = await db.select().from(trips);
+      expect(
+        rows.map((row) => [row.name, row.destinationRefId, row.startDate]),
+      ).toEqual([['Đà Lạt mùa xuân', 'fake-ho-xuan-huong', '2027-01-15']]);
     });
 
     it('REQ-46-1: the place fake-khong-co, which the map provider does not know, answers 404 PLACE_NOT_FOUND and G1 has no trip', async () => {
@@ -365,17 +474,17 @@ describe('trips API (e2e, PostgreSQL)', () => {
     });
   });
 
-  // Review correction: without a `name`, the trip is named with the first 100
-  // characters of the destination's name.
-  describe('REQ-46-1 default name of a destination longer than 100 characters', () => {
-    it('REQ-46-1: guest G1 posting without a name for a place the map provider names 120 characters "a" gets 201 with a name of 100 "a" and destination.name of 120 "a"', async () => {
+  // Design decision "No default name": the name is the person's own text.
+  describe('REQ-46-1 no default name', () => {
+    it('REQ-46-1: guest G1 posting without a name for a place the map provider names 120 characters "a" gets 201 with name null and destination.name of 120 "a", and the row holds a null name', async () => {
       const g1 = await startGuest();
-      getPlaceCalls.mockResolvedValueOnce({
+      const longPlace = {
         placeId: 'fake-ten-dai',
         name: 'a'.repeat(120),
         address: 'Phường Hải Châu, Thành phố Đà Nẵng',
         location: { lat: 16.0611, lng: 108.2272 },
-      });
+      };
+      getPlaceCalls.mockResolvedValue(longPlace);
 
       const response = await postTrip(g1.accessToken, {
         destinationPlaceId: 'fake-ten-dai',
@@ -385,7 +494,7 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(response.status).toBe(201);
       expect(response.body).toEqual({
         id: expect.stringMatching(UUID),
-        name: 'a'.repeat(100),
+        name: null,
         destination: {
           name: 'a'.repeat(120),
           address: 'Phường Hải Châu, Thành phố Đà Nẵng',
@@ -397,16 +506,34 @@ describe('trips API (e2e, PostgreSQL)', () => {
         updatedAt: START_TEXT,
       });
       expect(TripSchema.safeParse(response.body).success).toBe(true);
-      expect(getPlaceCalls.mock.calls).toEqual([['fake-ten-dai']]);
+      expect(lookups()).toEqual(['fake-ten-dai']);
       const rows = await db.select().from(trips);
-      expect(rows.map((row) => [row.name, row.destinationName])).toEqual([
-        ['a'.repeat(100), 'a'.repeat(120)],
+      expect(rows.map((row) => [row.name, row.destinationRefId])).toEqual([
+        [null, 'fake-ten-dai'],
       ]);
 
-      // The trip can be read and changed afterwards: its name fits REQ-46-2.
       const read = await getTrip(g1.accessToken, String(response.body.id));
       expect(read.status).toBe(200);
       expect(read.body).toEqual(response.body);
+    });
+
+    it('REQ-46-1: an unnamed trip is listed with name null and can be named with a patch', async () => {
+      const g1 = await guestToken();
+      const response = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 3,
+      });
+      expect(response.status).toBe(201);
+      const tripId = String(response.body.id);
+
+      expect(namesOf(await tripsOf(g1))).toEqual([null]);
+      const days = await patchTrip(g1, tripId, { dayCount: 4 });
+      expect(days.status).toBe(200);
+      expect([days.body.name, days.body.dayCount]).toEqual([null, 4]);
+      const named = await patchTrip(g1, tripId, { name: 'Đà Nẵng 3 ngày' });
+      expect(named.status).toBe(200);
+      expect(named.body.name).toBe('Đà Nẵng 3 ngày');
+      expect(namesOf(await tripsOf(g1))).toEqual(['Đà Nẵng 3 ngày']);
     });
   });
 
@@ -468,11 +595,13 @@ describe('trips API (e2e, PostgreSQL)', () => {
         tick();
 
         const response = await patchTrip(g1, hue.id, { startDate });
+        // Counted before the read below, which looks the destination up.
+        const lookupsOfThePatch = lookups();
         const read = await getTrip(g1, hue.id);
 
         expect(response.status).toBe(400);
         expect(response.body.statusCode).toBe(400);
-        expect(getPlaceCalls.mock.calls).toEqual([]);
+        expect(lookupsOfThePatch).toEqual([]);
         expect(read.status).toBe(200);
         expect(read.body).toEqual(hue);
         const rows = await db.select().from(trips);
@@ -622,11 +751,14 @@ describe('trips API (e2e, PostgreSQL)', () => {
       const hue = await createTrip(g1, 'Huế');
       tick();
 
+      getPlaceCalls.mockClear();
       const response = await patchTrip(g1, hue.id, {});
+      const lookupsOfThePatch = lookups();
       const read = await getTrip(g1, hue.id);
 
       expect(response.status).toBe(400);
       expect(response.body.statusCode).toBe(400);
+      expect(lookupsOfThePatch).toEqual([]);
       expect(read.status).toBe(200);
       expect(read.body).toEqual(hue);
     });
@@ -636,17 +768,25 @@ describe('trips API (e2e, PostgreSQL)', () => {
       const saPa = await createTrip(g1, 'Sa Pa', { dayCount: 2 });
       tick();
 
+      getPlaceCalls.mockClear();
       const response = await patchTrip(g1, saPa.id, {
         name: 'Lào Cai',
         dayCount: 31,
       });
+      // The refused patch looks nothing up; the read after it does, once.
+      const lookupsOfThePatch = lookups();
       const read = await getTrip(g1, saPa.id);
 
       expect(response.status).toBe(400);
+      expect(lookupsOfThePatch).toEqual([]);
       expect(read.status).toBe(200);
       expect(read.body).toEqual(saPa);
       expect([read.body.name, read.body.dayCount]).toEqual(['Sa Pa', 2]);
-      expect(getPlaceCalls.mock.calls).toEqual([['fake-cau-rong']]);
+      expect(lookups()).toEqual(['fake-cau-rong']);
+      const rows = await db.select().from(trips);
+      expect(rows.map((row) => [row.name, row.dayCount])).toEqual([
+        ['Sa Pa', 2],
+      ]);
     });
 
     it.each([
@@ -767,6 +907,213 @@ describe('trips API (e2e, PostgreSQL)', () => {
     });
   });
 
+  // The destination is never stored: each answer reads it from the map
+  // provider with the stored place reference, one call per trip per answer.
+  describe('REQ-46-3 the destination is read from the map provider', () => {
+    it('REQ-46-3: GET /trips/:id and then GET /trips both hold the trip with destination.name "Cầu Rồng" and location { lat: 16.0611, lng: 108.2272 }, and the map provider received fake-cau-rong once for each answer', async () => {
+      const g1 = await guestToken();
+      const created = await postTrip(g1, {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 3,
+      });
+      expect(created.status).toBe(201);
+      const tripId = String(created.body.id);
+      getPlaceCalls.mockClear();
+
+      const read = await getTrip(g1, tripId);
+      const lookupsOfTheRead = lookups();
+      getPlaceCalls.mockClear();
+      const list = await listTrips(g1);
+      const lookupsOfTheList = lookups();
+
+      const expected = {
+        id: tripId,
+        name: null,
+        destination: CAU_RONG_DESTINATION,
+        dayCount: 3,
+        startDate: null,
+        createdAt: START_TEXT,
+        updatedAt: START_TEXT,
+      };
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual(expected);
+      expect(read.body.destination.name).toBe('Cầu Rồng');
+      expect(read.body.destination.location).toEqual({
+        lat: 16.0611,
+        lng: 108.2272,
+      });
+      expect(lookupsOfTheRead).toEqual(['fake-cau-rong']);
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({ trips: [expected] });
+      expect(lookupsOfTheList).toEqual(['fake-cau-rong']);
+      expect(TripSchema.safeParse(read.body).success).toBe(true);
+    });
+
+    it('REQ-46-3: a list of 2 trips, to fake-cau-rong and to fake-ho-xuan-huong, asks the map provider once per trip and answers each with its own destination', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      tick();
+      const second = await postTrip(g1, {
+        destinationPlaceId: 'fake-ho-xuan-huong',
+        name: 'Đà Lạt',
+        dayCount: 2,
+      });
+      expect(second.status).toBe(201);
+      getPlaceCalls.mockClear();
+
+      const list = await listTrips(g1);
+
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({
+        trips: [
+          { ...second.body, destination: HO_XUAN_HUONG_DESTINATION },
+          { ...hue, destination: CAU_RONG_DESTINATION },
+        ],
+      });
+      expect(lookups().sort()).toEqual(['fake-cau-rong', 'fake-ho-xuan-huong']);
+    });
+
+    it('REQ-46-3: 2 trips to fake-cau-rong are 2 calls in one list, and the trip of G2 is not looked up for G1', async () => {
+      const g1 = await guestToken();
+      const g2 = await guestToken();
+      await createTrip(g1, 'Huế');
+      await createTrip(g1, 'Đà Lạt');
+      const ofG2 = await postTrip(g2, {
+        destinationPlaceId: 'fake-ho-xuan-huong',
+        name: 'Phú Quốc',
+        dayCount: 2,
+      });
+      expect(ofG2.status).toBe(201);
+      getPlaceCalls.mockClear();
+
+      const list = await tripsOf(g1);
+
+      expect(list.map((trip) => trip.destination)).toEqual([
+        CAU_RONG_DESTINATION,
+        CAU_RONG_DESTINATION,
+      ]);
+      expect(lookups()).toEqual(['fake-cau-rong', 'fake-cau-rong']);
+    });
+
+    it('REQ-46-3: an empty list makes 0 calls to the map provider', async () => {
+      const response = await listTrips(await guestToken());
+
+      expect(response.body).toEqual({ trips: [] });
+      expect(lookups()).toEqual([]);
+    });
+
+    it('REQ-46-3: a 404 answer (the trip of G2, an id no trip has, the id "abc") makes 0 calls to the map provider', async () => {
+      const g1 = await guestToken();
+      const g2 = await guestToken();
+      const phuQuoc = await createTrip(g2, 'Phú Quốc');
+      getPlaceCalls.mockClear();
+
+      const responses = [
+        await getTrip(g1, phuQuoc.id),
+        await getTrip(g1, UNKNOWN_ID),
+        await getTrip(g1, 'abc'),
+        await patchTrip(g1, phuQuoc.id, { name: 'Của tôi' }),
+        await patchTrip(g1, UNKNOWN_ID, { name: 'Của tôi' }),
+        await deleteTrip(g1, phuQuoc.id),
+      ];
+
+      expect(responses.map((response) => response.status)).toEqual([
+        404, 404, 404, 404, 404, 404,
+      ]);
+      expect(lookups()).toEqual([]);
+    });
+  });
+
+  describe('REQ-46-3 reading while the map provider cannot return the destination', () => {
+    it('REQ-46-3: while the map provider fails, GET /trips/:id and GET /trips answer 200 with the trip "Huế" of 2 days and destination null', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế', { dayCount: 2 });
+      getPlaceCalls.mockClear();
+      getPlaceCalls.mockRejectedValue(new MapProviderError());
+      const expected = {
+        id: hue.id,
+        name: 'Huế',
+        destination: null,
+        dayCount: 2,
+        startDate: null,
+        createdAt: hue.createdAt,
+        updatedAt: hue.updatedAt,
+      };
+
+      const read = await getTrip(g1, hue.id);
+      const lookupsOfTheRead = lookups();
+      const list = await listTrips(g1);
+
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual(expected);
+      expect(lookupsOfTheRead).toEqual(['fake-cau-rong']);
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({ trips: [expected] });
+      expect(lookups()).toEqual(['fake-cau-rong', 'fake-cau-rong']);
+    });
+
+    it('REQ-46-3: a trip whose stored place reference the map provider answers as unknown is answered 200 with destination null, on GET /trips/:id and on GET /trips', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      getPlaceCalls.mockClear();
+      getPlaceCalls.mockResolvedValue(null);
+
+      const read = await getTrip(g1, hue.id);
+      const lookupsOfTheRead = lookups();
+      const list = await listTrips(g1);
+
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual({ ...hue, destination: null });
+      expect(lookupsOfTheRead).toEqual(['fake-cau-rong']);
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({ trips: [{ ...hue, destination: null }] });
+    });
+
+    it('REQ-46-3: in a list of 2 trips, the one whose lookup fails has destination null and the other keeps "Cầu Rồng"', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      tick();
+      const second = await postTrip(g1, {
+        destinationPlaceId: 'fake-ho-xuan-huong',
+        name: 'Đà Lạt',
+        dayCount: 2,
+      });
+      expect(second.status).toBe(201);
+      getPlaceCalls.mockClear();
+      getPlaceCalls.mockImplementation((placeId) =>
+        placeId === 'fake-ho-xuan-huong'
+          ? Promise.reject(new MapProviderError())
+          : Promise.resolve({ placeId, ...CAU_RONG_DESTINATION }),
+      );
+
+      const list = await listTrips(g1);
+
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({
+        trips: [
+          { ...second.body, destination: null },
+          { ...hue, destination: CAU_RONG_DESTINATION },
+        ],
+      });
+    });
+
+    it('REQ-46-3: the destination comes back with the next answer once the map provider answers again, and the trip can be deleted while it fails', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      getPlaceCalls.mockRejectedValueOnce(new MapProviderError());
+
+      const during = await getTrip(g1, hue.id);
+      const after = await getTrip(g1, hue.id);
+      getPlaceCalls.mockRejectedValue(new MapProviderError());
+      const removed = await deleteTrip(g1, hue.id);
+
+      expect([during.status, after.status]).toEqual([200, 200]);
+      expect(during.body.destination).toBeNull();
+      expect(after.body.destination).toEqual(CAU_RONG_DESTINATION);
+      expect(removed.status).toBe(204);
+    });
+  });
+
   describe('REQ-46-4 change an own trip', () => {
     it('REQ-46-4: { name: "Huế mùa xuân" } on the trip "Huế" (2 days, from 2027-01-15) answers 200 with only the name changed', async () => {
       const g1 = await guestToken();
@@ -791,10 +1138,68 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(Date.parse(response.body.updatedAt)).toBeGreaterThanOrEqual(
         Date.parse(response.body.createdAt),
       );
+      expect(response.body.destination.name).toBe('Cầu Rồng');
       const read = await getTrip(g1, hue.id);
       expect(read.body).toEqual(response.body);
-      // The destination is not looked up again.
-      expect(getPlaceCalls.mock.calls).toEqual([['fake-cau-rong']]);
+      // Only the name changed in storage.
+      const rows = await db.select().from(trips);
+      expect(rows.map((row) => [row.name, row.destinationRefId])).toEqual([
+        ['Huế mùa xuân', 'fake-cau-rong'],
+      ]);
+    });
+
+    it('REQ-46-4: the answer of a patch reads the destination from the map provider once, for fake-cau-rong', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      getPlaceCalls.mockClear();
+
+      const response = await patchTrip(g1, hue.id, { dayCount: 5 });
+
+      expect(response.status).toBe(200);
+      expect(response.body.destination).toEqual(CAU_RONG_DESTINATION);
+      expect(lookups()).toEqual(['fake-cau-rong']);
+    });
+
+    it('REQ-46-4: while the map provider fails, { name: "Huế mùa xuân" } answers 200 with the new name and destination null, and the name is stored', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế', {
+        dayCount: 2,
+        startDate: '2027-01-15',
+      });
+      tick(60);
+      getPlaceCalls.mockClear();
+      getPlaceCalls.mockRejectedValueOnce(new MapProviderError());
+
+      const response = await patchTrip(g1, hue.id, { name: 'Huế mùa xuân' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        id: hue.id,
+        name: 'Huế mùa xuân',
+        destination: null,
+        dayCount: 2,
+        startDate: '2027-01-15',
+        createdAt: hue.createdAt,
+        updatedAt: clock.now.toISOString(),
+      });
+      expect(lookups()).toEqual(['fake-cau-rong']);
+      // The provider answers again: the next read has the destination.
+      const read = await getTrip(g1, hue.id);
+      expect(read.body).toEqual({
+        ...response.body,
+        destination: CAU_RONG_DESTINATION,
+      });
+    });
+
+    it('REQ-46-4: a patch on a trip whose stored reference the map provider answers as unknown answers 200 with destination null', async () => {
+      const g1 = await guestToken();
+      const hue = await createTrip(g1, 'Huế');
+      getPlaceCalls.mockResolvedValueOnce(null);
+
+      const response = await patchTrip(g1, hue.id, { dayCount: 5 });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ ...hue, destination: null, dayCount: 5 });
     });
 
     it('REQ-46-4: { dayCount: 5 } on a trip of 2 days answers 200 with dayCount 5 and the same name', async () => {
@@ -973,15 +1378,21 @@ describe('trips API (e2e, PostgreSQL)', () => {
       const g1 = await guestToken();
       const hue = await createTrip(g1, 'Huế');
 
+      getPlaceCalls.mockClear();
+
       const read = await http().get(`/trips/${hue.id}`);
+      const list = await http().get('/trips');
       const patch = await http()
         .patch(`/trips/${hue.id}`)
         .send({ name: 'Của tôi' });
 
       expect(read.status).toBe(401);
       expect(read.body).toEqual(unauthorized('AUTH_REQUIRED'));
+      expect(list.status).toBe(401);
       expect(patch.status).toBe(401);
       expect(patch.body).toEqual(unauthorized('AUTH_REQUIRED'));
+      // REQ-46-6: a call without a token never reaches the map provider.
+      expect(lookups()).toEqual([]);
       expect(await tripsOf(g1)).toEqual([hue]);
     });
 
@@ -1046,6 +1457,10 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(
         list.map(({ id, name, dayCount }) => ({ id, name, dayCount })),
       ).toEqual([{ id: t1.id, name: 'Đà Nẵng 3 ngày', dayCount: 3 }]);
+      // The destination follows too: it is read with the same place reference.
+      expect(list.map((trip) => trip.destination)).toEqual([
+        CAU_RONG_DESTINATION,
+      ]);
     });
 
     it('REQ-46-7: guest G2 with "Đà Lạt" and "Sa Pa" signing in to g-100, whose user U1 owns "Huế", gives U1 the 3 trips with the ids unchanged', async () => {
@@ -1063,6 +1478,14 @@ describe('trips API (e2e, PostgreSQL)', () => {
       expect(pair.user).toEqual(u1.user);
       const list = await tripsOf(u1.accessToken);
       expect(list.map(kept)).toEqual([kept(t3), kept(t2), kept(hue)]);
+      expect(list.map((trip) => trip.destination)).toEqual([
+        CAU_RONG_DESTINATION,
+        CAU_RONG_DESTINATION,
+        CAU_RONG_DESTINATION,
+      ]);
+      expect(
+        (await db.select().from(trips)).map((row) => row.destinationRefId),
+      ).toEqual(['fake-cau-rong', 'fake-cau-rong', 'fake-cau-rong']);
       expect(await tripsOf(pair.accessToken)).toEqual(list);
       // The guest row is gone, and its trips did not go with it.
       expect((await db.select().from(trips)).map((row) => row.ownerId)).toEqual(

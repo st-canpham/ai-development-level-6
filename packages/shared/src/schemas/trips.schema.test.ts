@@ -365,11 +365,61 @@ describe('REQ-46-1 REQ-46-3 trip responses', () => {
     ).toBe('2027-01-15');
   });
 
+  it('REQ-46-1: a trip the person has not named has name null', () => {
+    expect(TripSchema.parse({ ...TRIP, name: null })).toEqual({
+      ...TRIP,
+      name: null,
+    });
+  });
+
+  it('REQ-46-3: a trip whose destination the map provider cannot return has destination null', () => {
+    expect(TripSchema.parse({ ...TRIP, destination: null })).toEqual({
+      ...TRIP,
+      destination: null,
+    });
+    expect(
+      TripSchema.parse({ ...TRIP, name: null, destination: null }),
+    ).toEqual({ ...TRIP, name: null, destination: null });
+  });
+
+  it('REQ-46-3: the list keeps a trip with name null and destination null', () => {
+    const unnamed = { ...TRIP, name: null, destination: null };
+
+    expect(TripListResponseSchema.parse({ trips: [unnamed, TRIP] })).toEqual({
+      trips: [unnamed, TRIP],
+    });
+  });
+
+  it.each([
+    ['no name', { name: undefined }],
+    ['no destination', { destination: undefined }],
+    ['an empty name', { name: '' }],
+    ['a name of only spaces', { name: '   ' }],
+    ['a name of 101 characters "a"', { name: 'a'.repeat(101) }],
+    ['a destination that is {}', { destination: {} }],
+    [
+      'a destination that is a place reference',
+      { destination: 'fake-cau-rong' },
+    ],
+  ])(
+    'REQ-46-1: a trip with %s is refused: name and destination are a value or null, never absent',
+    (_label, change) => {
+      expect(accepts(TripSchema, { ...TRIP, ...change })).toBe(false);
+    },
+  );
+
+  it('REQ-46-1: a name of 100 characters "a" is a trip name in a response', () => {
+    expect(TripSchema.parse({ ...TRIP, name: 'a'.repeat(100) }).name).toBe(
+      'a'.repeat(100),
+    );
+  });
+
   it('REQ-46-1: fields that are not of a trip (ownerId, destination ref id) are dropped', () => {
     expect(
       TripSchema.parse({
         ...TRIP,
         ownerId: '00000000-0000-4000-8000-0000000000a1',
+        destinationRefId: 'fake-cau-rong',
         destination: { ...CAU_RONG_DESTINATION, placeId: 'fake-cau-rong' },
       }),
     ).toEqual(TRIP);

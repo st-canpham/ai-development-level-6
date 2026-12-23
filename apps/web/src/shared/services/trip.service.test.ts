@@ -42,9 +42,10 @@ const GUEST = {
   avatarUrl: null,
 };
 const TRIP_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+// A trip the person has not named: `name` is null (no default name).
 const CAU_RONG_TRIP = {
   id: TRIP_ID,
-  name: 'Cầu Rồng',
+  name: null,
   destination: {
     name: 'Cầu Rồng',
     address: 'Phường Hải Châu, Thành phố Đà Nẵng',
@@ -62,6 +63,13 @@ const HUE_TRIP = {
   dayCount: 2,
   startDate: '2027-01-15',
 };
+// The same trips while the api could not read the destination from the map
+// provider: `destination` is null.
+const CAU_RONG_TRIP_WITHOUT_DESTINATION = {
+  ...CAU_RONG_TRIP,
+  destination: null,
+};
+const HUE_TRIP_WITHOUT_DESTINATION = { ...HUE_TRIP, destination: null };
 const RESOURCE_NOT_FOUND = {
   statusCode: 404,
   code: 'RESOURCE_NOT_FOUND',
@@ -302,6 +310,37 @@ describe('REQ-46-3 TripService.listTrips and getTrip', () => {
     ]);
   });
 
+  it('REQ-46-3: getTrip resolves to a trip with name null and destination null as the api answers it', async () => {
+    handle = () => ({ status: 200, data: CAU_RONG_TRIP_WITHOUT_DESTINATION });
+
+    const trip = await new TripService().getTrip(TRIP_ID);
+
+    expect(trip).toEqual({
+      id: TRIP_ID,
+      name: null,
+      destination: null,
+      dayCount: 3,
+      startDate: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+  });
+
+  it('REQ-46-3: listTrips keeps destination null of the trips whose destination the api could not read', async () => {
+    handle = () => ({
+      status: 200,
+      data: { trips: [HUE_TRIP_WITHOUT_DESTINATION, CAU_RONG_TRIP] },
+    });
+
+    const trips = await new TripService().listTrips();
+
+    expect(trips).toEqual([HUE_TRIP_WITHOUT_DESTINATION, CAU_RONG_TRIP]);
+    expect(trips.map((trip) => [trip.name, trip.destination?.name])).toEqual([
+      ['Huế', undefined],
+      [null, 'Cầu Rồng'],
+    ]);
+  });
+
   it('REQ-46-3: an id typed in the address bar is encoded in the path ("a/b?c" is one path part)', async () => {
     handle = () => ({ status: 404, data: RESOURCE_NOT_FOUND });
 
@@ -389,6 +428,17 @@ describe('REQ-46-4 TripService.updateTrip', () => {
         ...AS_GUEST,
       },
     ]);
+  });
+
+  it('REQ-46-4: { dayCount: 5 } on an unnamed trip is sent without a name, and the answer with name null and destination null is kept', async () => {
+    const changed = { ...CAU_RONG_TRIP_WITHOUT_DESTINATION, dayCount: 5 };
+    handle = () => ({ status: 200, data: changed });
+
+    const trip = await new TripService().updateTrip(TRIP_ID, { dayCount: 5 });
+
+    expect(trip).toEqual(changed);
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String(calls[0]?.data))).toEqual({ dayCount: 5 });
   });
 
   it('REQ-46-4: { startDate: null } is sent as null, so the api clears the start date', async () => {

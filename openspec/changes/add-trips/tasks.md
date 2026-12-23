@@ -265,7 +265,157 @@ Notes for 4b.3 (what the tests pin beyond the spec text):
 
 - [x] 4c.1 Spec, design and proposal: only the VietMap `ref_id` of a destination is stored; `name` is `null` until the person names the trip; every response reads the destination from the map provider, `destination: null` when it cannot (REQ-46-1, REQ-46-3). Restore the `CLAUDE.md` line of `main`.
 - [x] 4c.2 Stub (source only): shared `TripSchema` (`name` and `destination` nullable); `trips` table without the four destination columns and with a nullable `name`, migration `0002_trips` regenerated (never released); repository record and port types; web texts "Chuyến đi chưa đặt tên" and "Chưa tải được thông tin điểm đến." with their places. Behavior of the service and pages is left for 4c.4.
-- [ ] 4c.3 Red tests (test-writer, test files only): change the tests that pin the old behavior and add the new scenarios of REQ-46-1 and REQ-46-3 (stored row, provider call per response, `destination: null` on failure and on an unknown reference, `name: null`), unit and browser e2e. Paste the red summary here.
+- [x] 4c.3 Red tests (test-writer, test files only): change the tests that pin the old behavior and add the new scenarios of REQ-46-1 and REQ-46-3 (stored row, provider call per response, `destination: null` on failure and on an unknown reference, `name: null`), unit and browser e2e. Paste the red summary here.
+
+Red summary of 4c.3 (vitest, 2026-12-23):
+
+```
+pnpm --filter @travel/api exec vitest run src/modules/trips test/trips.e2e.test.ts
+ Test Files  2 failed | 1 passed (3)
+      Tests  45 failed | 159 passed (204)
+
+src/modules/trips/trips.service.test.ts (91 tests | 28 failed)
+
+ FAIL  REQ-46-1 TripsService.create > REQ-46-1: guest G1 creating { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets a trip with name null and the destination of the map provider
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ (destination is null; the same for "user U1 creating a trip named "Đà Lạt mùa xuân"" and "a name in the body is kept as it is")
+ FAIL  REQ-46-1 TripsService.create > REQ-46-1: the stored reference is the destinationPlaceId of the body, also when the map provider answers the place under another reference
+AssertionError: expected 'fake-cau-rong-khac' to be 'fake-cau-rong' // Object.is equality
+ FAIL  REQ-46-1 TripsService.create without a default name > REQ-46-1: a place named 1 characters "a" and no name in the body gives name null and that destination.name
+AssertionError: expected null to deeply equal { name: 'a', …(2) }
+ (the same for 100, 101 and 120 characters)
+ FAIL  REQ-46-3 TripsService.list and get > REQ-46-3: the owner gets its trip by id
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ FAIL  REQ-46-3 TripsService.get and list read the destination from the map provider > REQ-46-3: get answers destination.name "Cầu Rồng" and location 16.0611, 108.2272, and the map provider receives fake-cau-rong once
+AssertionError: expected undefined to be 'Cầu Rồng' // Object.is equality
+ FAIL  ... > REQ-46-3: list answers the trip with destination.name "Cầu Rồng" and location 16.0611, 108.2272, and the map provider receives fake-cau-rong once
+AssertionError: expected [ { …(7) } ] to deeply equal [ { …(7) } ]
+ FAIL  ... > REQ-46-3: get and then list make one call each: 2 calls for 2 answers, nothing is kept between them
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ FAIL  ... > REQ-46-3: a list of 2 trips asks the map provider once per trip, each with its own place reference
+AssertionError: expected [ { …(7) }, { …(7) } ] to deeply equal [ { …(7) }, { …(7) } ]
+ FAIL  ... > REQ-46-3: 2 trips to the same place are 2 calls for fake-cau-rong in one list
+AssertionError: expected [ null, null ] to deeply equal [ { name: 'Cầu Rồng', …(2) }, …(1) ]
+ FAIL  ... > REQ-46-3: the list of G1 does not look up the destination of the trip of G2
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ FAIL  ... > REQ-46-3: the answer carries what the map provider returns now, not what it returned at the create
+AssertionError: expected null to deeply equal { …(3) }
+ FAIL  ... > REQ-46-3: the destination of an answer has name, address and location only, without the place reference
+AssertionError: expected [] to deeply equal [ 'address', 'location', 'name' ]
+ FAIL  REQ-46-3 TripsService.get and list while the map provider cannot return the destination > REQ-46-3: while the map provider fails, get and list resolve with the trip "Huế" of 2 days and destination null, after 1 call each
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ (the same for "a stored place reference the map provider answers as unknown gives destination null on get and on list")
+ FAIL  ... > REQ-46-3: in a list of 2 trips, the trip whose lookup fails has destination null and the other keeps its destination
+AssertionError: expected [ { …(7) }, { …(7) } ] to deeply equal [ { …(7) }, { …(7) } ]
+ FAIL  ... > REQ-46-3: the destination comes back once the map provider answers again
+AssertionError: expected null to deeply equal { name: 'Cầu Rồng', …(2) }
+ FAIL  REQ-46-4 TripsService.update > REQ-46-4: { name: "Huế mùa xuân" } renames only: dayCount 2, startDate 2027-01-15, destination and createdAt unchanged
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ (the same for "a destination in the body changes nothing of the destination" and "{ dayCount: 5 } on a trip without a name keeps name null")
+ FAIL  REQ-46-4 TripsService.update > REQ-46-4: the answer of a change reads the destination from the map provider once: destination.name "Cầu Rồng" after 1 call for fake-cau-rong
+AssertionError: expected undefined to be 'Cầu Rồng' // Object.is equality
+ FAIL  REQ-46-4 TripsService.update > REQ-46-4: while the map provider fails, { name: "Huế mùa xuân" } still resolves with the changed trip and destination null, and the name is stored
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ (the same for "a change answers destination null when the map provider answers the stored reference as unknown")
+ FAIL  REQ-46-2 TripsService.update field validation > REQ-46-2: { name: "Lào Cai", dayCount: 31 } on the trip "Sa Pa" of 2 days gets 400, and the trip still reads "Sa Pa" and 2
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ (the 400 is right; the read after it has destination null)
+
+test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) (86 tests | 17 failed)
+
+ FAIL  REQ-46-1 create a trip > REQ-46-1: guest G1 posting { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets 201 with name null and the destination "Cầu Rồng", and reads the same trip back
+AssertionError: expected { …(7) } to deeply equal { id: StringMatching{…}, …(6) }
+ (201 with destination null; the same for "user U1 posting the name "  Đà Lạt mùa xuân  "" and "REQ-46-1 no default name > ... 120 characters "a"")
+ FAIL  REQ-46-1 create a trip > REQ-46-1: the stored reference is the destinationPlaceId of the body, also when the map provider answers the place under another reference
+AssertionError: expected null to deeply equal { name: 'Cầu Rồng', …(2) }
+ FAIL  REQ-46-2 trip field validation > REQ-46-2: a patch with { name: "Lào Cai", dayCount: 31 } on the trip "Sa Pa" of 2 days answers 400, and the trip still reads "Sa Pa" and 2
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ (the 400 and its 0 calls are right; the read after it makes no call)
+ FAIL  REQ-46-3 the destination is read from the map provider > REQ-46-3: GET /trips/:id and then GET /trips both hold the trip with destination.name "Cầu Rồng" and location { lat: 16.0611, lng: 108.2272 }, and the map provider received fake-cau-rong once for each answer
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ FAIL  ... > REQ-46-3: a list of 2 trips, to fake-cau-rong and to fake-ho-xuan-huong, asks the map provider once per trip and answers each with its own destination
+AssertionError: expected { trips: [ { …(7) }, { …(7) } ] } to deeply equal { trips: [ { …(7) }, { …(7) } ] }
+ FAIL  ... > REQ-46-3: 2 trips to fake-cau-rong are 2 calls in one list, and the trip of G2 is not looked up for G1
+AssertionError: expected [ null, null ] to deeply equal [ { name: 'Cầu Rồng', …(2) }, …(1) ]
+ FAIL  REQ-46-3 reading while the map provider cannot return the destination > REQ-46-3: while the map provider fails, GET /trips/:id and GET /trips answer 200 with the trip "Huế" of 2 days and destination null
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ (200 with destination null is right already; the provider was never asked. The same for "a trip whose stored place reference the map provider answers as unknown")
+ FAIL  ... > REQ-46-3: in a list of 2 trips, the one whose lookup fails has destination null and the other keeps "Cầu Rồng"
+AssertionError: expected { trips: [ { …(7) }, { …(7) } ] } to deeply equal { trips: [ { …(7) }, { …(7) } ] }
+ FAIL  ... > REQ-46-3: the destination comes back with the next answer once the map provider answers again, and the trip can be deleted while it fails
+AssertionError: expected null to deeply equal { name: 'Cầu Rồng', …(2) }
+ FAIL  REQ-46-4 change an own trip > REQ-46-4: { name: "Huế mùa xuân" } on the trip "Huế" (2 days, from 2027-01-15) answers 200 with only the name changed
+AssertionError: expected { …(7) } to deeply equal { …(7) }
+ FAIL  REQ-46-4 change an own trip > REQ-46-4: the answer of a patch reads the destination from the map provider once, for fake-cau-rong
+AssertionError: expected null to deeply equal { name: 'Cầu Rồng', …(2) }
+ FAIL  REQ-46-4 change an own trip > REQ-46-4: while the map provider fails, { name: "Huế mùa xuân" } answers 200 with the new name and destination null, and the name is stored
+AssertionError: expected [] to deeply equal [ 'fake-cau-rong' ]
+ FAIL  REQ-46-7 trips of a guest follow the sign-in > REQ-46-7: guest G1 with the trip "Đà Nẵng 3 ngày" signing in to the new account g-200 still lists that trip, with the same id
+AssertionError: expected [ null ] to deeply equal [ { name: 'Cầu Rồng', …(2) } ]
+ FAIL  REQ-46-7 trips of a guest follow the sign-in > REQ-46-7: guest G2 with "Đà Lạt" and "Sa Pa" signing in to g-100, whose user U1 owns "Huế", gives U1 the 3 trips with the ids unchanged
+AssertionError: expected [ null, null, null ] to deeply equal [ { name: 'Cầu Rồng', …(2) }, …(2) ]
+
+Green by design (they pin what the stub of 4c.2 already does right):
+- api, storage: the row and the record hold exactly id, owner, name (null),
+  destinationRefId, dayCount, startDate, createdAt, updatedAt; the `trips`
+  table has exactly those 8 columns; after post, read, list and rename no
+  stored value of any table is "Cầu Rồng", its address, 16.0611 or 108.2272;
+  name null without a name in the body, listed as null, kept by a patch of
+  dayCount; in-memory repository (3 new tests, the whole file passes).
+- api, provider calls: 0 calls on every 400, 401 and 404 answer and on an
+  empty list; 1 call on POST; a trip is deletable while the provider fails.
+- shared (112 passed): `TripSchema` accepts `name: null` and
+  `destination: null`, refuses them absent; the list keeps such a trip.
+- web vitest (32 passed): `TripService` hands on `name: null` and
+  `destination: null` unchanged (it has no rule of its own).
+Full suites: api 45 failed | 596 passed (only the two trips files), web 213
+passed, shared 231 passed.
+```
+
+Red summary of 4c.3 (Playwright):
+
+```
+pnpm test:e2e -- test/e2e/trips.spec.ts (2026-12-23; the api and the web start, the whole suite runs)
+
+  8 failed
+  26 passed (58.2s)
+
+  x REQ-46-1 REQ-46-3: a person without an account picks "Cầu Rồng", types 3 days, lands on the page of an unnamed trip headed "Cầu Rồng" with "Ngày 1" to "Ngày 3", and /trips lists the trip under "Cầu Rồng"
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('heading', { name: 'Cầu Rồng', exact: true, level: 1 })
+    Expected: visible    Error: element(s) not found
+  x REQ-46-4 REQ-46-5: the owner names the trip "Huế mùa xuân" (the heading is the new name and the destination line still reads "Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng"), sets the start date 15/01/2027 ..., deletes it through the dialog, and the list is empty
+    (same: the heading "Cầu Rồng" of the unnamed trip is not found)
+  x REQ-46-7: a guest creates an unnamed trip to "Cầu Rồng", signs in with Google, and the trip is still listed under its destination "Cầu Rồng", also after a reload
+    (same)
+  x REQ-46-3: a guest with the trip "Cầu Rồng" reloads /trips while POST /auth/refresh answers 503 ...
+    (same)
+  x REQ-46-3: the same guest reloads the trip page while POST /auth/refresh answers 503 ...
+    (same)
+  x REQ-46-2: "Sửa", "Ngày đi (không bắt buộc)" 01/01/0001, "Lưu" shows "Ngày đi không hợp lệ." ...
+    (same)
+  x REQ-46-4: in the edit form of an unnamed trip, "Tên chuyến đi" is empty; changing only "Số ngày" to 5 saves { dayCount: 5 } without a name error, and the heading stays "Cầu Rồng"
+    Error: expect(locator).toHaveText(expected) failed
+    Locator: getByRole('heading', { level: 2 })
+    (3 day headings, 5 expected: the empty name is refused and nothing is saved)
+  x REQ-46-4: emptying "Tên chuyến đi" of the trip named "Huế mùa xuân" shows "Nhập tên chuyến đi (tối đa 100 ký tự)." and sends no PATCH; in the list the named trip shows "Cầu Rồng" under its name
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator: getByRole('listitem').filter({ has: getByRole('link', { name: 'Huế mùa xuân', exact: true }) }).getByText('Cầu Rồng', { exact: true })
+    Expected: 1    Received: 0
+    (the name error and the 0 PATCH before it pass)
+
+Green by design:
+  ok REQ-46-3: when GET /trips/<id> answers the trip with destination null and name null, the page is headed "Chuyến đi chưa đặt tên" and shows "Chưa tải được thông tin điểm đến." with its 3 days, and the list names it "Chuyến đi chưa đặt tên"
+     (the shells of 4c.2 already show both texts; a route handler answers the read and the list)
+```
+
+Notes for 4c.4 (what the tests pin beyond the spec text):
+
+- `POST` stores the `destinationPlaceId` of the body, not the `placeId` of the place the provider returns, and answers with the destination of that one call (1 call per `POST`).
+- One `getPlace` per trip per answer on `GET /trips/:id`, `GET /trips` and `PATCH` (2 trips to the same place are 2 calls; nothing is kept between answers); 0 calls on a `400`, `401`, `404` and an empty list; `DELETE` makes none.
+- In a list, only the trip whose lookup fails (a `MapProviderError`) or is unknown (`null`) has `destination: null`; the others keep theirs. An error that is not a `MapProviderError` while reading is not pinned.
+- The destination of an answer is `{ name, address, location }` as the provider returns it at that moment, without the place reference.
+- Web: the edit form of an unnamed trip opens with an empty "Tên chuyến đi" and sends only the changed fields (`{ dayCount: 5 }`); in the list an unnamed trip shows "Cầu Rồng" once (its title) and a named trip shows it under its name.
 - [ ] 4c.4 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
 ## 5. Review and gates

@@ -18,17 +18,13 @@ const T2 = new Date('2026-01-02T00:00:00Z');
 const newTrip = (ownerId: string, changes: Partial<NewTrip> = {}): NewTrip => ({
   ownerId,
   name: 'Huế',
-  destinationName: 'Cầu Rồng',
-  destinationAddress: 'Phường Hải Châu, Thành phố Đà Nẵng',
-  destinationLat: 16.0611,
-  destinationLng: 108.2272,
   destinationRefId: 'fake-cau-rong',
   dayCount: 2,
   startDate: null,
   ...changes,
 });
 
-const namesOf = (trips: TripRecord[]): string[] =>
+const namesOf = (trips: TripRecord[]): (string | null)[] =>
   trips.map((trip) => trip.name);
 
 let repository: InMemoryTripRepository;
@@ -49,10 +45,6 @@ describe('REQ-46-1 InMemoryTripRepository.create and findById', () => {
       id: trip.id,
       ownerId: G1,
       name: 'Đà Nẵng 3 ngày',
-      destinationName: 'Cầu Rồng',
-      destinationAddress: 'Phường Hải Châu, Thành phố Đà Nẵng',
-      destinationLat: 16.0611,
-      destinationLng: 108.2272,
       destinationRefId: 'fake-cau-rong',
       dayCount: 3,
       startDate: null,
@@ -60,6 +52,57 @@ describe('REQ-46-1 InMemoryTripRepository.create and findById', () => {
       updatedAt: T0,
     });
     await expect(repository.findById(trip.id)).resolves.toEqual(trip);
+  });
+
+  it('REQ-46-1: a trip without a name is stored with the place reference fake-cau-rong, a null name and no other field of the map provider', async () => {
+    const trip = await repository.create(
+      newTrip(G1, { name: null, dayCount: 3 }),
+      T0,
+    );
+
+    const stored = await repository.findById(trip.id);
+
+    expect(stored).toEqual({
+      id: trip.id,
+      ownerId: G1,
+      name: null,
+      destinationRefId: 'fake-cau-rong',
+      dayCount: 3,
+      startDate: null,
+      createdAt: T0,
+      updatedAt: T0,
+    });
+    expect(Object.keys(stored ?? {}).sort()).toEqual([
+      'createdAt',
+      'dayCount',
+      'destinationRefId',
+      'id',
+      'name',
+      'ownerId',
+      'startDate',
+      'updatedAt',
+    ]);
+  });
+
+  it('REQ-46-4: { dayCount: 5 } on a trip without a name keeps the name null', async () => {
+    const trip = await repository.create(newTrip(G1, { name: null }), T0);
+
+    const updated = await repository.update(trip.id, { dayCount: 5 }, T1);
+
+    expect(updated).toEqual({ ...trip, dayCount: 5, updatedAt: T1 });
+    expect(updated?.name).toBeNull();
+  });
+
+  it('REQ-46-4: { name: "Huế mùa xuân" } names a trip that had no name', async () => {
+    const trip = await repository.create(newTrip(G1, { name: null }), T0);
+
+    const updated = await repository.update(
+      trip.id,
+      { name: 'Huế mùa xuân' },
+      T1,
+    );
+
+    expect(updated).toEqual({ ...trip, name: 'Huế mùa xuân', updatedAt: T1 });
   });
 
   it('REQ-46-1: create keeps the start date 2027-01-15', async () => {
