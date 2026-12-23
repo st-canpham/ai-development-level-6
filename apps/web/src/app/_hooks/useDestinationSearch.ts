@@ -26,8 +26,8 @@ interface DestinationSearch {
 }
 
 /**
- * Destination suggestions of the create form, from the place search of the
- * api: sent 300 ms after the last key, never under 2 characters, each search
+ * Destination suggestions of the create form, from the city search of the
+ * api (`type=city`, REQ-46-10): sent 300 ms after the last key, never under 2 characters, each search
  * cancelling the one before it. Results rank near the Vietnam overview centre,
  * never near the person's position. A person who is not signed in searches as
  * a guest.
@@ -74,6 +74,7 @@ export const useDestinationSearch = (): DestinationSearch => {
             q: query,
             lat: VIETNAM_OVERVIEW_CENTER.lat,
             lng: VIETNAM_OVERVIEW_CENTER.lng,
+            type: 'city',
           },
           controller.signal,
         ),

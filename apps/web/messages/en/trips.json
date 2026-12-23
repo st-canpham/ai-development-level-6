@@ -49,8 +49,7 @@
       "cancel": "Cancel",
       "errors": {
         "nameInvalid": "Enter a trip name (at most {max} characters).",
-        "dayCountRange": "The number of days is from {min} to {max}.",
-        "startDateInvalid": "The start date is not valid."
+        "dayCountRange": "The number of days is from {min} to {max}."
       }
     },
     "deleteDialog": {

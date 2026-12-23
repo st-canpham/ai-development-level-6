@@ -34,15 +34,15 @@ export class FakeMapProvider implements MapProvider {
 
   /**
    * Places whose name contains the query, in the order they were given. A
-   * search without a type never matches a city.
+   * city search looks only at the cities, a search without a type never
+   * matches one.
    */
   async autocompletePlaces(
     input: AutocompletePlacesInput,
   ): Promise<PlaceSuggestion[]> {
-    // The city search (REQ-46-8) comes with the green step.
-    if (input.type === 'city') throw new Error('not implemented');
     const wanted = input.query.trim().toLowerCase();
-    return this.places
+    const searched = input.type === 'city' ? this.cities : this.places;
+    return searched
       .filter((place) => place.name.toLowerCase().includes(wanted))
       .map(({ placeId, name, address }) => ({ placeId, name, address }));
   }

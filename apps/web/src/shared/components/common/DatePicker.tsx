@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CalendarDays, X } from 'lucide-react';
 import { enUS } from 'react-day-picker/locale/en-US';
@@ -43,6 +43,17 @@ const toLocalDay = (date: string): Date => {
   return new Date(year, month - 1, day);
 };
 
+/**
+ * The `YYYY-MM-DD` of a day of the calendar, from its local calendar fields:
+ * `toISOString` would give the day before in time zones ahead of UTC.
+ */
+const toIsoDate = (day: Date): string =>
+  [
+    String(day.getFullYear()).padStart(4, '0'),
+    String(day.getMonth() + 1).padStart(2, '0'),
+    String(day.getDate()).padStart(2, '0'),
+  ].join('-');
+
 /** `2027-01-15` written `15/01/2027`. Plain text, no time zone. */
 const toDisplayDate = (date: string): string =>
   date.split('-').reverse().join('/');
@@ -51,7 +62,8 @@ const toDisplayDate = (date: string): string =>
  * A date field (REQ-46-11): a button named by `label` that shows "Chọn ngày"
  * or the date as `dd/MM/yyyy`, a calendar in a popover (month and year
  * dropdowns, "Tháng trước" and "Tháng sau") whose days outside `min` to `max`
- * are disabled, and a clear button shown only while there is a date.
+ * are disabled, and a clear button shown only while there is a date. Each day
+ * button is named with its whole date ("Thứ Sáu, ngày 15 tháng 01 năm 2027").
  */
 export const DatePicker = ({
   id,
@@ -67,6 +79,7 @@ export const DatePicker = ({
   const t = useTranslations('common.datePicker');
   const locale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
+  const fieldRef = useRef<HTMLButtonElement>(null);
   const hasValue = value !== '';
   const selected = hasValue ? toLocalDay(value) : undefined;
   const firstDay = min === undefined ? undefined : toLocalDay(min);
@@ -85,13 +98,18 @@ export const DatePicker = ({
     return today;
   };
 
-  // UI contract only: picking a day and clearing come with the green step.
-  const handleSelect = () => {
-    void onChange;
+  /** A pressed day becomes the date; pressing the picked day again keeps it. */
+  const handleSelect = (day: Date | undefined) => {
+    if (day) {
+      onChange(toIsoDate(day));
+    }
+    setIsOpen(false);
   };
 
   const handleClear = () => {
-    void onChange;
+    onChange('');
+    // The clear button leaves the page: focus goes back to the field.
+    fieldRef.current?.focus();
   };
 
   return (
@@ -99,6 +117,7 @@ export const DatePicker = ({
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
           <Button
+            ref={fieldRef}
             id={id}
             type="button"
             variant="outline"
@@ -131,6 +150,20 @@ export const DatePicker = ({
             labels={{
               labelPrevious: () => t('previousMonth'),
               labelNext: () => t('nextMonth'),
+              labelDayButton: (day, modifiers) => {
+                const name = t('day', {
+                  weekday: day.toLocaleDateString(locale, { weekday: 'long' }),
+                  day: toIsoDate(day).slice(8, 10),
+                  month: toIsoDate(day).slice(5, 7),
+                  year: toIsoDate(day).slice(0, 4),
+                });
+                const dated = modifiers.today
+                  ? t('today', { day: name })
+                  : name;
+                return modifiers.selected
+                  ? t('selected', { day: dated })
+                  : dated;
+              },
             }}
             formatters={{
               // The app's locale, not the browser's: "tháng 1", "January".

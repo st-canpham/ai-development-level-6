@@ -11,6 +11,9 @@
   "datePicker": {
     "placeholder": "Chọn ngày",
     "previousMonth": "Tháng trước",
-    "nextMonth": "Tháng sau"
+    "nextMonth": "Tháng sau",
+    "day": "{weekday}, ngày {day} tháng {month} năm {year}",
+    "today": "Hôm nay, {day}",
+    "selected": "{day}, đã chọn"
   }
 }

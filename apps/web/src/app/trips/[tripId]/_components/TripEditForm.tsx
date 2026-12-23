@@ -6,7 +6,10 @@ import {
   TRIP_DAY_COUNT_MAX,
   TRIP_DAY_COUNT_MIN,
   TRIP_NAME_MAX_LENGTH,
+  TRIP_START_DATE_MAX,
+  TRIP_START_DATE_MIN,
 } from '@travel/shared';
+import { DatePicker } from '@shared/components/common';
 import { Button } from '@shared/components/ui/button';
 import { Input } from '@shared/components/ui/input';
 import { Label } from '@shared/components/ui/label';
@@ -22,7 +25,6 @@ export interface TripEditFormValues {
 export interface TripEditFormErrors {
   name?: 'nameInvalid';
   dayCount?: 'dayCountRange';
-  startDate?: 'startDateInvalid';
 }
 
 interface TripEditFormProps {
@@ -51,7 +53,6 @@ export const TripEditForm = ({
   const id = useId();
   const nameErrorId = `${id}-name-error`;
   const dayCountErrorId = `${id}-day-count-error`;
-  const startDateErrorId = `${id}-start-date-error`;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -111,21 +112,15 @@ export const TripEditForm = ({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-start-date`}>{t('startDateLabel')}</Label>
-          <Input
+          <DatePicker
             id={`${id}-start-date`}
-            type="date"
+            label={t('startDateLabel')}
+            clearLabel={t('clearStartDate')}
             value={values.startDate}
-            aria-invalid={errors.startDate !== undefined}
-            aria-describedby={errors.startDate ? startDateErrorId : undefined}
-            onChange={(event) => {
-              onStartDateChange(event.target.value);
-            }}
+            min={TRIP_START_DATE_MIN}
+            max={TRIP_START_DATE_MAX}
+            onChange={onStartDateChange}
           />
-          {errors.startDate && (
-            <p id={startDateErrorId} className="text-sm text-destructive">
-              {t(`errors.${errors.startDate}`)}
-            </p>
-          )}
         </div>
       </div>
       <div className="flex gap-2">

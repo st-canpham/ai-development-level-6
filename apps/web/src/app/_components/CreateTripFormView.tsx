@@ -5,9 +5,11 @@ import { useTranslations } from 'next-intl';
 import {
   TRIP_DAY_COUNT_MAX,
   TRIP_DAY_COUNT_MIN,
+  TRIP_START_DATE_MAX,
+  TRIP_START_DATE_MIN,
   type PlaceSuggestion,
 } from '@travel/shared';
-import { RetryAlert } from '@shared/components/common';
+import { DatePicker, RetryAlert } from '@shared/components/common';
 import { Button } from '@shared/components/ui/button';
 import { Input } from '@shared/components/ui/input';
 import { Label } from '@shared/components/ui/label';
@@ -120,28 +122,33 @@ export const CreateTripFormView = ({
           <Label htmlFor={`${id}-start-date`}>
             {t('create.startDateLabel')}
           </Label>
-          <Input
+          <DatePicker
             id={`${id}-start-date`}
-            type="date"
+            label={t('create.startDateLabel')}
+            clearLabel={t('create.clearStartDate')}
             value={values.startDate}
-            aria-invalid={hasDatesError && !hasDayCountError}
-            aria-describedby={hasDatesError ? datesErrorId : undefined}
-            onChange={(event) => {
-              onStartDateChange(event.target.value);
-            }}
+            min={TRIP_START_DATE_MIN}
+            max={TRIP_START_DATE_MAX}
+            isInvalid={hasDatesError && !hasDayCountError}
+            describedBy={hasDatesError ? datesErrorId : undefined}
+            onChange={onStartDateChange}
           />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-end-date`}>{t('create.endDateLabel')}</Label>
-          <Input
+          <DatePicker
             id={`${id}-end-date`}
-            type="date"
+            label={t('create.endDateLabel')}
+            clearLabel={t('create.clearEndDate')}
             value={values.endDate}
-            aria-invalid={hasDatesError && !hasDayCountError}
-            aria-describedby={hasDatesError ? datesErrorId : undefined}
-            onChange={(event) => {
-              onEndDateChange(event.target.value);
-            }}
+            // A trip does not end before it starts.
+            min={
+              values.startDate === '' ? TRIP_START_DATE_MIN : values.startDate
+            }
+            max={TRIP_START_DATE_MAX}
+            isInvalid={hasDatesError && !hasDayCountError}
+            describedBy={hasDatesError ? datesErrorId : undefined}
+            onChange={onEndDateChange}
           />
         </div>
       </div>

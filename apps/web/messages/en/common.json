@@ -11,6 +11,9 @@
   "datePicker": {
     "placeholder": "Pick a date",
     "previousMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "day": "{weekday}, {day}/{month}/{year}",
+    "today": "Today, {day}",
+    "selected": "{day}, selected"
   }
 }

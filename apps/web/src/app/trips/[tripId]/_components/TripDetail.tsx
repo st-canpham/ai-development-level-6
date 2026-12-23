@@ -152,9 +152,6 @@ export const TripDetail = ({ tripId }: TripDetailProps) => {
         dayCount: invalidFields.includes('dayCount')
           ? 'dayCountRange'
           : undefined,
-        startDate: invalidFields.includes('startDate')
-          ? 'startDateInvalid'
-          : undefined,
       });
       return;
     }
