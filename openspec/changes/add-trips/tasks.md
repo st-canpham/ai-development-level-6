@@ -160,11 +160,11 @@ Notes for step 4 (what the tests pin beyond the spec text):
 
 ## 4. Implementation (implementer subagent, source files only)
 
-- [ ] 4.1 `InMemoryTripRepository`, `DrizzleTripRepository`, `TripsTransfer`; verify the repository tests are green.
-- [ ] 4.2 `TripsService` and `TripsController` (ownership through `assertOwned`, malformed id as `404`, ownership before body validation on `PATCH`); verify `pnpm --filter @travel/api test` is green, including `trips.e2e.test.ts` and the existing auth tests.
-- [ ] 4.3 Web: `TripService`, the home page form (destination suggestions, date rules, field errors, redirect to the new trip), `/trips` (list, empty state, load error with retry), `/trips/[tripId]` (days with dates, edit, delete dialog, not found); verify `pnpm test:e2e` is green.
-- [ ] 4.4 Docs: `CLAUDE.md` Boundaries line on VietMap data (name, address and coordinates are stored with the `ref_id`; written terms still to be obtained), `README.md` feature list; verify `pnpm format` leaves no diff.
-- [ ] 4.5 Commit each step (`feat(trips): ...`, `docs(trips): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+- [x] 4.1 `InMemoryTripRepository`, `DrizzleTripRepository`, `TripsTransfer`; verify the repository tests are green.
+- [x] 4.2 `TripsService` and `TripsController` (ownership through `assertOwned`, malformed id as `404`, ownership before body validation on `PATCH`); verify `pnpm --filter @travel/api test` is green, including `trips.e2e.test.ts` and the existing auth tests.
+- [x] 4.3 Web: `TripService`, the home page form (destination suggestions, date rules, field errors, redirect to the new trip), `/trips` (list, empty state, load error with retry), `/trips/[tripId]` (days with dates, edit, delete dialog, not found); verify `pnpm test:e2e` is green.
+- [x] 4.4 Docs: `CLAUDE.md` Boundaries line on VietMap data (name, address and coordinates are stored with the `ref_id`; written terms still to be obtained), `README.md` feature list; verify `pnpm format` leaves no diff.
+- [x] 4.5 Commit each step (`feat(trips): ...`, `docs(trips): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
 
 ## 5. Review and gates
 
