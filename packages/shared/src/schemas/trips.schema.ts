@@ -35,7 +35,10 @@ const tripRequestStartDate = z.iso
   )
   .nullable();
 
-/** Where the trip goes: what the map provider returned for the picked place. */
+/**
+ * Where the trip goes: what the map provider returns for the stored place
+ * reference. It is read for each response and never stored.
+ */
 export const TripDestinationSchema = z.object({
   name: z.string().min(1),
   address: z.string(),
@@ -43,11 +46,15 @@ export const TripDestinationSchema = z.object({
 });
 export type TripDestination = z.infer<typeof TripDestinationSchema>;
 
-/** A trip in every response (OpenSpec change add-trips). */
+/**
+ * A trip in every response (OpenSpec change add-trips). `name` is null until
+ * the person names the trip; `destination` is null when the map provider
+ * cannot return it.
+ */
 export const TripSchema = z.object({
   id: z.uuid(),
-  name: tripName,
-  destination: TripDestinationSchema,
+  name: tripName.nullable(),
+  destination: TripDestinationSchema.nullable(),
   dayCount: tripDayCount,
   startDate: tripStartDate,
   createdAt: z.iso.datetime(),
@@ -58,7 +65,7 @@ export type Trip = z.infer<typeof TripSchema>;
 /**
  * Body of `POST /trips`. `destinationPlaceId` is the `placeId` of a place
  * suggestion; the api looks the place up, so no name or location is sent.
- * Without a `name` the trip is named after its destination.
+ * Without a `name` the trip has none (`name: null` in the response).
  */
 export const CreateTripRequestSchema = z.object({
   destinationPlaceId: PlaceDetailsParamsSchema.shape.placeId,

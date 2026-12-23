@@ -37,7 +37,9 @@ interface TripViewProps {
 }
 
 /**
- * A loaded trip: its name as the page heading, the destination under it,
+ * A loaded trip: its name as the page heading (else the destination's name,
+ * else "Chuyến đi chưa đặt tên"), the destination under it (or "Chưa tải
+ * được thông tin điểm đến." when the api could not read it),
  * "Sửa" and "Xoá chuyến đi", the edit form, the days and the delete dialog.
  */
 export const TripView = ({
@@ -65,12 +67,16 @@ export const TripView = ({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{trip.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {trip.name ?? trip.destination?.name ?? t('untitled')}
+        </h1>
         <p className="text-muted-foreground">
-          {t('detail.destination', {
-            name: trip.destination.name,
-            address: trip.destination.address,
-          })}
+          {trip.destination === null
+            ? t('destinationUnavailable')
+            : t('detail.destination', {
+                name: trip.destination.name,
+                address: trip.destination.address,
+              })}
         </p>
       </div>
       {hasSaveError && (

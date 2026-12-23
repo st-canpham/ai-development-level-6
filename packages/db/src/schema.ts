@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   date,
-  doublePrecision,
   index,
   pgEnum,
   pgTable,
@@ -58,9 +57,10 @@ export const sessions = pgTable(
 );
 
 /**
- * A trip of one person, guest or signed in (OpenSpec change add-trips). The
- * destination columns hold what the map provider returned for the picked
- * place; `destination_ref_id` is its lookup reference (VietMap `ref_id`).
+ * A trip of one person, guest or signed in (OpenSpec change add-trips). Of
+ * the map provider's data only `destination_ref_id` is stored: the lookup
+ * reference of the picked place (VietMap `ref_id`). Its name, address and
+ * location are read from the provider for each response.
  * Days are the numbers 1 to `day_count`; nothing is stored per day yet.
  */
 export const trips = pgTable(
@@ -70,12 +70,11 @@ export const trips = pgTable(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** 1 to 100 characters (`TRIP_NAME_MAX_LENGTH` in @travel/shared). */
-    name: text('name').notNull(),
-    destinationName: text('destination_name').notNull(),
-    destinationAddress: text('destination_address').notNull(),
-    destinationLat: doublePrecision('destination_lat').notNull(),
-    destinationLng: doublePrecision('destination_lng').notNull(),
+    /**
+     * The person's own text, 1 to 100 characters (`TRIP_NAME_MAX_LENGTH` in
+     * @travel/shared); null until the person names the trip.
+     */
+    name: text('name'),
     destinationRefId: text('destination_ref_id').notNull(),
     dayCount: smallint('day_count').notNull(),
     /** Calendar date of day 1 as `YYYY-MM-DD`; null while no date is chosen. */

@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Principal } from '@travel/core';
 import {
-  TRIP_NAME_MAX_LENGTH,
   TripIdParamSchema,
   UpdateTripRequestSchema,
   type CreateTripRequest,
@@ -23,15 +22,15 @@ import {
   type TripRepository,
 } from './repositories/trip.repository.interface';
 
-/** The trip of a response: no owner and no place reference. */
+/**
+ * The trip of a response: no owner and no place reference. Stub of task 4c.2:
+ * `destination` is always null here; reading it from the map provider for each
+ * response (REQ-46-1, REQ-46-3) comes with task 4c.4.
+ */
 const toTrip = (record: TripRecord): Trip => ({
   id: record.id,
   name: record.name,
-  destination: {
-    name: record.destinationName,
-    address: record.destinationAddress,
-    location: { lat: record.destinationLat, lng: record.destinationLng },
-  },
+  destination: null,
   dayCount: record.dayCount,
   startDate: record.startDate,
   createdAt: record.createdAt.toISOString(),
@@ -64,9 +63,8 @@ export class TripsService {
 
   /**
    * REQ-46-1: looks `body.destinationPlaceId` up through the map provider and
-   * stores a trip owned by `principal` with the provider's name, address and
-   * location; the name defaults to the first 100 characters of the
-   * destination's name, so it fits the limit of REQ-46-2. `404
+   * stores a trip owned by `principal` with that place reference and no other
+   * data of the provider; the name is the one in `body`, or null. `404
    * PLACE_NOT_FOUND` when the provider does not know the place, `502
    * MAP_PROVIDER_UNAVAILABLE` for a MapProviderError; no trip is stored then.
    */
@@ -78,11 +76,7 @@ export class TripsService {
     const created = await this.trips.create(
       {
         ownerId: principal.userId,
-        name: body.name ?? place.name.slice(0, TRIP_NAME_MAX_LENGTH),
-        destinationName: place.name,
-        destinationAddress: place.address,
-        destinationLat: place.location.lat,
-        destinationLng: place.location.lng,
+        name: body.name ?? null,
         destinationRefId: place.placeId,
         dayCount: body.dayCount,
         startDate: body.startDate ?? null,

@@ -1,11 +1,7 @@
 CREATE TABLE "trips" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"owner_id" uuid NOT NULL,
-	"name" text NOT NULL,
-	"destination_name" text NOT NULL,
-	"destination_address" text NOT NULL,
-	"destination_lat" double precision NOT NULL,
-	"destination_lng" double precision NOT NULL,
+	"name" text,
 	"destination_ref_id" text NOT NULL,
 	"day_count" smallint NOT NULL,
 	"start_date" date,

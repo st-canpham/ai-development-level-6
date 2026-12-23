@@ -34,7 +34,8 @@ const WHOLE_NUMBER = /^\d+$/;
 const tripService = new TripService();
 
 const toEditValues = (trip: Trip): TripEditFormValues => ({
-  name: trip.name,
+  // An unnamed trip opens the form with an empty name.
+  name: trip.name ?? '',
   dayCount: String(trip.dayCount),
   startDate: trip.startDate ?? '',
 });

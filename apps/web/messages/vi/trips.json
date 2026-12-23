@@ -4,6 +4,8 @@
   "loadError": "Không tải được chuyến đi.",
   "saveError": "Không lưu được chuyến đi.",
   "retry": "Thử lại",
+  "untitled": "Chuyến đi chưa đặt tên",
+  "destinationUnavailable": "Chưa tải được thông tin điểm đến.",
   "create": {
     "formLabel": "Tạo chuyến đi",
     "destinationLabel": "Bạn muốn đi đâu?",

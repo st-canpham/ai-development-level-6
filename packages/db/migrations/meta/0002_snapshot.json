@@ -1,5 +1,5 @@
 {
-  "id": "af04eacd-7259-4940-98b2-4c4d0951fd56",
+  "id": "4c2b666c-6289-444b-a8ec-64d5798adbdc",
   "prevId": "99e479ed-0ce9-433c-975e-0f5e50a48b5a",
   "version": "7",
   "dialect": "postgresql",
@@ -109,31 +109,7 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
-        },
-        "destination_name": {
-          "name": "destination_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination_address": {
-          "name": "destination_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination_lat": {
-          "name": "destination_lat",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination_lng": {
-          "name": "destination_lng",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "destination_ref_id": {
           "name": "destination_ref_id",

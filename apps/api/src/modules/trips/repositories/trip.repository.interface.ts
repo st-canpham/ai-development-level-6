@@ -4,12 +4,12 @@ import type { DbExecutor } from '@travel/db';
 export interface TripRecord {
   id: string;
   ownerId: string;
-  name: string;
-  destinationName: string;
-  destinationAddress: string;
-  destinationLat: number;
-  destinationLng: number;
-  /** The map provider's lookup reference of the destination (VietMap `ref_id`). */
+  /** The name the person gave the trip, or null while it has none. */
+  name: string | null;
+  /**
+   * The map provider's lookup reference of the destination (VietMap `ref_id`):
+   * the only data of the map provider that is stored.
+   */
   destinationRefId: string;
   dayCount: number;
   /** `YYYY-MM-DD`, or null while no date is chosen. */

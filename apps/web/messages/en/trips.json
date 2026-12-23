@@ -4,6 +4,8 @@
   "loadError": "Could not load the trip.",
   "saveError": "Could not save the trip.",
   "retry": "Retry",
+  "untitled": "Untitled trip",
+  "destinationUnavailable": "The destination details could not be loaded.",
   "create": {
     "formLabel": "Create a trip",
     "destinationLabel": "Where do you want to go?",
