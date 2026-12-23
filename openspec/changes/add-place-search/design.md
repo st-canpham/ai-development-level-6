@@ -283,7 +283,7 @@ Run through our api on a guest session, `MAP_PROVIDER=vietmap`, Trial account.
 | `/docs` | both endpoints listed with Bearer auth |
 | Browser on `/map` | suggestions listed, picking one shows the place card; requests go to the web app and the api only, none to `maps.vietmap.vn/api/*` |
 
-Not checked yet: the camera move and the marker on real tiles (the worktree web env had no tilemap key during this run).
+With the tilemap key set, picking "Cầu Rồng" moves the map to the bridge at street level and pins the marker on it; the only browser request to `maps.vietmap.vn/api/*` is the raster style of the map.
 
 ## Open Questions
 
