@@ -263,7 +263,7 @@ Notes for 4b.3 (what the tests pin beyond the spec text):
 
 ## 4c. Store only the place reference (owner's decision after the review of PR #51)
 
-- [ ] 4c.1 Spec, design and proposal: only the VietMap `ref_id` of a destination is stored; `name` is `null` until the person names the trip; every response reads the destination from the map provider, `destination: null` when it cannot (REQ-46-1, REQ-46-3). Restore the `CLAUDE.md` line of `main`.
+- [x] 4c.1 Spec, design and proposal: only the VietMap `ref_id` of a destination is stored; `name` is `null` until the person names the trip; every response reads the destination from the map provider, `destination: null` when it cannot (REQ-46-1, REQ-46-3). Restore the `CLAUDE.md` line of `main`.
 - [ ] 4c.2 Stub (source only): shared `TripSchema` (`name` and `destination` nullable); `trips` table without the four destination columns and with a nullable `name`, migration `0002_trips` regenerated (never released); repository record and port types; web texts "Chuyến đi chưa đặt tên" and "Chưa tải được thông tin điểm đến." with their places. Behavior of the service and pages is left for 4c.4.
 - [ ] 4c.3 Red tests (test-writer, test files only): change the tests that pin the old behavior and add the new scenarios of REQ-46-1 and REQ-46-3 (stored row, provider call per response, `destination: null` on failure and on an unknown reference, `name: null`), unit and browser e2e. Paste the red summary here.
 - [ ] 4c.4 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
