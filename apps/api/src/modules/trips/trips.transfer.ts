@@ -24,9 +24,6 @@ export class TripsTransfer implements OwnedResourceTransfer {
     toUserId: string,
     tx: DbExecutor | null,
   ): Promise<void> {
-    void fromUserId;
-    void toUserId;
-    void tx;
-    throw new Error('not implemented');
+    return this.trips.transferOwner(fromUserId, toUserId, tx);
   }
 }

@@ -1,4 +1,6 @@
-import type { Database, DbExecutor } from '@travel/db';
+import { trips, type Database, type DbExecutor } from '@travel/db';
+import { asc, desc, eq } from 'drizzle-orm';
+import { onlyRow } from '../../auth/repositories/drizzle-rows';
 import type {
   NewTrip,
   TripChanges,
@@ -10,47 +12,64 @@ import type {
 export class DrizzleTripRepository implements TripRepository {
   constructor(private readonly db: Database) {}
 
-  create(trip: NewTrip, now: Date): Promise<TripRecord> {
-    void trip;
-    void now;
-    throw new Error('not implemented');
+  async create(trip: NewTrip, now: Date): Promise<TripRecord> {
+    return onlyRow(
+      await this.db
+        .insert(trips)
+        .values({ ...trip, createdAt: now, updatedAt: now })
+        .returning(),
+    );
   }
 
-  findById(id: string): Promise<TripRecord | null> {
-    void id;
-    throw new Error('not implemented');
+  async findById(id: string): Promise<TripRecord | null> {
+    const [row] = await this.db.select().from(trips).where(eq(trips.id, id));
+    return row ?? null;
   }
 
   listByOwner(ownerId: string): Promise<TripRecord[]> {
-    void ownerId;
-    throw new Error('not implemented');
+    return this.db
+      .select()
+      .from(trips)
+      .where(eq(trips.ownerId, ownerId))
+      .orderBy(desc(trips.createdAt), asc(trips.id));
   }
 
-  update(
+  async update(
     id: string,
     changes: TripChanges,
     now: Date,
   ): Promise<TripRecord | null> {
-    void id;
-    void changes;
-    void now;
-    throw new Error('not implemented');
+    // Drizzle leaves a column out of SET when its value is undefined.
+    const [row] = await this.db
+      .update(trips)
+      .set({
+        name: changes.name,
+        dayCount: changes.dayCount,
+        startDate: changes.startDate,
+        updatedAt: now,
+      })
+      .where(eq(trips.id, id))
+      .returning();
+    return row ?? null;
   }
 
-  delete(id: string): Promise<boolean> {
-    void id;
-    throw new Error('not implemented');
+  async delete(id: string): Promise<boolean> {
+    const deleted = await this.db
+      .delete(trips)
+      .where(eq(trips.id, id))
+      .returning({ id: trips.id });
+    return deleted.length > 0;
   }
 
   /** Runs on `tx` when given (the guest merge transaction), else on the database. */
-  transferOwner(
+  async transferOwner(
     fromOwnerId: string,
     toOwnerId: string,
     tx: DbExecutor | null,
   ): Promise<void> {
-    void fromOwnerId;
-    void toOwnerId;
-    void tx;
-    throw new Error('not implemented');
+    await (tx ?? this.db)
+      .update(trips)
+      .set({ ownerId: toOwnerId })
+      .where(eq(trips.ownerId, fromOwnerId));
   }
 }

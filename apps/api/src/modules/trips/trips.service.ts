@@ -1,15 +1,52 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Principal } from '@travel/core';
-import type { CreateTripRequest, Trip, TripListResponse } from '@travel/shared';
+import {
+  TripIdParamSchema,
+  UpdateTripRequestSchema,
+  type CreateTripRequest,
+  type Trip,
+  type TripListResponse,
+} from '@travel/shared';
+import { ZodValidationException } from 'nestjs-zod';
 import { CLOCK, type Clock } from '../../providers/clock/clock.interface';
 import {
   MAP_PROVIDER,
+  MapProviderError,
   type MapProvider,
 } from '../../providers/map/map-provider.interface';
+import { assertOwned } from '../auth/ownership';
+import { placeError } from '../places/place-errors';
 import {
   TRIP_REPOSITORY,
+  type TripRecord,
   type TripRepository,
 } from './repositories/trip.repository.interface';
+
+/** The trip of a response: no owner and no place reference. */
+const toTrip = (record: TripRecord): Trip => ({
+  id: record.id,
+  name: record.name,
+  destination: {
+    name: record.destinationName,
+    address: record.destinationAddress,
+    location: { lat: record.destinationLat, lng: record.destinationLng },
+  },
+  dayCount: record.dayCount,
+  startDate: record.startDate,
+  createdAt: record.createdAt.toISOString(),
+  updatedAt: record.updatedAt.toISOString(),
+});
+
+/**
+ * A failed provider call becomes `502 MAP_PROVIDER_UNAVAILABLE`; any other
+ * error is a bug and is rethrown as it is.
+ */
+const unavailableWhenProviderFails = (error: unknown): never => {
+  if (error instanceof MapProviderError) {
+    throw placeError('MAP_PROVIDER_UNAVAILABLE');
+  }
+  throw error;
+};
 
 /**
  * Trip use cases (OpenSpec change add-trips). A trip is visible to its owner
@@ -31,16 +68,32 @@ export class TripsService {
    * PLACE_NOT_FOUND` when the provider does not know the place, `502
    * MAP_PROVIDER_UNAVAILABLE` for a MapProviderError; no trip is stored then.
    */
-  create(principal: Principal, body: CreateTripRequest): Promise<Trip> {
-    void principal;
-    void body;
-    throw new Error('not implemented');
+  async create(principal: Principal, body: CreateTripRequest): Promise<Trip> {
+    const place = await this.map
+      .getPlace(body.destinationPlaceId)
+      .catch(unavailableWhenProviderFails);
+    if (place === null) throw placeError('PLACE_NOT_FOUND');
+    const created = await this.trips.create(
+      {
+        ownerId: principal.userId,
+        name: body.name ?? place.name,
+        destinationName: place.name,
+        destinationAddress: place.address,
+        destinationLat: place.location.lat,
+        destinationLng: place.location.lng,
+        destinationRefId: place.placeId,
+        dayCount: body.dayCount,
+        startDate: body.startDate ?? null,
+      },
+      this.clock(),
+    );
+    return toTrip(created);
   }
 
   /** REQ-46-3: the trips `principal` owns, the most recently created first. */
-  list(principal: Principal): Promise<TripListResponse> {
-    void principal;
-    throw new Error('not implemented');
+  async list(principal: Principal): Promise<TripListResponse> {
+    const owned = await this.trips.listByOwner(principal.userId);
+    return { trips: owned.map(toTrip) };
   }
 
   /**
@@ -48,10 +101,8 @@ export class TripsService {
    * path text; `404 RESOURCE_NOT_FOUND` when it is not a UUID, names no trip
    * or names another person's trip.
    */
-  get(principal: Principal, tripId: string): Promise<Trip> {
-    void principal;
-    void tripId;
-    throw new Error('not implemented');
+  async get(principal: Principal, tripId: string): Promise<Trip> {
+    return toTrip(await this.findOwned(principal, tripId));
   }
 
   /**
@@ -60,20 +111,43 @@ export class TripsService {
    * checked first (`404 RESOURCE_NOT_FOUND`), then the body against
    * UpdateTripRequestSchema (`400`, REQ-46-2). Never calls the map provider.
    */
-  update(principal: Principal, tripId: string, body: unknown): Promise<Trip> {
-    void principal;
-    void tripId;
-    void body;
-    throw new Error('not implemented');
+  async update(
+    principal: Principal,
+    tripId: string,
+    body: unknown,
+  ): Promise<Trip> {
+    const owned = await this.findOwned(principal, tripId);
+    const parsed = UpdateTripRequestSchema.safeParse(body);
+    if (!parsed.success) throw new ZodValidationException(parsed.error);
+    const updated = await this.trips.update(
+      owned.id,
+      parsed.data,
+      this.clock(),
+    );
+    // null: the trip was deleted between the two calls.
+    return toTrip(assertOwned(updated, principal));
   }
 
   /**
    * REQ-46-5: deletes the trip `tripId` when `principal` owns it; `404
    * RESOURCE_NOT_FOUND` otherwise (a second delete included).
    */
-  remove(principal: Principal, tripId: string): Promise<void> {
-    void principal;
-    void tripId;
-    throw new Error('not implemented');
+  async remove(principal: Principal, tripId: string): Promise<void> {
+    const owned = await this.findOwned(principal, tripId);
+    await this.trips.delete(owned.id);
+  }
+
+  /**
+   * The trip `tripId` of `principal`, or `404 RESOURCE_NOT_FOUND`. A `tripId`
+   * that is not a UUID names no trip and is never handed to the repository
+   * (PostgreSQL refuses to compare it with a uuid column).
+   */
+  private async findOwned(
+    principal: Principal,
+    tripId: string,
+  ): Promise<TripRecord> {
+    const isTripId = TripIdParamSchema.safeParse({ tripId }).success;
+    const found = isTripId ? await this.trips.findById(tripId) : null;
+    return assertOwned(found, principal);
   }
 }
