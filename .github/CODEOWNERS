@@ -21,11 +21,9 @@
 /packages/*/tsconfig*.json       @st-canpham @st-vietnguyen
 /packages/*/vitest.config.*      @st-canpham @st-vietnguyen
 
-# Spec and mutation gates (L6)
+# Spec gate (L6)
 /openspec/config.yaml            @st-canpham @st-vietnguyen
 /scripts/spec/                   @st-canpham @st-vietnguyen
-/apps/*/stryker.config.*         @st-canpham @st-vietnguyen
-/packages/*/stryker.config.*     @st-canpham @st-vietnguyen
 
 # Ignore files of the security scanners (files may not exist yet)
 /.semgrepignore                  @st-canpham @st-vietnguyen

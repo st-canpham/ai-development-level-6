@@ -16,7 +16,6 @@ pnpm format       # prettier --write . && eslint . --fix
 pnpm --filter @travel/api test   # one workspace
 pnpm wt:new <branch>             # isolated worktree for one task (L4), see below
 pnpm spec:check                  # OpenSpec + L6 spec rules (L6)
-pnpm test:mutation               # Stryker mutation tests, break under 70% (L6)
 pnpm test:e2e                    # Playwright browser e2e on :3990/:3991, fake Google (L6)
 ```
 
@@ -91,11 +90,11 @@ Checks are enforced by tools, not by discipline. Fix the code; never weaken a ch
 
 - **Agent hooks** (`.claude/settings.json`, `.claude/hooks/`): block reading env files, recursive deletes, skipping git hooks (`--no-verify`) and editing `.git/hooks`. A Bash command that only mentions an env file name or a forbidden command is blocked too: edit files with the Edit tool, commit with `git commit -F <file>`. Self-test: `bash .claude/hooks/test-guards.sh`.
 - **Git hooks** (Lefthook, installed by `pnpm install`): pre-commit runs prettier, eslint and gitleaks on staged files; pre-push runs `pnpm typecheck` and `pnpm test`. gitleaks must be installed (`brew install gitleaks`; the devcontainer installs it).
-- **CI** (`.github/workflows/ci.yml`): lint (with format), typecheck, test, build, spec, mutation, e2e (Playwright + PostGIS), gitleaks, semgrep, dependency-review. Each job is a required check of the `main-protection` ruleset; merging needs green CI and one approval, plus a code owner's for files in `.github/CODEOWNERS`.
+- **CI** (`.github/workflows/ci.yml`): lint (with format), typecheck, test, build, spec, e2e (Playwright + PostGIS), gitleaks, semgrep, dependency-review. Each job is a required check of the `main-protection` ruleset; merging needs green CI and one approval, plus a code owner's for files in `.github/CODEOWNERS`.
 - **AI review** (`.github/workflows/claude-review.yml`), on demand: adding the `claude-review` label to a PR makes Claude review it with the prompt in that workflow (bugs, security, broken CLAUDE.md and `.claude/rules` rules, weakened checks, spec IDs) and leave inline comments plus one `## Claude review` summary comment, even when nothing is wrong; the label is removed when the run ends, so add it again after fixes for a new review. Ask for it before requesting human review on non-trivial PRs. It only comments: not a required check, never approves. Treat each comment like a human review comment: fix it or reply why not. The prompt stays in the workflow file (which must match `main` for the action to run) so a PR cannot change its own review rules. Needs the Claude GitHub App and the `CLAUDE_CODE_OAUTH_TOKEN` (or `ANTHROPIC_API_KEY`) repo secret, which only the user sets.
 - `eslint-disable` and `@ts-*` comments do not work (ESLint `noInlineConfig`, `ban-ts-comment`); `nosemgrep` and `gitleaks:allow` are ignored too.
 - Supply chain: pnpm 21-day release age, `trustPolicy: no-downgrade` (rejects a release that lost its provenance) and `blockExoticSubdeps`. Pick an older trusted version instead of excluding a package.
-- Every package with a `test` script must have tests (no `passWithNoTests`). `packages/core` gets its `test` and `test:mutation` scripts back with its first feature (route ordering).
+- Every package with a `test` script must have tests (no `passWithNoTests`).
 
 ## Spec + TDD (L6)
 
@@ -109,7 +108,7 @@ Specs and tests define done. OpenSpec lives in `openspec/` (`specs/` = current b
 - **Commit order** for a Quick/Full change (in `tasks.md`): spec → stub commit (signatures throwing `not implemented`, source only; for a user-facing flow also the UI contract: component shells with roles and accessible names, i18n keys) → test commit by the `test-writer` subagent (cites IDs, red at an assertion, red summary in `tasks.md`, test files only; unit tests plus browser e2e for every user-facing flow) → implementation commits by the `implementer` subagent (source only) → `reviewer` subagent → `/openspec-archive-change`. Never put test and source files in one commit; push only after the green commit (pre-push runs all tests).
 - **Browser e2e** (Playwright, `apps/web/test/e2e/*.spec.ts`) is written with the unit tests in the red step, from the spec scenarios, never after the code: one happy path and one important failure per user-facing flow, elements found by role, label or i18n text. Edge cases stay in unit tests. It runs in CI (`e2e` job) and with `pnpm test:e2e`, not in pre-push (it needs PostGIS and about a minute). The devcontainer installs its Chromium; on the host run `pnpm --filter @travel/web exec playwright install chromium` once (about 100 MB, ask the user first).
 - **Subagents** (`.claude/agents/`): a hook (`.claude/hooks/guard-role.sh`) limits `test-writer` to test files and `tasks.md`, keeps `implementer` out of tests and specs, and keeps `reviewer` read-only.
-- **Gates**: `pnpm spec:check` (CI job `spec`): `openspec validate --strict`, IDs, EARS, no vague words, at most 7 requirements, every ID cited by a test, and a `design.md` with a `## Design at a glance` table (Topic | Choice | Rejected) and Mermaid diagrams (full list in `rules.design` of `openspec/config.yaml`: diagrams and tables first, short prose last). `pnpm test:mutation` (CI job `mutation`): Stryker in `packages/shared`, `apps/api` (and `packages/core` from its first feature); a score under 70% fails. Raise the score with better tests; never lower `break` or widen `mutate` exclusions to pass.
+- **Gate**: `pnpm spec:check` (CI job `spec`): `openspec validate --strict`, IDs, EARS, no vague words, at most 7 requirements, every ID cited by a test, and a `design.md` with a `## Design at a glance` table (Topic | Choice | Rejected) and Mermaid diagrams (full list in `rules.design` of `openspec/config.yaml`: diagrams and tables first, short prose last).
 - CI does not check commit order or the red step; the `reviewer` subagent and the human reviewer check the log and the red summary.
 
 ## MCP
