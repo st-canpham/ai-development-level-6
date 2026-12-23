@@ -6,6 +6,7 @@ import { validateEnv } from './config/env.schema';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { PlacesModule } from './modules/places/places.module';
+import { TripsModule } from './modules/trips/trips.module';
 import { ClockModule } from './providers/clock/clock.module';
 import { DbModule } from './providers/db/db.module';
 import { GoogleIdentityModule } from './providers/google-identity/google-identity.module';
@@ -21,6 +22,7 @@ import { MapProviderModule } from './providers/map/map-provider.module';
     HealthModule,
     AuthModule,
     PlacesModule,
+    TripsModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
 })

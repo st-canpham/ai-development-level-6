@@ -2,6 +2,7 @@
   "appName": "Travel Map",
   "header": {
     "home": "Home",
+    "trips": "Trips",
     "map": "Map"
   },
   "footer": {

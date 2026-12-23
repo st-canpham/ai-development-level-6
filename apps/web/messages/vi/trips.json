@@ -1,0 +1,56 @@
+{
+  "dayCount": "{count} ngày",
+  "loading": "Đang tải…",
+  "loadError": "Không tải được chuyến đi.",
+  "saveError": "Không lưu được chuyến đi.",
+  "retry": "Thử lại",
+  "create": {
+    "formLabel": "Tạo chuyến đi",
+    "destinationLabel": "Bạn muốn đi đâu?",
+    "startDateLabel": "Ngày đi (không bắt buộc)",
+    "endDateLabel": "Ngày về (không bắt buộc)",
+    "dayCountLabel": "Số ngày",
+    "submit": "Bắt đầu lên kế hoạch",
+    "suggestionsError": "Không tải được gợi ý địa điểm.",
+    "saveError": "Không tạo được chuyến đi.",
+    "errors": {
+      "destinationRequired": "Chọn một điểm đến trong danh sách.",
+      "dayCountRange": "Số ngày từ {min} đến {max}.",
+      "datesIncomplete": "Chọn cả ngày đi và ngày về.",
+      "endBeforeStart": "Ngày về không được trước ngày đi.",
+      "tooLong": "Chuyến đi dài tối đa {max} ngày."
+    }
+  },
+  "list": {
+    "title": "Chuyến đi của tôi",
+    "createLink": "Tạo chuyến đi",
+    "empty": "Bạn chưa có chuyến đi nào."
+  },
+  "detail": {
+    "destination": "{name} · {address}",
+    "day": "Ngày {number}",
+    "dayWithDate": "Ngày {number} · {date}",
+    "noPlaces": "Chưa có địa điểm.",
+    "edit": "Sửa",
+    "delete": "Xoá chuyến đi",
+    "notFound": "Không tìm thấy chuyến đi.",
+    "backToList": "Về danh sách chuyến đi",
+    "editForm": {
+      "formLabel": "Sửa chuyến đi",
+      "nameLabel": "Tên chuyến đi",
+      "dayCountLabel": "Số ngày",
+      "startDateLabel": "Ngày đi (không bắt buộc)",
+      "save": "Lưu",
+      "cancel": "Huỷ",
+      "errors": {
+        "nameInvalid": "Nhập tên chuyến đi (tối đa {max} ký tự).",
+        "dayCountRange": "Số ngày từ {min} đến {max}."
+      }
+    },
+    "deleteDialog": {
+      "title": "Xoá chuyến đi này?",
+      "confirm": "Xoá",
+      "cancel": "Huỷ"
+    }
+  }
+}

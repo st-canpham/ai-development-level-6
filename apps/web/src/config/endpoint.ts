@@ -3,6 +3,7 @@ const RESOURCES = {
   auth: 'auth',
   me: 'me',
   places: 'places',
+  trips: 'trips',
 };
 
 export const ENDPOINT = {
@@ -21,5 +22,9 @@ export const ENDPOINT = {
   places: {
     autocomplete: `${RESOURCES.places}/autocomplete`,
     details: `${RESOURCES.places}/:placeId`,
+  },
+  trips: {
+    index: `${RESOURCES.trips}`,
+    details: `${RESOURCES.trips}/:tripId`,
   },
 };

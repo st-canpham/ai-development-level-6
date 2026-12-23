@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CircleAlert } from 'lucide-react';
 import {
@@ -10,13 +10,13 @@ import {
   type PlaceResponse,
   type PlaceSuggestion,
 } from '@travel/shared';
+import { PlaceSuggestionOptions } from '@shared/components/places';
 import { Alert, AlertDescription } from '@shared/components/ui/alert';
 import { Button } from '@shared/components/ui/button';
 import {
   Command,
   CommandEmpty,
   CommandInput,
-  CommandItem,
   CommandList,
 } from '@shared/components/ui/command';
 import { useAuth } from '@shared/contexts/AuthContext';
@@ -49,7 +49,6 @@ interface PlaceSearchProps {
 export const PlaceSearch = ({ near, onSelect }: PlaceSearchProps) => {
   const t = useTranslations('places');
   const { ensureSession } = useAuth();
-  const optionId = useId();
   const [text, setText] = useState('');
   const [status, setStatus] = useState<PlaceSearchStatus>('idle');
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -169,28 +168,10 @@ export const PlaceSearch = ({ near, onSelect }: PlaceSearchProps) => {
           {status === 'listed' && suggestions.length === 0 && (
             <CommandEmpty>{t('noResults')}</CommandEmpty>
           )}
-          {suggestions.map((suggestion, index) => (
-            <CommandItem
-              key={suggestion.placeId}
-              value={suggestion.placeId}
-              aria-labelledby={`${optionId}-${index}-name`}
-              aria-describedby={`${optionId}-${index}-address`}
-              className="flex-col items-start gap-0"
-              onSelect={() => {
-                handleSelect(suggestion);
-              }}
-            >
-              <span id={`${optionId}-${index}-name`} className="font-medium">
-                {suggestion.name}
-              </span>
-              <span
-                id={`${optionId}-${index}-address`}
-                className="text-xs text-muted-foreground"
-              >
-                {suggestion.address}
-              </span>
-            </CommandItem>
-          ))}
+          <PlaceSuggestionOptions
+            suggestions={suggestions}
+            onSelect={handleSelect}
+          />
         </CommandList>
         {suggestions.length > 0 && (
           <p className="border-t px-3 py-2 text-xs text-muted-foreground">

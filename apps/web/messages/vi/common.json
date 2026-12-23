@@ -2,6 +2,7 @@
   "appName": "Travel Map",
   "header": {
     "home": "Trang chủ",
+    "trips": "Chuyến đi",
     "map": "Bản đồ"
   },
   "footer": {
