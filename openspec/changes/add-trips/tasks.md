@@ -259,7 +259,7 @@ Notes for 4b.3 (what the tests pin beyond the spec text):
 - "Thử lại" after a failed restore sends `POST /auth/refresh` again (the `/trips` test waits for its `200`), and no `POST /auth/guest` is sent before or after it.
 - The start date error leaves the edit form open with the typed date, marks the input `aria-invalid`, and sends no `PATCH`.
 - The default name is the first 100 characters as `String.prototype.slice` counts them (tested with ASCII only); `0001-01-01`, `1900-01-01` and `9999-12-31` are refused like the dates of the scenario.
-- [ ] 4b.3 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
+- [x] 4b.3 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
 ## 5. Review and gates
 
