@@ -42,23 +42,33 @@ const toEditValues = (trip: Trip): TripEditFormValues => ({
 
 /**
  * The typed values as the body of `PATCH /trips/:tripId`, checked with the
- * schema the api uses, so the limits are written once (@travel/shared).
+ * schema the api uses, so the limits are written once (@travel/shared). The
+ * name box of an unnamed trip left empty is not a field of the body: the trip
+ * stays unnamed. An emptied name of a named trip is checked, and refused: a
+ * `PATCH` cannot clear a name.
  */
-const parseEditValues = (values: TripEditFormValues) =>
+const parseEditValues = (trip: Trip, values: TripEditFormValues) =>
   UpdateTripRequestSchema.safeParse({
-    name: values.name,
+    ...(trip.name === null && values.name.trim() === ''
+      ? {}
+      : { name: values.name }),
     dayCount: WHOLE_NUMBER.test(values.dayCount)
       ? Number(values.dayCount)
       : Number.NaN,
     startDate: values.startDate === '' ? null : values.startDate,
   });
 
-/** The fields of `next` that differ from `trip`: only those are sent. */
+/**
+ * The fields of `next` that differ from `trip`: only those are sent. A name
+ * absent from `next` (an unnamed trip left unnamed) is not a change.
+ */
 const changedFields = (
   trip: Trip,
   next: UpdateTripRequest,
 ): UpdateTripRequest => ({
-  ...(next.name === trip.name ? {} : { name: next.name }),
+  ...(next.name === undefined || next.name === trip.name
+    ? {}
+    : { name: next.name }),
   ...(next.dayCount === trip.dayCount ? {} : { dayCount: next.dayCount }),
   ...(next.startDate === trip.startDate ? {} : { startDate: next.startDate }),
 });
@@ -134,7 +144,7 @@ export const TripDetail = ({ tripId }: TripDetailProps) => {
   };
 
   const handleEditSubmit = () => {
-    const parsed = parseEditValues(editValues ?? toEditValues(trip));
+    const parsed = parseEditValues(trip, editValues ?? toEditValues(trip));
     if (!parsed.success) {
       const invalidFields = parsed.error.issues.map((issue) => issue.path[0]);
       setEditErrors({

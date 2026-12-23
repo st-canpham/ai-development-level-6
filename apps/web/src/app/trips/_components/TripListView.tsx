@@ -15,9 +15,10 @@ interface TripListViewProps {
 
 /**
  * The trip list in each of its states: loading, the load error with "Thử
- * lại", the empty state, or one link per trip with the destination's name
- * when it is known and the number of days. The link is named with the trip
- * name, else the destination's name, else "Chuyến đi chưa đặt tên".
+ * lại", the empty state, or one link per trip with the number of days. The
+ * link is named with the trip name, else the destination's name, else "Chuyến
+ * đi chưa đặt tên". The line with the destination's name shows only under a
+ * trip that has its own name: an unnamed trip already carries it as its title.
  */
 export const TripListView = ({ status, trips, onRetry }: TripListViewProps) => {
   const t = useTranslations('trips');
@@ -56,7 +57,7 @@ export const TripListView = ({ status, trips, onRetry }: TripListViewProps) => {
               >
                 {trip.name ?? trip.destination?.name ?? t('untitled')}
               </Link>
-              {trip.destination !== null && (
+              {trip.name !== null && trip.destination !== null && (
                 <p className="text-sm text-muted-foreground">
                   {trip.destination.name}
                 </p>
