@@ -224,7 +224,7 @@ Playwright: whole e2e suite, 1 failed, 19 passed (40.3s)
 - [x] 5.2 Bundle check: after `pnpm --filter @travel/web build`, searching `apps/web/.next` for `api/autocomplete/v4`, `api/place/v4` and `VIETMAP_API_KEY` finds 0 matches.
 - [x] 5.3 Run the `reviewer` subagent on the branch and fix every blocking finding.
 - [x] 5.4 Run `pnpm spec:check`, `pnpm test:e2e` and `pnpm test:mutation` for `packages/shared` and `apps/api`; verify every mutation score is at least 70%.
-- [ ] 5.5 Open the PR with `.github/pull_request_template.md`, `Closes #11`, labels `type: feature`, `priority: p1 high`, `status: in review` (issue #11 to `status: in review` too); add `claude-review` and answer or fix every comment; verify CI is green.
+- [x] 5.5 Open the PR with `.github/pull_request_template.md`, `Closes #11`, labels `type: feature`, `priority: p1 high`, `status: in review` (issue #11 to `status: in review` too); add `claude-review` and answer or fix every comment; verify CI is green.
 
 ## Workflow follow-up
 
