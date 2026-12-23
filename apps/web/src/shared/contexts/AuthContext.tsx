@@ -23,7 +23,13 @@ export type AuthStatus = 'loading' | 'signedOut' | 'guest' | 'user';
 interface AuthContextValue {
   status: AuthStatus;
   user: UserProfile | null;
-  /** The current user, or a new guest session when there is none. */
+  /**
+   * The current user, or a new guest session when the session restore
+   * answered "no session". Rejects, without starting a guest, when the
+   * restore failed another way (network error, 5xx): a new guest would
+   * replace the refresh cookie of a session that may still exist. A call
+   * made after such a failure runs the restore again first.
+   */
   ensureSession: () => Promise<UserProfile>;
   signInWithGoogle: (idToken: string) => Promise<UserProfile>;
   signOut: () => Promise<void>;
@@ -59,32 +65,53 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     getServerSession,
   );
   const [isRestoring, setIsRestoring] = useState(true);
-  const restoring = useRef<Promise<unknown> | null>(null);
+  const restoring = useRef<Promise<void> | null>(null);
+  // Why the last restore settled without a "session" or "no session" answer.
+  const restoreFailure = useRef<{ error: unknown } | null>(null);
   const startingGuest = useRef<Promise<UserProfile> | null>(null);
 
-  useEffect(() => {
-    restoring.current ??= authService
-      .restore()
-      .catch(() => null)
-      .finally(() => setIsRestoring(false));
+  const restore = useCallback(() => {
+    restoreFailure.current = null;
+    restoring.current = authService.restore().then(
+      () => undefined,
+      (error: unknown) => {
+        restoreFailure.current = { error };
+      },
+    );
+    return restoring.current;
   }, []);
 
+  useEffect(() => {
+    if (restoring.current) {
+      return;
+    }
+    restore().finally(() => setIsRestoring(false));
+  }, [restore]);
+
   const ensureSession = useCallback(async () => {
+    if (restoreFailure.current && !authSessionStore.getSession()) {
+      restore();
+    }
     await restoring.current;
     const current = authSessionStore.getSession();
     if (current) {
       return current.user;
     }
+    if (restoreFailure.current) {
+      throw restoreFailure.current.error;
+    }
     startingGuest.current ??= authService.startGuest().finally(() => {
       startingGuest.current = null;
     });
     return startingGuest.current;
-  }, []);
+  }, [restore]);
 
-  const signInWithGoogle = useCallback(
-    (idToken: string) => authService.signInWithGoogle(idToken),
-    [],
-  );
+  const signInWithGoogle = useCallback(async (idToken: string) => {
+    const profile = await authService.signInWithGoogle(idToken);
+    // The person has a session again: a later sign-out leaves "no session".
+    restoreFailure.current = null;
+    return profile;
+  }, []);
 
   const signOut = useCallback(() => authService.signOut(), []);
 

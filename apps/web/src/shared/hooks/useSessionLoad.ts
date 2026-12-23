@@ -22,7 +22,9 @@ const LOADING = { status: 'loading' } as const;
 /**
  * Loads data that belongs to the person. The load waits until the stored
  * session is restored, starts a guest session when there is none, and runs
- * again when the person changes (sign-in to another account, sign-out).
+ * again when the person changes (sign-in to another account, sign-out). When
+ * the restore failed without a "no session" answer, no guest is started: the
+ * load fails with that error, and `reload` restores the session again first.
  * `load` must keep its identity between renders (`useCallback` or a module
  * constant); its `signal` is aborted when the load is replaced.
  */
