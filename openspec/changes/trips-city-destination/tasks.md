@@ -58,8 +58,8 @@
 
 ## 4. Green (implementer subagent, source files only)
 
-- [ ] 4.1 api and shared: city search in both adapters.
-- [ ] 4.2 web: destination popover and date pickers in the create and edit forms.
+- [x] 4.1 api and shared: city search in both adapters.
+- [x] 4.2 web: destination popover and date pickers in the create and edit forms.
 
 ## 4b. Corrections found in the green step
 
@@ -92,11 +92,11 @@ Run with the uncommitted green code of 4.1 and 4.2 in the working tree (the adap
 - "The first" is the first item the boundary rule keeps, not the first of the answer.
 - Not pinned by a test: whether an item with a kept boundary but no `ref_id` or `name` counts as "the first". The tests use a text every name holds.
 - The scenario "Districts that are not cities are dropped" uses `q` `a`, which the endpoint refuses (`q` needs 2 characters). It runs as written in the adapter unit test; the api e2e uses the same 5 items with `q` `sa pa` and expects "Thành phố Đà Lạt" and "Thị xã Sa Pa".
-- [ ] 4b.3 Green (implementer, source only): the name rule in the VietMap adapter; all gates pass.
+- [x] 4b.3 Green (implementer, source only): the name rule in the VietMap adapter; all gates pass.
 
 ## 5. Review and gates
 
-- [ ] 5.1 `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check`, `pnpm test:e2e` (no mutation run: the owner removed mutation testing).
+- [x] 5.1 `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check`, `pnpm test:e2e` (no mutation run: the owner removed mutation testing).
 - [ ] 5.2 Manual check with the real VietMap provider: "đà lạt", "hội an", "sài gòn" in the destination box; dates by calendar; record it here.
 - [ ] 5.3 `reviewer` subagent; fix or answer its findings.
 - [ ] 5.4 Update the description of PR #51, add `claude-review`, CI green.
