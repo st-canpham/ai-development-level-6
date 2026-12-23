@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Principal } from '@travel/core';
 import {
+  TRIP_NAME_MAX_LENGTH,
   TripIdParamSchema,
   UpdateTripRequestSchema,
   type CreateTripRequest,
@@ -64,7 +65,8 @@ export class TripsService {
   /**
    * REQ-46-1: looks `body.destinationPlaceId` up through the map provider and
    * stores a trip owned by `principal` with the provider's name, address and
-   * location; the name defaults to the destination's name. `404
+   * location; the name defaults to the first 100 characters of the
+   * destination's name, so it fits the limit of REQ-46-2. `404
    * PLACE_NOT_FOUND` when the provider does not know the place, `502
    * MAP_PROVIDER_UNAVAILABLE` for a MapProviderError; no trip is stored then.
    */
@@ -76,7 +78,7 @@ export class TripsService {
     const created = await this.trips.create(
       {
         ownerId: principal.userId,
-        name: body.name ?? place.name,
+        name: body.name ?? place.name.slice(0, TRIP_NAME_MAX_LENGTH),
         destinationName: place.name,
         destinationAddress: place.address,
         destinationLat: place.location.lat,

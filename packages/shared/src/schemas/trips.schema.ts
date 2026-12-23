@@ -7,6 +7,9 @@ export const TRIP_NAME_MAX_LENGTH = 100;
 /** Fewest and most days of one trip. */
 export const TRIP_DAY_COUNT_MIN = 1;
 export const TRIP_DAY_COUNT_MAX = 30;
+/** First and last start date a request may set, written `YYYY-MM-DD`. */
+export const TRIP_START_DATE_MIN = '2000-01-01';
+export const TRIP_START_DATE_MAX = '2100-12-31';
 
 const tripName = z.string().trim().min(1).max(TRIP_NAME_MAX_LENGTH);
 /** A whole number of days; text such as `"3"` is refused, not converted. */
@@ -17,6 +20,20 @@ const tripDayCount = z
   .max(TRIP_DAY_COUNT_MAX);
 /** A real calendar date written `YYYY-MM-DD` (`2027-02-30` is refused), or null. */
 const tripStartDate = z.iso.date().nullable();
+/**
+ * The start date of a request: also from `TRIP_START_DATE_MIN` to
+ * `TRIP_START_DATE_MAX` (dates written `YYYY-MM-DD` sort as text). Responses
+ * keep `tripStartDate`, so a date that is already stored never fails one.
+ */
+const tripRequestStartDate = z.iso
+  .date()
+  .refine(
+    (date) => date >= TRIP_START_DATE_MIN && date <= TRIP_START_DATE_MAX,
+    {
+      message: `Must be from ${TRIP_START_DATE_MIN} to ${TRIP_START_DATE_MAX}`,
+    },
+  )
+  .nullable();
 
 /** Where the trip goes: what the map provider returned for the picked place. */
 export const TripDestinationSchema = z.object({
@@ -47,7 +64,7 @@ export const CreateTripRequestSchema = z.object({
   destinationPlaceId: PlaceDetailsParamsSchema.shape.placeId,
   dayCount: tripDayCount,
   name: tripName.optional(),
-  startDate: tripStartDate.optional(),
+  startDate: tripRequestStartDate.optional(),
 });
 export type CreateTripRequest = z.infer<typeof CreateTripRequestSchema>;
 
@@ -59,7 +76,7 @@ export const UpdateTripRequestSchema = z
   .object({
     name: tripName.optional(),
     dayCount: tripDayCount.optional(),
-    startDate: tripStartDate.optional(),
+    startDate: tripRequestStartDate.optional(),
   })
   .refine(
     (body) =>
