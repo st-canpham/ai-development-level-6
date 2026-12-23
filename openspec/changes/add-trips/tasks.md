@@ -1,14 +1,21 @@
 ## 1. Spec
 
-- [ ] 1.1 Commit the approved proposal, design, delta spec and tasks (`docs(trips): propose trips`); verify `pnpm exec openspec validate add-trips --strict` passes (`pnpm spec:check` stays red until the tests cite REQ-46-1 to REQ-46-7).
+- [x] 1.1 Commit the approved proposal, design, delta spec and tasks (`docs(trips): propose trips`); verify `pnpm exec openspec validate add-trips --strict` passes (`pnpm spec:check` stays red until the tests cite REQ-46-1 to REQ-46-7).
 
 ## 2. Stub commit (source files only)
 
-- [ ] 2.1 `packages/shared/src/schemas/trips.schema.ts` (exported from `index.ts`): the constants and schemas of the design's "Shared schemas" table, complete (schemas are declarations; their tests come in step 3).
-- [ ] 2.2 `packages/db`: `trips` table in `schema.ts` (columns with the five destination columns, check and index of the design) and the generated migration; verify `pnpm --filter @travel/db db:migrate` applies it on the worktree database.
-- [ ] 2.3 `apps/api/src/modules/trips`: `trip.repository.interface.ts` (`create`, `findById`, `listByOwner`, `update`, `delete`, `transferOwner`), `InMemoryTripRepository`, `DrizzleTripRepository` and `TripsTransfer` whose methods throw `not implemented`; `TripsDataModule`; `trips.dto.ts`; `TripsService` (injects the `MAP_PROVIDER` port) with methods throwing `not implemented`; `TripsController` with the five routes behind `AccessTokenGuard` and Swagger decorators; `TripsModule` in `AppModule`; `AuthModule` provides `OWNED_RESOURCE_TRANSFERS` with the trips transfer.
-- [ ] 2.4 `apps/web` UI contract: `ENDPOINT.trips`, `shared/services/trip.service.ts` (methods throwing `not implemented`), the home page `/` as the create form (destination combobox reusing the suggestion list of place search, two date inputs, "Số ngày"), routes `/trips` and `/trips/[tripId]` with component shells carrying the roles and names of the design's "Web UI contract" table, the header link, `messages/{vi,en}/trips.json` registered in `i18n/config.ts` and the changed `home.json`; shadcn `input`, `label`, `card` through `pnpm --filter @travel/web ui:add` if missing.
-- [ ] 2.5 Commit (`feat(trips): stub trips API, storage and UI contract`) with source files only; check `git diff --cached --stat`; verify `pnpm lint && pnpm typecheck` pass and the existing tests are still green, or list the existing tests the stub breaks for step 3.
+- [x] 2.1 `packages/shared/src/schemas/trips.schema.ts` (exported from `index.ts`): the constants and schemas of the design's "Shared schemas" table, complete (schemas are declarations; their tests come in step 3).
+- [x] 2.2 `packages/db`: `trips` table in `schema.ts` (columns with the five destination columns, check and index of the design) and the generated migration; verify `pnpm --filter @travel/db db:migrate` applies it on the worktree database.
+- [x] 2.3 `apps/api/src/modules/trips`: `trip.repository.interface.ts` (`create`, `findById`, `listByOwner`, `update`, `delete`, `transferOwner`), `InMemoryTripRepository`, `DrizzleTripRepository` and `TripsTransfer` whose methods throw `not implemented`; `TripsDataModule`; `trips.dto.ts`; `TripsService` (injects the `MAP_PROVIDER` port) with methods throwing `not implemented`; `TripsController` with the five routes behind `AccessTokenGuard` and Swagger decorators; `TripsModule` in `AppModule`; `AuthModule` provides `OWNED_RESOURCE_TRANSFERS` with the trips transfer.
+- [x] 2.4 `apps/web` UI contract: `ENDPOINT.trips`, `shared/services/trip.service.ts` (methods throwing `not implemented`), the home page `/` as the create form (destination combobox reusing the suggestion list of place search, two date inputs, "Số ngày"), routes `/trips` and `/trips/[tripId]` with component shells carrying the roles and names of the design's "Web UI contract" table, the header link, `messages/{vi,en}/trips.json` registered in `i18n/config.ts` and the changed `home.json`; shadcn `input`, `label`, `card` through `pnpm --filter @travel/web ui:add` if missing.
+- [x] 2.5 Commit (`feat(trips): stub trips API, storage and UI contract`) with source files only; check `git diff --cached --stat`; verify `pnpm lint && pnpm typecheck` pass and the existing tests are still green, or list the existing tests the stub breaks for step 3.
+
+Stub notes:
+
+- The stub breaks no existing test (lint, typecheck, `pnpm test`, 20 browser e2e green).
+- `db:migrate` in a worktree needs `DATABASE_URL` of the worktree database in the shell; without it drizzle-kit targets the main database.
+- Until 4.1, a guest merging into an existing Google account answers `500` on a real database, because the registered `TripsTransfer` throws.
+- `PATCH /trips/:tripId` takes its body unvalidated; `TripsService.update` validates it after the ownership check (design flow 2). `ApiService` on the web has no `patch` yet.
 
 ## 3. Red tests (test-writer subagent, test files only)
 
