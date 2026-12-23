@@ -14,10 +14,6 @@
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "test:mutation": {
-      "dependsOn": ["^build"],
-      "outputs": ["reports/mutation/**"]
     }
   }
 }

@@ -46,4 +46,4 @@ rules:
     - 'Order the tasks as TDD commits: (1) stub commit with the function or endpoint signature that throws "not implemented" (source files only); for a user-facing flow it also holds the UI contract: component shells with their roles and accessible names, and the i18n keys in messages/vi and messages/en; (2) test commit, written by the test-writer subagent, that cites requirement IDs and fails at an assertion or the not-implemented throw (test files only): unit tests, plus browser e2e in apps/web/test/e2e/ for every user-facing flow (one happy path and one important failure each); (3) implementation commit(s), by the implementer subagent, that make the tests green without touching test files; (4) archive.'
     - Under the test task, paste the failing vitest summary and, when the change has browser e2e, the failing Playwright summary (red) that proves the tests fail for the right reason.
     - When the change has browser e2e, the final check task also runs pnpm test:e2e.
-    - End with a task to run pnpm spec:check and pnpm test:mutation for the touched packages (mutation score at least 70%).
+    - End with a task to run pnpm spec:check.

@@ -9,10 +9,6 @@ build/
 /apps/web/playwright-report/
 out/
 coverage/
-# Stryker mutation testing (L6)
-/apps/*/reports/mutation/
-/packages/*/reports/mutation/
-.stryker-tmp/
 .turbo/
 *.tsbuildinfo
 next-env.d.ts

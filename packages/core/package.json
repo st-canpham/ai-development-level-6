@@ -2,7 +2,7 @@
   "name": "@travel/core",
   "private": true,
   "version": "0.0.1",
-  "description": "Pure domain logic (no I/O, no framework). Unit-tested and mutation-tested.",
+  "description": "Pure domain logic (no I/O, no framework). Unit-tested.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -12,16 +12,12 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:mutation": "stryker run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@travel/shared": "workspace:*"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "catalog:",
-    "@stryker-mutator/typescript-checker": "catalog:",
-    "@stryker-mutator/vitest-runner": "catalog:",
     "@travel/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",

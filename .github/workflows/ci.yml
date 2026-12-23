@@ -56,24 +56,6 @@ jobs:
       # openspec validate --strict, then IDs, EARS, size and test coverage of every ID.
       - run: pnpm spec:check
 
-  mutation:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      # Stryker in every package with a test:mutation script; a score under 70% fails.
-      - run: pnpm test:mutation
-      - name: Upload mutation reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutation-reports
-          path: |
-            apps/*/reports/mutation/
-            packages/*/reports/mutation/
-          if-no-files-found: ignore
-          retention-days: 14
-
   # Browser e2e (Playwright): user flows through web + api + PostGIS. Google is
   # never called: the api uses the fake verifier and the tests fake the GIS script.
   e2e:

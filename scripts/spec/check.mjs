@@ -24,7 +24,6 @@ const SKIP_DIRS = new Set([
   '.next',
   '.turbo',
   'coverage',
-  '.stryker-tmp',
 ]);
 const TEST_FILE = /\.(test|spec|e2e-spec)\.(ts|tsx|mts|cts|js|mjs)$/;
 

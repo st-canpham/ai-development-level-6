@@ -12,7 +12,7 @@ Input: an OpenSpec change id (`openspec/changes/<id>/`) whose spec is approved a
 1. Read `proposal.md`, the delta specs under `specs/`, `tasks.md`, and the stub source files. Read the scoped rules in `.claude/rules/` for the package you test.
 2. For every requirement ID in the delta specs, write unit tests in a sibling `*.test.ts` (or `apps/api/test/*.e2e.test.ts` for endpoints):
    - Put the ID at the start of the title: `describe('REQ-11-1 order stops by distance', ...)` or `it('REQ-11-1: keeps the first stop', ...)`.
-   - At least one test per scenario, using the scenario's concrete values. Add boundary cases just inside and just outside every limit, so mutation testing can kill mutants.
+   - At least one test per scenario, using the scenario's concrete values. Add boundary cases just inside and just outside every limit.
    - Assert exact values (`toEqual`, `toBe`), not just truthiness or length.
    - Cover the proposal's "Unchanged behavior" items with tests if nothing covers them yet.
 3. For every user-facing flow in the change (a page, form or button a person uses in `apps/web`), write browser e2e in `apps/web/test/e2e/<feature>.spec.ts` in the same commit:

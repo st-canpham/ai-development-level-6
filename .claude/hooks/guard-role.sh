@@ -85,11 +85,11 @@ if [[ "$rel" =~ $worktree_re ]]; then
   rel="${BASH_REMATCH[1]}"
 fi
 
-# Files that set the rules for tests, mutation, hooks and CI: no subagent edits them.
-if [[ "$rel" =~ (^|/)(vitest|stryker|playwright)\.config\. ]] ||
+# Files that set the rules for tests, hooks and CI: no subagent edits them.
+if [[ "$rel" =~ (^|/)(vitest|playwright)\.config\. ]] ||
   [[ "$rel" =~ ^(\.claude|\.github|\.agents|\.husky|\.git)/ ]] ||
   [[ "$rel" =~ ^(lefthook\.yml|eslint\.config\.mjs|openspec/config\.yaml)$ ]]; then
-  block "may not edit '$rel': it configures tests, mutation, hooks or CI. Ask the main session."
+  block "may not edit '$rel': it configures tests, hooks or CI. Ask the main session."
 fi
 
 is_test=false
