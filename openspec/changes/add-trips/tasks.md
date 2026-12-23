@@ -19,9 +19,144 @@ Stub notes:
 
 ## 3. Red tests (test-writer subagent, test files only)
 
-- [ ] 3.1 Write tests citing REQ-46-1 to REQ-46-7: shared schema tests (`destinationPlaceId` empty, 512 and 513 characters, a space or an accent; name 0, 1, 100, 101 characters and trimming; `dayCount` 0, 1, 30, 31, 2.5, a string; `startDate` `2027-02-30`, `2028-02-29`, `15/01/2027`, `2027-1-5`, `null`; empty update); `InMemoryTripRepository` tests; `TripsService` tests with the in-memory repository and a stub map provider (every scenario, default name from the destination, `404 PLACE_NOT_FOUND` and `502 MAP_PROVIDER_UNAVAILABLE` creating no trip, 0 provider calls on `400` and `401`, ownership before body validation on `PATCH`); a unit test of the web helper that turns the two dates into `startDate` and `dayCount` (same day is 1, 15/01 to 17/01 is 3, 30 and 31 days, end before start); `apps/api/test/trips.e2e.test.ts` against PostgreSQL (every endpoint and status of the design's table, list order, guest merge into a new and into an existing Google account, a signed-in user's trips not moving, `DrizzleTripRepository` through the endpoints).
-- [ ] 3.2 Browser e2e `apps/web/test/e2e/trips.spec.ts` with `test`/`expect` from `support/fixtures.ts`: happy path (REQ-46-1, REQ-46-3: a person without an account opens `/`, types "cầu rồng" in "Bạn muốn đi đâu?", picks "Cầu Rồng", types 3 in "Số ngày", presses "Bắt đầu lên kế hoạch", lands on the trip page with the heading "Cầu Rồng" and "Ngày 1", "Ngày 2", "Ngày 3", and `/trips` lists the trip); dates (REQ-46-1: with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày", hides "Số ngày", and the trip page shows "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"); failures (REQ-46-2: 31 in "Số ngày" shows "Số ngày từ 1 đến 30.", and pressing the button without picking a suggestion shows "Chọn một điểm đến trong danh sách."; nothing is created; REQ-46-1: when `POST /trips` answers `502` the alert "Không tạo được chuyến đi." shows); change and delete (REQ-46-4, REQ-46-5: rename to "Huế mùa xuân", set start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", delete through the confirmation dialog, the list is empty); sign-in (REQ-46-7: a guest creates a trip, signs in with `signInWithGoogle`, the trip is still listed); not found (REQ-46-3: `/trips/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b` shows "Không tìm thấy chuyến đi.").
-- [ ] 3.3 Paste the failing vitest summary and the failing Playwright summary here, then commit (`test(trips): REQ-46-1..REQ-46-7 failing tests`) with test files and this `tasks.md` only; do not push.
+- [x] 3.1 Write tests citing REQ-46-1 to REQ-46-7: shared schema tests (`destinationPlaceId` empty, 512 and 513 characters, a space or an accent; name 0, 1, 100, 101 characters and trimming; `dayCount` 0, 1, 30, 31, 2.5, a string; `startDate` `2027-02-30`, `2028-02-29`, `15/01/2027`, `2027-1-5`, `null`; empty update); `InMemoryTripRepository` tests; `TripsService` tests with the in-memory repository and a stub map provider (every scenario, default name from the destination, `404 PLACE_NOT_FOUND` and `502 MAP_PROVIDER_UNAVAILABLE` creating no trip, 0 provider calls on `400` and `401`, ownership before body validation on `PATCH`); a unit test of the web helper that turns the two dates into `startDate` and `dayCount` (same day is 1, 15/01 to 17/01 is 3, 30 and 31 days, end before start); `apps/api/test/trips.e2e.test.ts` against PostgreSQL (every endpoint and status of the design's table, list order, guest merge into a new and into an existing Google account, a signed-in user's trips not moving, `DrizzleTripRepository` through the endpoints).
+- [x] 3.2 Browser e2e `apps/web/test/e2e/trips.spec.ts` with `test`/`expect` from `support/fixtures.ts`: happy path (REQ-46-1, REQ-46-3: a person without an account opens `/`, types "cầu rồng" in "Bạn muốn đi đâu?", picks "Cầu Rồng", types 3 in "Số ngày", presses "Bắt đầu lên kế hoạch", lands on the trip page with the heading "Cầu Rồng" and "Ngày 1", "Ngày 2", "Ngày 3", and `/trips` lists the trip); dates (REQ-46-1: with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày", hides "Số ngày", and the trip page shows "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"); failures (REQ-46-2: 31 in "Số ngày" shows "Số ngày từ 1 đến 30.", and pressing the button without picking a suggestion shows "Chọn một điểm đến trong danh sách."; nothing is created; REQ-46-1: when `POST /trips` answers `502` the alert "Không tạo được chuyến đi." shows); change and delete (REQ-46-4, REQ-46-5: rename to "Huế mùa xuân", set start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", delete through the confirmation dialog, the list is empty); sign-in (REQ-46-7: a guest creates a trip, signs in with `signInWithGoogle`, the trip is still listed); not found (REQ-46-3: `/trips/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b` shows "Không tìm thấy chuyến đi.").
+- [x] 3.3 Paste the failing vitest summary and the failing Playwright summary here, then commit (`test(trips): REQ-46-1..REQ-46-7 failing tests`) with test files and this `tasks.md` only; do not push.
+
+Red summary (vitest):
+
+```
+pnpm --filter @travel/<package> test, one package at a time (2026-12-23, stub commit 94fdfd2f)
+
+@travel/api     Test Files  3 failed | 21 passed (24)    Tests  140 failed | 437 passed (577)
+@travel/web     Test Files  2 failed | 9 passed (11)     Tests  74 failed | 133 passed (207)
+@travel/shared  Test Files  5 passed (5)                 Tests  203 passed (203)
+@travel/core    Test Files  2 passed (2)                 Tests  60 passed (60)   (unchanged)
+@travel/db      Test Files  1 passed (1)                 Tests  2 passed (2)     (unchanged)
+pnpm test:scripts  67 passed, 0 failed                                           (unchanged)
+
+Per file of this change (failed | passed):
+  apps/api/test/trips.e2e.test.ts                                             59 | 0
+  apps/api/src/modules/trips/trips.service.test.ts                            57 | 0
+  apps/api/src/modules/trips/repositories/in-memory-trip.repository.test.ts   24 | 0
+  apps/web/src/shared/utils/trip-dates.test.ts                                45 | 0
+  apps/web/src/shared/services/trip.service.test.ts                           29 | 0
+  packages/shared/src/schemas/trips.schema.test.ts                             0 | 84
+
+Every failing file is new; every test that existed before is green. Every
+failure is an assertion or the `not implemented` throw (no import, type or
+syntax error; `pnpm lint`, `pnpm typecheck` and `pnpm spec:check` pass: 28
+requirement IDs, all cited by tests). First message of each group:
+
+ FAIL  src/modules/trips/repositories/in-memory-trip.repository.test.ts > REQ-46-1 InMemoryTripRepository.create and findById > REQ-46-1: create stores the trip with a UUID id and createdAt equal to updatedAt
+Error: not implemented
+ ❯ InMemoryTripRepository.create src/modules/trips/repositories/in-memory-trip.repository.ts:16:11
+ (the 24 tests fail there, or at InMemoryTripRepository.findById :21 for the empty repository)
+
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-1 TripsService.create > REQ-46-1: guest G1 creating { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets the trip "Cầu Rồng" with the destination of the map provider
+Error: not implemented
+ ❯ TripsService.create src/modules/trips/trips.service.ts:37:11
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-1 TripsService.create > REQ-46-1: a place the map provider does not know (fake-khong-co) is 404 PLACE_NOT_FOUND and no trip is created
+AssertionError: expected Error: not implemented to be an instance of HttpException
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-1 TripsService.create > REQ-46-1: an error that is not a MapProviderError is not answered as 502, and no trip is created
+AssertionError: expected Error: not implemented to be TypeError: a bug in the adapter // Object.is equality
+ FAIL  src/modules/trips/trips.service.test.ts > REQ-46-3 TripsService.list and get > REQ-46-3: G1 who has created no trip gets { trips: [] }
+Error: not implemented
+ ❯ TripsService.list src/modules/trips/trips.service.ts:43:11
+ (the others fail at TripsService.create :37, called to make the trip of the scenario)
+
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-1 create a trip > REQ-46-1: guest G1 posting { destinationPlaceId: "fake-cau-rong", dayCount: 3 } gets 201 with the trip "Cầu Rồng", and reads the same trip back
+AssertionError: expected 500 to be 201 // Object.is equality
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-1 create a trip > REQ-46-1: while the map provider fails, the post answers 502 MAP_PROVIDER_UNAVAILABLE and G1 has no trip
+AssertionError: expected 500 to be 502 // Object.is equality
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 trip field validation > REQ-46-2: a post with dayCount 31 answers 400, the map provider receives 0 calls and G1 has no trip
+AssertionError: expected 500 to be 200 // Object.is equality
+ (the post answers 400 already: the validation pipe is in the stub; the list after it does not)
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-2 trip field validation > REQ-46-2: dayCount 1 and dayCount 30 answer 201
+AssertionError: expected [ 500, 500 ] to deeply equal [ 201, 201 ]
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-3 read own trips > REQ-46-3: the id 3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b, which no trip has, and the id "abc" both answer 404 RESOURCE_NOT_FOUND
+AssertionError: expected 500 to be 404 // Object.is equality
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-6 trip endpoints need an access token > REQ-46-6: GET /trips without an Authorization header answers 401 AUTH_REQUIRED, while the same call with a guest token answers 200
+AssertionError: expected 500 to be 200 // Object.is equality
+ (the 401 answers already: the guard is in the stub; each REQ-46-6 test also needs a trip or a list)
+ FAIL  test/trips.e2e.test.ts > trips API (e2e, PostgreSQL) > REQ-46-7 trips of a guest follow the sign-in > REQ-46-7: guest G2 with "Đà Lạt" and "Sa Pa" signing in to g-100, whose user U1 owns "Huế", gives U1 the 3 trips with the ids unchanged
+AssertionError: expected 500 to be 201 // Object.is equality
+ (33 tests fail at "expected 500 to be 201", the post that makes the trip of the scenario)
+
+ FAIL  src/shared/utils/trip-dates.test.ts > REQ-46-1 toTripDates without dates: the number typed in "Số ngày" > REQ-46-1: "3" with both dates empty is a trip of 3 days without a start date
+Error: not implemented
+ ❯ toTripDates src/shared/utils/trip-dates.ts:30:9
+ FAIL  src/shared/utils/trip-dates.test.ts > REQ-46-3 formatTripDayDate: the date of day n as dd/MM/yyyy > REQ-46-3: days 1, 2 and 3 of 2027-01-15 are 15/01/2027, 16/01/2027 and 17/01/2027
+Error: not implemented
+ ❯ formatTripDayDate src/shared/utils/trip-dates.ts:44:9
+
+ FAIL  src/shared/services/trip.service.test.ts > REQ-46-1 TripService.createTrip > REQ-46-1: posts { destinationPlaceId: "fake-cau-rong", dayCount: 3 } to /trips as the guest and resolves to the created trip
+Error: not implemented
+ ❯ TripService.createTrip src/shared/services/trip.service.ts:18:11
+ FAIL  src/shared/services/trip.service.test.ts > REQ-46-1 TripService.createTrip > REQ-46-1: rejects with the 502 MAP_PROVIDER_UNAVAILABLE answer of the api
+AssertionError: expected Error: not implemented to be an instance of AxiosError
+ FAIL  src/shared/services/trip.service.test.ts > REQ-46-3 TripService.listTrips and getTrip > REQ-46-3: an id typed in the address bar is encoded in the path ("a/b?c" is one path part)
+AssertionError: expected [] to deeply equal [ 'trips/a%2Fb%3Fc' ]
+ FAIL  src/shared/services/trip.service.test.ts > REQ-46-3 TripService.isTripNotFound > REQ-46-3: true for the 404 RESOURCE_NOT_FOUND answer
+Error: not implemented
+ ❯ TripService.isTripNotFound src/shared/services/trip.service.ts:60:11
+
+Green by design: packages/shared/src/schemas/trips.schema.test.ts (84 passed).
+The schemas are declarations and were complete in the stub commit (task 2.1),
+as for the places schema; the tests pin every limit of REQ-46-2 (name 0, 1,
+100, 101 and trimming; dayCount 0, 1, 30, 31, 2.5, text; startDate 2027-02-30,
+2028-02-29, 15/01/2027, 2027-1-5, null; destinationPlaceId empty, 512, 513, a
+space, an accent; missing fields; empty update) for the mutation gate.
+
+trips.e2e.test.ts runs on PGlite with migrations 0001 and 0002 (CI unit tests
+have no PostGIS, as drizzle-repositories.test.ts). It overrides only the
+database connection, the map provider, the Google verifier and the clock: the
+Drizzle user, session and trip repositories and the registered TripsTransfer
+are the real ones.
+```
+
+Red summary (Playwright):
+
+```
+pnpm test:e2e -- trips.spec.ts (2026-12-23; the api and the web start, the whole suite runs)
+
+  8 failed
+  20 passed (40.9s)   (the 20 older tests of auth.spec.ts, map.spec.ts and place-search.spec.ts)
+
+All 8 are in test/e2e/trips.spec.ts and fail at an `expect` on an element the
+shells do not render yet:
+
+  x REQ-46-1 REQ-46-3: a person without an account picks "Cầu Rồng", types 3 days, lands on the trip page with "Ngày 1" to "Ngày 3", and /trips lists the trip
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('option', { name: 'Cầu Rồng', exact: true })
+    Expected: visible    Error: element(s) not found
+  x REQ-46-1: with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày" and hides "Số ngày", and the trip page shows "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"
+    (same: the option "Cầu Rồng" is not found)
+  x REQ-46-2: 31 in "Số ngày" shows "Số ngày từ 1 đến 30." and nothing is created
+    (same: the option "Cầu Rồng" is not found)
+  x REQ-46-2: pressing "Bắt đầu lên kế hoạch" without picking a suggestion shows "Chọn một điểm đến trong danh sách." and nothing is created
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByText('Chọn một điểm đến trong danh sách.', { exact: true })
+    Expected: visible    Error: element(s) not found
+  x REQ-46-1: when POST /trips answers 502 the alert "Không tạo được chuyến đi." shows and the person stays on the home page
+    (same: the option "Cầu Rồng" is not found)
+  x REQ-46-4 REQ-46-5: the owner renames the trip to "Huế mùa xuân", sets the start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", deletes it through the dialog, and the list is empty
+    (same: the option "Cầu Rồng" is not found)
+  x REQ-46-7: a guest creates the trip "Cầu Rồng", signs in with Google, and the trip is still listed, also after a reload
+    (same: the option "Cầu Rồng" is not found)
+  x REQ-46-3: /trips/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b shows "Không tìm thấy chuyến đi." with a link back to the list
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByText('Không tìm thấy chuyến đi.', { exact: true })
+    Expected: visible    Error: element(s) not found
+```
+
+Notes for step 4 (what the tests pin beyond the spec text):
+
+- A tie in the list order ("then `id`" in the design) is tested as `id` ascending, in the in-memory repository and through `GET /trips` on PostgreSQL.
+- `transferOwner` changes `ownerId` only (`updatedAt` too stays, as the port's comment says); the endpoint tests of REQ-46-7 compare `id`, `name`, `destination`, `dayCount`, `startDate` and `createdAt`.
+- `TripsService` never hands a `tripId` that is not a UUID to the repository, and an error of the map provider that is not a `MapProviderError` is rethrown as it is (as `PlacesService` does).
+- The web helpers follow the calendar in every time zone (the tests run them with `TZ` set to Los Angeles, Ho Chi Minh and Kiritimati); `toTripDates` refuses `"2.5"`, `""` and `"3 ngày"` as `dayCountRange`.
+- The browser test of the delete does not fix where the page goes after the `204`: it opens `/trips` through the header link and expects the empty state.
 
 ## 4. Implementation (implementer subagent, source files only)
 

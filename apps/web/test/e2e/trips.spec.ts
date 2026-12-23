@@ -1,0 +1,368 @@
+import type { Locator, Page, Response, Route } from '@playwright/test';
+import {
+  expect,
+  newGoogleIdentity,
+  signInWithGoogle,
+  test,
+} from './support/fixtures';
+
+// OpenSpec change add-trips (PBI-46): creating a trip on the home page, the
+// list on `/trips` and the trip page. Locale vi-VN. The api of browser e2e
+// runs the fake map provider ("Cầu Rồng" is `fake-cau-rong`), and the fixtures
+// abort every request outside localhost. Each test starts in a new browser
+// context, so as a new person without an account and without trips.
+
+const DESTINATION_LABEL = 'Bạn muốn đi đâu?';
+const START_DATE_LABEL = 'Ngày đi (không bắt buộc)';
+const END_DATE_LABEL = 'Ngày về (không bắt buộc)';
+const DAY_COUNT_LABEL = 'Số ngày';
+const SUBMIT = 'Bắt đầu lên kế hoạch';
+const DESTINATION_REQUIRED = 'Chọn một điểm đến trong danh sách.';
+const DAY_COUNT_RANGE = 'Số ngày từ 1 đến 30.';
+const CREATE_ERROR = 'Không tạo được chuyến đi.';
+const RETRY = 'Thử lại';
+const HEADER_TRIPS_LINK = 'Chuyến đi';
+const LIST_TITLE = 'Chuyến đi của tôi';
+const LIST_EMPTY = 'Bạn chưa có chuyến đi nào.';
+const EDIT = 'Sửa';
+const SAVE = 'Lưu';
+const NAME_LABEL = 'Tên chuyến đi';
+const DELETE = 'Xoá chuyến đi';
+const DELETE_DIALOG = 'Xoá chuyến đi này?';
+const DELETE_CONFIRM = 'Xoá';
+const NOT_FOUND = 'Không tìm thấy chuyến đi.';
+const BACK_TO_LIST = 'Về danh sách chuyến đi';
+const ACCOUNT_BUTTON = 'Tài khoản';
+const CAU_RONG = 'Cầu Rồng';
+const CAU_RONG_DESTINATION = 'Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng';
+const UNKNOWN_TRIP_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+const TRIP_URL =
+  /\/trips\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TRIPS_PATH = '/trips';
+const UNAVAILABLE = {
+  statusCode: 502,
+  code: 'MAP_PROVIDER_UNAVAILABLE',
+  message: 'Map provider unavailable',
+};
+
+const destinationBox = (page: Page): Locator =>
+  page.getByRole('combobox', { name: DESTINATION_LABEL, exact: true });
+
+const cauRongOption = (page: Page): Locator =>
+  page.getByRole('option', { name: CAU_RONG, exact: true });
+
+const dayCountBox = (page: Page): Locator =>
+  page.getByLabel(DAY_COUNT_LABEL, { exact: true });
+
+const submitButton = (page: Page): Locator =>
+  page.getByRole('button', { name: SUBMIT, exact: true });
+
+const dayHeadings = (page: Page): Locator =>
+  page.getByRole('heading', { level: 2 });
+
+// Next.js has its own, empty `alert` element (route announcer), so our alert
+// is found by role plus text.
+const createAlert = (page: Page): Locator =>
+  page.getByRole('alert').filter({ hasText: CREATE_ERROR });
+
+/** A call of the web to `<api>/trips` (the page `/trips` is a GET). */
+const isCreateCall = (url: URL): boolean => url.pathname === TRIPS_PATH;
+
+/** A response of the api call `method path` (CORS preflights excluded). */
+const isApiCall =
+  (method: string, path: RegExp | string) =>
+  (response: Response): boolean => {
+    const { pathname } = new URL(response.url());
+    return (
+      response.request().method() === method &&
+      (typeof path === 'string' ? pathname === path : path.test(pathname))
+    );
+  };
+
+/** The `POST /trips` requests the page sends (filled while it runs). */
+const recordCreateCalls = (page: Page): string[] => {
+  const created: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && isCreateCall(new URL(request.url()))) {
+      created.push(request.postData() ?? '');
+    }
+  });
+  return created;
+};
+
+/** Opens `/` and picks "Cầu Rồng" from the suggestions for "cầu rồng". */
+const pickCauRong = async (page: Page): Promise<void> => {
+  await page.goto('/');
+  await destinationBox(page).fill('cầu rồng');
+  await expect(cauRongOption(page)).toBeVisible();
+  await cauRongOption(page).click();
+};
+
+/** Creates the trip "Cầu Rồng" of 3 days on the home page; ends on its page. */
+const createCauRongTrip = async (page: Page): Promise<void> => {
+  await pickCauRong(page);
+  await dayCountBox(page).fill('3');
+  await submitButton(page).click();
+  await expect(page).toHaveURL(TRIP_URL);
+  await expect(
+    page.getByRole('heading', { level: 1, name: CAU_RONG, exact: true }),
+  ).toBeVisible();
+};
+
+/** Goes to `/trips` through the header link, keeping the session of the page. */
+const openTripList = async (page: Page): Promise<void> => {
+  await page
+    .getByRole('link', { name: HEADER_TRIPS_LINK, exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: LIST_TITLE, exact: true }),
+  ).toBeVisible();
+};
+
+test.describe('REQ-46-1 REQ-46-3 creating a trip on the home page', () => {
+  test('REQ-46-1 REQ-46-3: a person without an account picks "Cầu Rồng", types 3 days, lands on the trip page with "Ngày 1" to "Ngày 3", and /trips lists the trip', async ({
+    page,
+  }) => {
+    const createCalls = recordCreateCalls(page);
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Lên kế hoạch chuyến đi',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await destinationBox(page).fill('cầu rồng');
+    // The suggestions of the place search, each an option named by the place.
+    await expect(cauRongOption(page)).toBeVisible();
+    await cauRongOption(page).click();
+    await dayCountBox(page).fill('3');
+    await submitButton(page).click();
+
+    // REQ-46-1: the web goes to the page of the new trip.
+    await expect(page).toHaveURL(TRIP_URL);
+    await expect(
+      page.getByRole('heading', { level: 1, name: CAU_RONG, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+    expect(createCalls.map((body) => JSON.parse(body) as unknown)).toEqual([
+      { destinationPlaceId: 'fake-cau-rong', dayCount: 3 },
+    ]);
+
+    // REQ-46-3: the list holds the trip, with its destination and its days.
+    await openTripList(page);
+    const tripLink = page.getByRole('link', { name: CAU_RONG, exact: true });
+    await expect(tripLink).toBeVisible();
+    await expect(tripLink).toHaveAttribute('href', TRIP_URL);
+    await expect(
+      page.getByRole('listitem').filter({ has: tripLink }),
+    ).toContainText('3 ngày');
+    await expect(page.getByText(LIST_EMPTY, { exact: true })).toHaveCount(0);
+  });
+
+  test('REQ-46-1: with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày" and hides "Số ngày", and the trip page shows "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"', async ({
+    page,
+  }) => {
+    const createCalls = recordCreateCalls(page);
+    await pickCauRong(page);
+    await expect(dayCountBox(page)).toBeVisible();
+
+    await page.getByLabel(START_DATE_LABEL, { exact: true }).fill('2027-01-15');
+    await page.getByLabel(END_DATE_LABEL, { exact: true }).fill('2027-01-17');
+
+    await expect(page.getByText('3 ngày', { exact: true })).toBeVisible();
+    await expect(dayCountBox(page)).toHaveCount(0);
+
+    await submitButton(page).click();
+
+    await expect(page).toHaveURL(TRIP_URL);
+    await expect(dayHeadings(page)).toHaveText([
+      'Ngày 1 · 15/01/2027',
+      'Ngày 2 · 16/01/2027',
+      'Ngày 3 · 17/01/2027',
+    ]);
+    expect(createCalls.map((body) => JSON.parse(body) as unknown)).toEqual([
+      {
+        destinationPlaceId: 'fake-cau-rong',
+        dayCount: 3,
+        startDate: '2027-01-15',
+      },
+    ]);
+  });
+
+  test('REQ-46-2: 31 in "Số ngày" shows "Số ngày từ 1 đến 30." and nothing is created', async ({
+    page,
+  }) => {
+    const createCalls = recordCreateCalls(page);
+    await pickCauRong(page);
+
+    await dayCountBox(page).fill('31');
+    await submitButton(page).click();
+
+    await expect(
+      page.getByText(DAY_COUNT_RANGE, { exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(createCalls).toEqual([]);
+    await openTripList(page);
+    await expect(page.getByText(LIST_EMPTY, { exact: true })).toBeVisible();
+  });
+
+  test('REQ-46-2: pressing "Bắt đầu lên kế hoạch" without picking a suggestion shows "Chọn một điểm đến trong danh sách." and nothing is created', async ({
+    page,
+  }) => {
+    const createCalls = recordCreateCalls(page);
+    await page.goto('/');
+
+    await destinationBox(page).fill('cầu rồng');
+    await dayCountBox(page).fill('3');
+    await submitButton(page).click();
+
+    await expect(
+      page.getByText(DESTINATION_REQUIRED, { exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(createCalls).toEqual([]);
+    await openTripList(page);
+    await expect(page.getByText(LIST_EMPTY, { exact: true })).toBeVisible();
+  });
+
+  test('REQ-46-1: when POST /trips answers 502 the alert "Không tạo được chuyến đi." shows and the person stays on the home page', async ({
+    page,
+  }) => {
+    // Only the create call itself is answered here; its CORS preflight and
+    // the page `/trips` go on. The page calls the api with credentials, so
+    // the answer names the page origin and allows credentials, as the api does.
+    const failCreate = async (route: Route): Promise<void> => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true',
+        },
+        body: JSON.stringify(UNAVAILABLE),
+      });
+    };
+    await page.route(isCreateCall, failCreate);
+    await pickCauRong(page);
+
+    await dayCountBox(page).fill('3');
+    await submitButton(page).click();
+
+    await expect(createAlert(page)).toBeVisible();
+    await expect(
+      createAlert(page).getByRole('button', { name: RETRY, exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('REQ-46-4 REQ-46-5 changing and deleting a trip', () => {
+  test('REQ-46-4 REQ-46-5: the owner renames the trip to "Huế mùa xuân", sets the start date 15/01/2027 so day 2 reads "Ngày 2 · 16/01/2027", deletes it through the dialog, and the list is empty', async ({
+    page,
+  }) => {
+    await createCauRongTrip(page);
+    await expect(dayHeadings(page)).toHaveText(['Ngày 1', 'Ngày 2', 'Ngày 3']);
+
+    // REQ-46-4: rename and set the start date.
+    await page.getByRole('button', { name: EDIT, exact: true }).click();
+    await page.getByLabel(NAME_LABEL, { exact: true }).fill('Huế mùa xuân');
+    await page.getByLabel(START_DATE_LABEL, { exact: true }).fill('2027-01-15');
+    const [patch] = await Promise.all([
+      page.waitForResponse(isApiCall('PATCH', TRIP_URL)),
+      page.getByRole('button', { name: SAVE, exact: true }).click(),
+    ]);
+
+    expect(patch.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Huế mùa xuân',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(dayHeadings(page)).toHaveText([
+      'Ngày 1 · 15/01/2027',
+      'Ngày 2 · 16/01/2027',
+      'Ngày 3 · 17/01/2027',
+    ]);
+    // The destination is not the name: it stays.
+    await expect(
+      page.getByText(CAU_RONG_DESTINATION, { exact: true }),
+    ).toBeVisible();
+
+    // REQ-46-5: delete through the confirmation dialog.
+    await page.getByRole('button', { name: DELETE, exact: true }).click();
+    const dialog = page.getByRole('dialog', {
+      name: DELETE_DIALOG,
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    const [remove] = await Promise.all([
+      page.waitForResponse(isApiCall('DELETE', TRIP_URL)),
+      dialog.getByRole('button', { name: DELETE_CONFIRM, exact: true }).click(),
+    ]);
+
+    expect(remove.status()).toBe(204);
+    await openTripList(page);
+    await expect(page.getByText(LIST_EMPTY, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Huế mùa xuân', exact: true }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('REQ-46-7 the trips of a guest follow the sign-in', () => {
+  test('REQ-46-7: a guest creates the trip "Cầu Rồng", signs in with Google, and the trip is still listed, also after a reload', async ({
+    page,
+  }) => {
+    await createCauRongTrip(page);
+    await openTripList(page);
+    const tripLink = page.getByRole('link', { name: CAU_RONG, exact: true });
+    await expect(tripLink).toBeVisible();
+
+    const [google] = await Promise.all([
+      page.waitForResponse(isApiCall('POST', '/auth/google')),
+      signInWithGoogle(page, newGoogleIdentity()),
+    ]);
+
+    expect(google.status()).toBe(200);
+    await expect(
+      page.getByRole('button', { name: ACCOUNT_BUTTON }),
+    ).toBeVisible();
+    await expect(tripLink).toBeVisible();
+
+    await page.reload();
+
+    await expect(
+      page.getByRole('button', { name: ACCOUNT_BUTTON }),
+    ).toBeVisible();
+    await expect(tripLink).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ has: tripLink }),
+    ).toContainText('3 ngày');
+  });
+});
+
+test.describe('REQ-46-3 a trip that is not found', () => {
+  test('REQ-46-3: /trips/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b shows "Không tìm thấy chuyến đi." with a link back to the list', async ({
+    page,
+  }) => {
+    await page.goto(`/trips/${UNKNOWN_TRIP_ID}`);
+
+    await expect(page.getByText(NOT_FOUND, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: BACK_TO_LIST, exact: true }),
+    ).toHaveAttribute('href', TRIPS_PATH);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+  });
+});
