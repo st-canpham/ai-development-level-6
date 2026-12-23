@@ -4,8 +4,8 @@
 
 ## 2. Stub commit (source files only)
 
-- [ ] 2.1 shared: `PlaceAutocompleteQuerySchema.type` (optional, `city`). api: `AutocompletePlacesInput.type`, passed from controller to service to port; the VietMap and fake adapters throw `not implemented` for a city search; the 4 fake cities are known to `getPlace`.
-- [ ] 2.2 web UI contract: `pnpm --filter @travel/web ui:add popover calendar`; a shared `DatePicker` shell (button named by its label, "Chọn ngày", clear button) and the popover list of `DestinationCombobox`, with the i18n keys in `messages/vi` and `messages/en`; behaviour left for 4.x. `pnpm lint && pnpm typecheck` pass.
+- [x] 2.1 shared: `PlaceAutocompleteQuerySchema.type` (optional, `city`). api: `AutocompletePlacesInput.type`, passed from controller to service to port; the VietMap and fake adapters throw `not implemented` for a city search; the 4 fake cities are known to `getPlace`.
+- [x] 2.2 web UI contract: `pnpm --filter @travel/web ui:add popover calendar`; a shared `DatePicker` shell (button named by its label, "Chọn ngày", clear button) and the popover list of `DestinationCombobox`, with the i18n keys in `messages/vi` and `messages/en`; behaviour left for 4.x. `pnpm lint && pnpm typecheck` pass.
 
 ## 3. Red tests (test-writer subagent, test files only)
 
