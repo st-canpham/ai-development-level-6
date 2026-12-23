@@ -22,6 +22,7 @@ export interface TripEditFormValues {
 export interface TripEditFormErrors {
   name?: 'nameInvalid';
   dayCount?: 'dayCountRange';
+  startDate?: 'startDateInvalid';
 }
 
 interface TripEditFormProps {
@@ -50,6 +51,7 @@ export const TripEditForm = ({
   const id = useId();
   const nameErrorId = `${id}-name-error`;
   const dayCountErrorId = `${id}-day-count-error`;
+  const startDateErrorId = `${id}-start-date-error`;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -113,10 +115,17 @@ export const TripEditForm = ({
             id={`${id}-start-date`}
             type="date"
             value={values.startDate}
+            aria-invalid={errors.startDate !== undefined}
+            aria-describedby={errors.startDate ? startDateErrorId : undefined}
             onChange={(event) => {
               onStartDateChange(event.target.value);
             }}
           />
+          {errors.startDate && (
+            <p id={startDateErrorId} className="text-sm text-destructive">
+              {t(`errors.${errors.startDate}`)}
+            </p>
+          )}
         </div>
       </div>
       <div className="flex gap-2">

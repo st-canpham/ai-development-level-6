@@ -44,7 +44,8 @@
       "cancel": "Huỷ",
       "errors": {
         "nameInvalid": "Nhập tên chuyến đi (tối đa {max} ký tự).",
-        "dayCountRange": "Số ngày từ {min} đến {max}."
+        "dayCountRange": "Số ngày từ {min} đến {max}.",
+        "startDateInvalid": "Ngày đi không hợp lệ."
       }
     },
     "deleteDialog": {
