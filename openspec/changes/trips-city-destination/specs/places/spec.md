@@ -38,7 +38,7 @@ WHEN an authenticated client calls `GET /places/autocomplete` with a valid `q`, 
 
 ### Requirement: REQ-46-9 VietMap city search
 
-WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call that has `type=city` as `GET https://maps.vietmap.vn/api/autocomplete/v4` with exactly the parameters `apikey`, `text`, `focus` (`lat,lng`), `display_type=2` and `layers=CITY,DIST`, SHALL keep only the items whose first entry of `boundaries` has `type` `0`, or `type` `1` with the `prefix` `Thành phố` or `Thị xã`, and of those SHALL keep the first and each later item whose `name` holds the text, compared in lower case without diacritics.
+WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each city search to VietMap Autocomplete v4 with exactly the parameters `apikey`, `text`, `focus`, `display_type=2` and `layers=CITY,DIST`, SHALL keep only the items whose first `boundaries` entry has `type` `0`, or `type` `1` with the `prefix` `Thành phố` or `Thị xã`, and of those SHALL keep the first and each later item whose `name` holds the text, compared in lower case without diacritics.
 
 #### Scenario: City request
 
