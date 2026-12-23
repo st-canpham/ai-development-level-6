@@ -48,7 +48,7 @@ WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each city search to Vie
 #### Scenario: Districts that are not cities are dropped
 
 - **WHEN** VietMap answers a city call with 5 items whose first boundaries are `{ "type": 1, "prefix": "Thành phố", "full_name": "Thành phố Đà Lạt" }`, `{ "type": 1, "prefix": "Quận", "full_name": "Quận Ba Đình" }`, `{ "type": 1, "prefix": "Huyện", "full_name": "Huyện Côn Đảo" }`, `{ "type": 1, "prefix": "Thị xã", "full_name": "Thị xã Sa Pa" }` and `{ "type": 0, "prefix": "Tỉnh", "full_name": "Tỉnh Lâm Đồng" }`
-- **THEN** the boundary rule keeps 3 items in this order: "Thành phố Đà Lạt", "Thị xã Sa Pa", "Tỉnh Lâm Đồng"; with `q` `a`, which each of the 3 names holds, `suggestions` holds these 3 places
+- **THEN** the boundary rule keeps 3 items in this order: "Thành phố Đà Lạt", "Thị xã Sa Pa", "Tỉnh Lâm Đồng"; with `q` `sa pa`, `suggestions` holds 2 places: "Thành phố Đà Lạt", the first kept item, and "Thị xã Sa Pa"
 
 #### Scenario: Cities VietMap adds that do not match the text
 
