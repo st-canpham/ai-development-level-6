@@ -416,12 +416,12 @@ Notes for 4c.4 (what the tests pin beyond the spec text):
 - In a list, only the trip whose lookup fails (a `MapProviderError`) or is unknown (`null`) has `destination: null`; the others keep theirs. An error that is not a `MapProviderError` while reading is not pinned.
 - The destination of an answer is `{ name, address, location }` as the provider returns it at that moment, without the place reference.
 - Web: the edit form of an unnamed trip opens with an empty "Tên chuyến đi" and sends only the changed fields (`{ dayCount: 5 }`); in the list an unnamed trip shows "Cầu Rồng" once (its title) and a named trip shows it under its name.
-- [ ] 4c.4 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
+- [x] 4c.4 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
 ## 5. Review and gates
 
 - [x] 5.1 Manual check on the worktree with the real VietMap provider (2026-12-23, headless Chromium): on `/`, typing "đà nẵng" lists 5 VietMap suggestions (first "Thành phố Đà Nẵng"); with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày"; "Bắt đầu lên kế hoạch" opens the trip page with "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"; a reload keeps the guest and the trip; `/trips` lists it; the browser sends nothing to VietMap; `/docs` lists the five endpoints with Bearer auth. Edit, delete and the Google sign-in were not repeated by hand: the browser e2e covers them with the fake provider. Seen: a city as destination shows its name twice ("Thành phố Đà Nẵng · Thành phố Đà Nẵng"), because VietMap returns the same text as name and address.
 - [x] 5.2 Run the `reviewer` subagent on the branch and fix every blocking finding (spec first when behavior changes).
-- [x] 5.3 Run `pnpm spec:check` and `pnpm test:e2e` (2026-12-23: 28 IDs cited, 31 browser e2e passed). No mutation run: the owner is removing mutation testing from the project (branch `chore/remove-mutation-testing`). The last run, on the code before the review corrections, scored 84.81% for `apps/api`.
+- [x] 5.3 Run `pnpm spec:check` and `pnpm test:e2e` (2026-12-23: 28 IDs cited, 34 browser e2e passed). No mutation run: the owner is removing mutation testing from the project (branch `chore/remove-mutation-testing`). The last run, on the code before the review corrections, scored 84.81% for `apps/api`.
 - [ ] 5.4 Open the PR with `.github/pull_request_template.md`, `Closes #46`, labels `type: feature`, `priority: p1 high`, `status: in review` (issue #46 to `status: in review` too); add `claude-review` and answer or fix every comment; verify CI is green.
 - [ ] 5.5 Archive with `/openspec-archive-change add-trips` before the merge.
