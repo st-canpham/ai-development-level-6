@@ -9,8 +9,52 @@
 
 ## 3. Red tests (test-writer subagent, test files only)
 
-- [ ] 3.1 Unit: shared schema (REQ-46-8), places service and api e2e (REQ-46-8), VietMap adapter request and filter (REQ-46-9, REQ-11-7 unchanged), fake adapter (REQ-46-8), web `PlaceService` sends `type`.
-- [ ] 3.2 Browser e2e in `apps/web/test/e2e/trips.spec.ts`: REQ-46-10 (city option, list does not move the form, "cầu rồng" finds nothing) and REQ-46-11 (pick both dates, return date before start disabled, clear, edit form); the existing trips flows pick "Thành phố Đà Lạt" and use the calendar. Paste the red vitest and Playwright summaries here.
+- [x] 3.1 Unit: shared schema (REQ-46-8), places service and api e2e (REQ-46-8), VietMap adapter request and filter (REQ-46-9, REQ-11-7 unchanged), fake adapter (REQ-46-8), web `PlaceService` sends `type`.
+- [x] 3.2 Browser e2e in `apps/web/test/e2e/trips.spec.ts`: REQ-46-10 (city option, list does not move the form, "cầu rồng" finds nothing) and REQ-46-11 (pick both dates, return date before start disabled, clear, edit form); the existing trips flows pick "Thành phố Đà Lạt" and use the calendar. Paste the red vitest and Playwright summaries here.
+
+### Red summary (2026-12-23)
+
+`pnpm typecheck`, `pnpm lint` and `pnpm spec:check` pass with the tests in place.
+
+**vitest, `@travel/api`** (`places.service.test.ts`, `fake-map.provider.test.ts`, `vietmap-map.provider.test.ts`, `test/places.e2e.test.ts`): 41 failed, 152 passed. Every failure is the `not implemented` throw of a city search, or an assertion on its effect.
+
+| Group | Failed | First message |
+| --- | --- | --- |
+| `test/places.e2e.test.ts` REQ-46-8 city suggestions: "đà lạt", "đà nẵng", "cầu rồng" with `type=city`; 401 then guest and Google user | 4 | `AssertionError: expected 500 to be 200` |
+| `test/places.e2e.test.ts` REQ-46-9 VietMap city search: request parameters, 5 mixed items, no boundaries / `[]` / ward, 10 items, exactly 5 and 4 kept | 5 | `AssertionError: expected 500 to be 200` |
+| `fake-map.provider.test.ts` REQ-46-8 `autocompletePlaces` with type "city": "đà lạt", "đà nẵng", "cầu rồng", "  THÀNH PHỐ  ", "lâm đồng", built without cities | 6 | `Error: not implemented` |
+| `vietmap-map.provider.test.ts` REQ-46-9 city request: exact parameters, 5000 ms timeout, HTTP 500 / 423 / JSON object | 5 | `Error: not implemented`; `expected Error: not implemented to be an instance of MapProviderError` |
+| `vietmap-map.provider.test.ts` REQ-46-9 city filter: spec scenario of 5 items, mapping, 11 dropped shapes, the 3 dropped together, 5 kept shapes, missing `ref_id`/`name`, 10 items | 21 | `AssertionError: promise rejected "Error: not implemented" instead of resolving` |
+
+**Playwright** (`pnpm test:e2e -- test/e2e/trips.spec.ts`; the run takes every spec file): 19 failed, 21 passed. The 19 are all in `trips.spec.ts`, each at an `expect` on a missing element; both servers started. Auth, map and place-search specs pass.
+
+| Group | Failed | First message |
+| --- | --- | --- |
+| REQ-46-10 typing "đà lạt" (request, 1 option, attribution); the list does not move the form | 2 | `expect(locator).toBeVisible()` failed, `getByRole('option', { name: 'Thành phố Đà Lạt', exact: true })`: element(s) not found |
+| REQ-46-10 "cầu rồng" finds nothing | 1 | `expect(locator).toBeVisible()` failed, `getByText('Không tìm thấy địa điểm', { exact: true })`: element(s) not found |
+| REQ-46-11 return date before the start date is disabled | 1 | `expect(locator).toBeVisible()` failed, `getByRole('button', { name: 'Ngày đi (không bắt buộc)', exact: true })`: element(s) not found |
+| REQ-46-11 both dates on the home page, clearing a date, start date in the edit form, the edit calendar offers 2000 to 2100 only | 4 | option "Thành phố Đà Lạt" not found (each picks the city first) |
+| Existing flows moved to the city and the calendar (REQ-46-1, -2, -3, -4, -5, -7, and the first one now also REQ-46-10) | 11 | option "Thành phố Đà Lạt" not found |
+
+**Green by design** (the stub commit already holds the behaviour, or the behaviour is unchanged):
+
+- `packages/shared` `places.schema.test.ts` REQ-46-8 (11 tests): the stub holds the whole schema (`type` absent, `city`, refused values).
+- `apps/web` `place.service.test.ts` REQ-46-10 (3 tests): `PlaceAutocompleteQuery` already carries `type` and the service sends the query as it is.
+- api: `places.service.test.ts` REQ-46-8 (6 tests, the stub passes `type` to the port); `FAKE_CITIES` data, search without a type and `getPlace` of the fake adapter; `400` for `type=street`, `type=`, `type=City`, `type=cities` and `type` given twice; `GET /places/fake-thanh-pho-da-lat`; searches without `type` (REQ-11-7 unchanged, exactly `display_type=1`, no `layers`).
+- Playwright: "REQ-46-3: /trips/3f2b... shows Không tìm thấy chuyến đi." (no form in it).
+
+### Notes for the implementer (contracts the tests pin)
+
+- **Web service**: `PlaceService.autocomplete({ q, lat, lng, type: 'city' }, signal?)`, the first argument being `PlaceAutocompleteQuery` of `@travel/shared`: no new method and no new parameter. `useDestinationSearch` adds `type: 'city'`; the search of `/map` sends no `type`.
+- **Fake adapter**: a city search matches `cities` by name only (trimmed, lower case), in the order given: "lâm đồng" finds `fake-tinh-lam-dong`, not the city whose address holds it. Built without cities it answers `[]`.
+- **VietMap adapter**: returns every kept item in order (10 items with 6 provinces give 6); the service cuts to 5. A city call keeps the 5000 ms timeout and the `MapProviderError` rules of REQ-11-4. Prefixes are compared as written in the spec ("Thành phố", "Thị xã"); `type` 0 is kept whatever its prefix; a first boundary without `type`, with another `type`, or a `boundaries` that is not a list is dropped. An item still needs `ref_id` and `name`.
+- **Destination list**: one `listbox`; the option is named by the city (`getByRole('option', { name: 'Thành phố Đà Lạt', exact: true })`) and described by its address (`aria-describedby`, as `PlaceSuggestionOptions` does today). After a pick there is no `option` left on the page and the box holds the city name. On 1280 by 900 the option's top edge is at or under the bottom edge of the box. Typing without picking, then filling "Số ngày" and pressing the submit button must still work: the open list may not cover the button.
+- **Date field**: `getByRole('button', { name: <label>, exact: true })` with the text "Chọn ngày" or `dd/MM/yyyy` (so the visible text is not part of its name: keep `aria-label`). The calendar is `getByRole('dialog', { name: <label>, exact: true })` and is gone from the page after a pick or Escape.
+- **Calendar**: comboboxes "Chọn năm" (options exactly "2000" to "2100", on the home page and in the edit form, so `min="2000-01-01"` and `max="2100-12-31"` are passed; without them react-day-picker offers the last 100 years only) and "Chọn tháng" (values `0` to `11`); day buttons matched by `/ngày 15 tháng 01 năm 2027/`; buttons "Tháng trước" and "Tháng sau", disabled on January 2000 and December 2100.
+- **Return date**: with a start date of 15/01/2027 the days 1 and 14 January 2027 are disabled, 15 and 16 are enabled, and the tests still select the year 2027 and the month `0` in its dropdowns.
+- **Clear**: "Xoá ngày đi" and "Xoá ngày về" exist only while their field has a date; clearing one leaves the other.
+- **Edit form**: only the picked date is sent, `PATCH { "startDate": "2027-01-15" }`; opened again, the form shows "15/01/2027" and "Xoá ngày đi".
+- The e2e "Ngày đi không hợp lệ." of the edit form (typed 01/01/0001) is replaced by "the calendar of the edit form offers the years 2000 to 2100 only" (design, risk table). The i18n key `startDateInvalid` has no e2e any more; the api check of REQ-46-2 keeps its tests.
 
 ## 4. Green (implementer subagent, source files only)
 

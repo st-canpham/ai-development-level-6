@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeMapProvider } from './fake-map.provider';
-import { FAKE_PLACES } from './fake-places';
+import { FAKE_CITIES, FAKE_PLACES } from './fake-places';
 
 const DRAGON_BRIDGE = { lat: 16.0611, lng: 108.2272 };
 const MY_KHE_BEACH = { lat: 16.0544, lng: 108.2478 };
@@ -150,6 +150,167 @@ describe('REQ-11-3 FakeMapProvider.getPlace with the seed places', () => {
   it('REQ-11-3: fake-unknown-place and auto:RAkPcicm-Z3d_NQ are not known', async () => {
     await expect(seeded.getPlace('fake-unknown-place')).resolves.toBeNull();
     await expect(seeded.getPlace('auto:RAkPcicm-Z3d_NQ')).resolves.toBeNull();
+  });
+});
+
+// OpenSpec change trips-city-destination (PBI-46): the fake provider as the
+// api builds it, `new FakeMapProvider(FAKE_PLACES, FAKE_CITIES)`.
+describe('REQ-46-8 the fixed cities of the fake map provider', () => {
+  it('REQ-46-8: the 4 cities of the design, in this order', () => {
+    expect(FAKE_CITIES).toEqual([
+      {
+        placeId: 'fake-thanh-pho-da-lat',
+        name: 'Thành phố Đà Lạt',
+        address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+        location: { lat: 11.9521, lng: 108.4458 },
+      },
+      {
+        placeId: 'fake-thanh-pho-da-nang',
+        name: 'Thành phố Đà Nẵng',
+        address: 'Thành phố Đà Nẵng',
+        location: { lat: 16.0771, lng: 108.2232 },
+      },
+      {
+        placeId: 'fake-thanh-pho-hoi-an',
+        name: 'Thành phố Hội An',
+        address: 'Thành phố Hội An, Tỉnh Quảng Nam',
+        location: { lat: 15.8795, lng: 108.3326 },
+      },
+      {
+        placeId: 'fake-tinh-lam-dong',
+        name: 'Tỉnh Lâm Đồng',
+        address: 'Tỉnh Lâm Đồng',
+        location: { lat: 11.936, lng: 108.4431 },
+      },
+    ]);
+  });
+
+  it('REQ-46-8: no place id is both a place and a city', () => {
+    const cityIds = new Set(placeIds(FAKE_CITIES));
+
+    expect(placeIds(FAKE_PLACES).filter((id) => cityIds.has(id))).toEqual([]);
+  });
+});
+
+describe('REQ-46-8 FakeMapProvider.autocompletePlaces with type "city"', () => {
+  const seeded = new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
+  const citySearch = (query: string) =>
+    seeded.autocompletePlaces({ query, near: DA_NANG_CENTRE, type: 'city' });
+
+  it('REQ-46-8: "đà lạt" finds only Thành phố Đà Lạt, without a café or a market', async () => {
+    expect(asSuggestions(await citySearch('đà lạt'))).toEqual([
+      {
+        placeId: 'fake-thanh-pho-da-lat',
+        name: 'Thành phố Đà Lạt',
+        address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+      },
+    ]);
+  });
+
+  it('REQ-46-8: "đà nẵng" finds only Thành phố Đà Nẵng, none of the 7 places named after it', async () => {
+    expect(asSuggestions(await citySearch('đà nẵng'))).toEqual([
+      {
+        placeId: 'fake-thanh-pho-da-nang',
+        name: 'Thành phố Đà Nẵng',
+        address: 'Thành phố Đà Nẵng',
+      },
+    ]);
+  });
+
+  it('REQ-46-8: "cầu rồng" (a bridge, not a city) finds nothing', async () => {
+    await expect(citySearch('cầu rồng')).resolves.toEqual([]);
+  });
+
+  it('REQ-46-8: "  THÀNH PHỐ  " finds the 3 cities in the order they were given (spaces and letter case ignored)', async () => {
+    expect(placeIds(await citySearch('  THÀNH PHỐ  '))).toEqual([
+      'fake-thanh-pho-da-lat',
+      'fake-thanh-pho-da-nang',
+      'fake-thanh-pho-hoi-an',
+    ]);
+  });
+
+  it('REQ-46-8: "lâm đồng" finds the province by its name, not the city by its address', async () => {
+    expect(placeIds(await citySearch('lâm đồng'))).toEqual([
+      'fake-tinh-lam-dong',
+    ]);
+  });
+
+  it('REQ-46-8: a provider built without cities finds nothing in a city search', async () => {
+    await expect(
+      new FakeMapProvider(FAKE_PLACES).autocompletePlaces({
+        query: 'đà nẵng',
+        near: DA_NANG_CENTRE,
+        type: 'city',
+      }),
+    ).resolves.toEqual([]);
+  });
+});
+
+describe('REQ-46-8 FakeMapProvider with cities, search without a type', () => {
+  const seeded = new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
+
+  it('REQ-46-8: "đà lạt" finds the café and the market, and not Thành phố Đà Lạt', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: 'đà lạt',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(found.map((place) => place.name)).toEqual([
+      'Cà phê Đà Lạt Mộng Mơ',
+      'Chợ Đà Lạt',
+    ]);
+  });
+
+  it('REQ-46-8: "Đà Nẵng" still finds the same 7 places in seed order, without Thành phố Đà Nẵng', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: 'Đà Nẵng',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(placeIds(found)).toEqual([
+      'fake-bao-tang-da-nang',
+      'fake-bao-tang-dieu-khac-cham-da-nang',
+      'fake-bao-tang-my-thuat-da-nang',
+      'fake-ga-da-nang',
+      'fake-san-bay-quoc-te-da-nang',
+      'fake-nha-tho-chinh-toa-da-nang',
+      'fake-trung-tam-hanh-chinh-da-nang',
+    ]);
+  });
+
+  it('REQ-46-8: "thành phố" and "tỉnh lâm đồng" find nothing', async () => {
+    await expect(
+      seeded.autocompletePlaces({ query: 'thành phố', near: DA_NANG_CENTRE }),
+    ).resolves.toEqual([]);
+    await expect(
+      seeded.autocompletePlaces({
+        query: 'tỉnh lâm đồng',
+        near: DA_NANG_CENTRE,
+      }),
+    ).resolves.toEqual([]);
+  });
+});
+
+describe('REQ-46-8 FakeMapProvider.getPlace with cities', () => {
+  const seeded = new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
+
+  it('REQ-46-8: fake-thanh-pho-da-lat is Thành phố Đà Lạt at 11.9521, 108.4458', async () => {
+    await expect(seeded.getPlace('fake-thanh-pho-da-lat')).resolves.toEqual({
+      placeId: 'fake-thanh-pho-da-lat',
+      name: 'Thành phố Đà Lạt',
+      address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+      location: { lat: 11.9521, lng: 108.4458 },
+    });
+  });
+
+  it('REQ-46-8: fake-cau-rong is still Cầu Rồng, and fake-unknown-place is not known', async () => {
+    await expect(seeded.getPlace('fake-cau-rong')).resolves.toEqual({
+      placeId: 'fake-cau-rong',
+      name: 'Cầu Rồng',
+      address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+      location: { lat: 16.0611, lng: 108.2272 },
+    });
+    await expect(seeded.getPlace('fake-unknown-place')).resolves.toBeNull();
   });
 });
 

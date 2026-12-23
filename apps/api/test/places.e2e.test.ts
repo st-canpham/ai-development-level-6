@@ -32,7 +32,7 @@ import {
 } from '../src/providers/google-identity/fake-google-id-token-verifier';
 import { GOOGLE_ID_TOKEN_VERIFIER } from '../src/providers/google-identity/google-id-token-verifier.interface';
 import { FakeMapProvider } from '../src/providers/map/fake-map.provider';
-import { FAKE_PLACES } from '../src/providers/map/fake-places';
+import { FAKE_CITIES, FAKE_PLACES } from '../src/providers/map/fake-places';
 import {
   MAP_PROVIDER,
   MapProviderError,
@@ -255,7 +255,9 @@ describe('places API (e2e)', () => {
 
   beforeEach(async () => {
     clock = { now: new Date('2026-01-01T00:00:00Z') };
-    fake = new FakeMapProvider(FAKE_PLACES);
+    // As the api builds it (createMapProvider): places, and the fixed cities
+    // of a city search (REQ-46-8).
+    fake = new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
     autocompleteCalls = vi.spyOn(fake, 'autocompletePlaces');
     getPlaceCalls = vi.spyOn(fake, 'getPlace');
     app = await createApp();
@@ -860,5 +862,380 @@ describe('places API (e2e)', () => {
         expect(fetchFn).toHaveBeenCalledTimes(1);
       },
     );
+  });
+
+  // OpenSpec change trips-city-destination (PBI-46).
+  describe('REQ-46-8 city suggestions', () => {
+    const DA_LAT_CITY_SEARCH = { q: 'đà lạt', ...DA_NANG, type: 'city' };
+
+    it('REQ-46-8: q=đà lạt with type=city answers 200 with exactly Thành phố Đà Lạt, and the provider is asked once with type "city"', async () => {
+      const response = await autocomplete(DA_LAT_CITY_SEARCH);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [
+          {
+            placeId: 'fake-thanh-pho-da-lat',
+            name: 'Thành phố Đà Lạt',
+            address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+          },
+        ],
+      });
+      expect(
+        PlaceAutocompleteResponseSchema.safeParse(response.body).success,
+      ).toBe(true);
+      expect(autocompleteCalls.mock.calls).toEqual([
+        [{ query: 'đà lạt', near: DA_NANG_CENTRE, type: 'city' }],
+      ]);
+      expect(providerCalls()).toEqual({ autocompletePlaces: 1, getPlace: 0 });
+    });
+
+    it('REQ-46-8: q=đà nẵng with type=city answers 1 place, Thành phố Đà Nẵng, and none of the museums, the station or the airport', async () => {
+      const response = await autocomplete({
+        q: 'đà nẵng',
+        ...DA_NANG,
+        type: 'city',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [
+          {
+            placeId: 'fake-thanh-pho-da-nang',
+            name: 'Thành phố Đà Nẵng',
+            address: 'Thành phố Đà Nẵng',
+          },
+        ],
+      });
+    });
+
+    it('REQ-46-8: q=cầu rồng with type=city answers 200 with `suggestions` []', async () => {
+      const response = await autocomplete({
+        q: 'cầu rồng',
+        ...DA_NANG,
+        type: 'city',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ suggestions: [] });
+    });
+
+    it('REQ-46-8: q=đà lạt without type answers "Cà phê Đà Lạt Mộng Mơ" and "Chợ Đà Lạt", not "Thành phố Đà Lạt", and the provider input has no type', async () => {
+      const response = await autocomplete({ q: 'đà lạt', ...DA_NANG });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [
+          {
+            placeId: 'fake-cafe-da-lat-mong-mo',
+            name: 'Cà phê Đà Lạt Mộng Mơ',
+            address: 'Phường Xuân Hương - Đà Lạt, Tỉnh Lâm Đồng',
+          },
+          {
+            placeId: 'fake-cho-da-lat',
+            name: 'Chợ Đà Lạt',
+            address: 'Phường Xuân Hương - Đà Lạt, Tỉnh Lâm Đồng',
+          },
+        ],
+      });
+      expect(autocompleteCalls.mock.calls).toEqual([
+        [{ query: 'đà lạt', near: DA_NANG_CENTRE }],
+      ]);
+    });
+
+    it('REQ-46-8: q=Đà Nẵng without type still answers the same first 5 places, without Thành phố Đà Nẵng', async () => {
+      const response = await autocomplete({ q: 'Đà Nẵng', ...DA_NANG });
+
+      expect(response.status).toBe(200);
+      expect(
+        PlaceAutocompleteResponseSchema.parse(response.body).suggestions.map(
+          (suggestion) => suggestion.placeId,
+        ),
+      ).toEqual([
+        'fake-bao-tang-da-nang',
+        'fake-bao-tang-dieu-khac-cham-da-nang',
+        'fake-bao-tang-my-thuat-da-nang',
+        'fake-ga-da-nang',
+        'fake-san-bay-quoc-te-da-nang',
+      ]);
+    });
+
+    it.each([
+      ['type=street', 'street'],
+      ['the empty value type=', ''],
+      ['type=City (another letter case)', 'City'],
+      ['type=cities', 'cities'],
+    ])(
+      'REQ-46-8: %s answers 400 and the map provider receives 0 calls',
+      async (_label, type) => {
+        const response = await autocomplete({ q: 'đà lạt', ...DA_NANG, type });
+
+        expect(response.status).toBe(400);
+        expect(response.body.statusCode).toBe(400);
+        expect(providerCalls()).toEqual({ autocompletePlaces: 0, getPlace: 0 });
+      },
+    );
+
+    it('REQ-46-8: type given twice (type=city&type=city) answers 400 and the map provider receives 0 calls', async () => {
+      const token = await guestToken();
+
+      const response = await http()
+        .get(
+          '/places/autocomplete?q=%C4%91%C3%A0+l%E1%BA%A1t&lat=16.0471&lng=108.2208&type=city&type=city',
+        )
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(400);
+      expect(providerCalls()).toEqual({ autocompletePlaces: 0, getPlace: 0 });
+    });
+
+    it('REQ-46-8: type=city with q "a" (1 character) answers 400 and the map provider receives 0 calls (REQ-11-2)', async () => {
+      const response = await autocomplete({ q: 'a', ...DA_NANG, type: 'city' });
+
+      expect(response.status).toBe(400);
+      expect(providerCalls()).toEqual({ autocompletePlaces: 0, getPlace: 0 });
+    });
+
+    it('REQ-46-8: GET /places/fake-thanh-pho-da-lat answers 200 with Thành phố Đà Lạt at 11.9521, 108.4458', async () => {
+      const response = await place('fake-thanh-pho-da-lat');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        placeId: 'fake-thanh-pho-da-lat',
+        name: 'Thành phố Đà Lạt',
+        address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+        location: { lat: 11.9521, lng: 108.4458 },
+      });
+      expect(PlaceResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(getPlaceCalls.mock.calls).toEqual([['fake-thanh-pho-da-lat']]);
+    });
+
+    it('REQ-46-8: a city search without an Authorization header answers 401 AUTH_REQUIRED and the map provider receives 0 calls, while a guest and a Google user both get the city (REQ-11-5)', async () => {
+      const guest = await guestToken();
+      const user = await userToken(AN);
+
+      const without = await http()
+        .get('/places/autocomplete')
+        .query(DA_LAT_CITY_SEARCH);
+      const callsWithoutToken = providerCalls();
+      const asGuest = await autocomplete(DA_LAT_CITY_SEARCH, guest);
+      const asUser = await autocomplete(DA_LAT_CITY_SEARCH, user);
+
+      expect(without.status).toBe(401);
+      expect(without.body).toEqual({
+        statusCode: 401,
+        code: 'AUTH_REQUIRED',
+        message: expect.any(String),
+      });
+      expect(callsWithoutToken).toEqual({ autocompletePlaces: 0, getPlace: 0 });
+      expect([asGuest.status, asUser.status]).toEqual([200, 200]);
+      expect(asGuest.body.suggestions).toEqual([
+        {
+          placeId: 'fake-thanh-pho-da-lat',
+          name: 'Thành phố Đà Lạt',
+          address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+        },
+      ]);
+      expect(asUser.body).toEqual(asGuest.body);
+    });
+
+    it('REQ-46-8: a provider that fails a city search answers 502 MAP_PROVIDER_UNAVAILABLE (REQ-11-4)', async () => {
+      const failing = new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
+      vi.spyOn(failing, 'autocompletePlaces').mockRejectedValue(
+        new MapProviderError(),
+      );
+      await restartWith({ map: failing });
+
+      const response = await autocomplete(DA_LAT_CITY_SEARCH);
+
+      expect(response.status).toBe(502);
+      expect(response.body).toEqual(UNAVAILABLE);
+    });
+  });
+
+  describe('REQ-46-9 VietMap city search', () => {
+    const CITY_QUERY = { q: 'đà lạt', ...DA_NANG, type: 'city' };
+    const FULL_NAME = 'full_name';
+
+    const firstBoundary = (type: number, prefix: string, fullName: string) => ({
+      type,
+      id: 1,
+      name: fullName.slice(prefix.length + 1),
+      prefix,
+      [FULL_NAME]: fullName,
+    });
+
+    /** An Autocomplete v4 item named after its first boundary. */
+    const cityItem = (
+      type: number,
+      prefix: string,
+      fullName: string,
+    ): Record<string, unknown> => ({
+      [REF_ID]: `auto:${fullName}`,
+      name: fullName,
+      address: '',
+      display: fullName,
+      boundaries: [firstBoundary(type, prefix, fullName)],
+    });
+
+    const suggestionOf = (name: string) => ({
+      placeId: `auto:${name}`,
+      name,
+      address: '',
+    });
+
+    it('REQ-46-9: autocomplete?q=đà lạt&lat=16.0471&lng=108.2208&type=city sends one GET with apikey, text, focus, display_type=2 and layers=CITY,DIST, and no other parameter', async () => {
+      const fetchFn = stubbedFetch(() => jsonAnswer([]));
+      await restartWithVietmap(fetchFn);
+
+      const response = await autocomplete(CITY_QUERY);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ suggestions: [] });
+      expect(describeFetchCalls(fetchFn)).toEqual([
+        {
+          method: 'GET',
+          url: 'https://maps.vietmap.vn/api/autocomplete/v4',
+          parameters: [
+            ['apikey', 'test-services-key'],
+            ['display_type', '2'],
+            ['focus', '16.0471,108.2208'],
+            ['layers', 'CITY,DIST'],
+            ['text', 'đà lạt'],
+          ],
+        },
+      ]);
+    });
+
+    it('REQ-46-9: of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng" the answer holds 3 places: the city, the town and the province', async () => {
+      await restartWithVietmap(
+        stubbedFetch(() =>
+          jsonAnswer([
+            cityItem(1, 'Thành phố', 'Thành phố Đà Lạt'),
+            cityItem(1, 'Quận', 'Quận Ba Đình'),
+            cityItem(1, 'Huyện', 'Huyện Côn Đảo'),
+            cityItem(1, 'Thị xã', 'Thị xã Sa Pa'),
+            cityItem(0, 'Tỉnh', 'Tỉnh Lâm Đồng'),
+          ]),
+        ),
+      );
+
+      const response = await autocomplete(CITY_QUERY);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [
+          suggestionOf('Thành phố Đà Lạt'),
+          suggestionOf('Thị xã Sa Pa'),
+          suggestionOf('Tỉnh Lâm Đồng'),
+        ],
+      });
+    });
+
+    it('REQ-46-9: an item without boundaries, one with boundaries [] and one whose first boundary has type 2 answer 200 with `suggestions` []', async () => {
+      const fetchFn = stubbedFetch(() =>
+        jsonAnswer([
+          { [REF_ID]: 'auto:none', name: 'Đà Lạt', address: '' },
+          {
+            [REF_ID]: 'auto:empty',
+            name: 'Đà Lạt',
+            address: '',
+            boundaries: [],
+          },
+          cityItem(2, 'Phường', 'Phường 1'),
+        ]),
+      );
+      await restartWithVietmap(fetchFn);
+
+      const response = await autocomplete(CITY_QUERY);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ suggestions: [] });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('REQ-46-9: of 10 items, the items 1 to 4 "Quận" and the items 5 to 10 provinces, the answer holds 5 places: the items 5 to 9', async () => {
+      await restartWithVietmap(
+        stubbedFetch(() =>
+          jsonAnswer(
+            Array.from({ length: 10 }, (_unused, index) =>
+              index < 4
+                ? cityItem(1, 'Quận', `Quận ${index + 1}`)
+                : cityItem(0, 'Tỉnh', `Tỉnh ${index + 1}`),
+            ),
+          ),
+        ),
+      );
+
+      const response = await autocomplete(CITY_QUERY);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [5, 6, 7, 8, 9].map((number) =>
+          suggestionOf(`Tỉnh ${number}`),
+        ),
+      });
+    });
+
+    it('REQ-46-9: of 4 "Quận" items and 5 provinces (the 5 kept items exactly) the answer holds the 5 provinces, and of 4 provinces it holds 4', async () => {
+      const provinces = (count: number) =>
+        Array.from({ length: count }, (_unused, index) =>
+          cityItem(0, 'Tỉnh', `Tỉnh ${index + 1}`),
+        );
+      const districts = [1, 2, 3, 4].map((number) =>
+        cityItem(1, 'Quận', `Quận ${number}`),
+      );
+      await restartWithVietmap(
+        stubbedFetch(() => jsonAnswer([...districts, ...provinces(5)])),
+      );
+      const five = await autocomplete(CITY_QUERY);
+      await restartWithVietmap(
+        stubbedFetch(() => jsonAnswer([...districts, ...provinces(4)])),
+      );
+      const four = await autocomplete(CITY_QUERY);
+
+      expect([five.status, four.status]).toEqual([200, 200]);
+      expect(five.body).toEqual({
+        suggestions: [1, 2, 3, 4, 5].map((number) =>
+          suggestionOf(`Tỉnh ${number}`),
+        ),
+      });
+      expect(four.body).toEqual({
+        suggestions: [1, 2, 3, 4].map((number) =>
+          suggestionOf(`Tỉnh ${number}`),
+        ),
+      });
+    });
+
+    it('REQ-46-9: with MAP_PROVIDER=vietmap, type=street answers 400 and 0 requests go to maps.vietmap.vn (REQ-46-8)', async () => {
+      const fetchFn = stubbedFetch(() => jsonAnswer([]));
+      await restartWithVietmap(fetchFn);
+
+      const response = await autocomplete({ ...CITY_QUERY, type: 'street' });
+
+      expect(response.status).toBe(400);
+      expect(hostsOf(fetchFn)).toEqual([]);
+    });
+
+    it('REQ-11-7: the same search without type still sends display_type=1 and no layers parameter', async () => {
+      const fetchFn = stubbedFetch(() => jsonAnswer([]));
+      await restartWithVietmap(fetchFn);
+
+      const response = await autocomplete({ q: 'đà lạt', ...DA_NANG });
+
+      expect(response.status).toBe(200);
+      expect(describeFetchCalls(fetchFn)).toEqual([
+        {
+          method: 'GET',
+          url: 'https://maps.vietmap.vn/api/autocomplete/v4',
+          parameters: [
+            ['apikey', 'test-services-key'],
+            ['display_type', '1'],
+            ['focus', '16.0471,108.2208'],
+            ['text', 'đà lạt'],
+          ],
+        },
+      ]);
+    });
   });
 });
