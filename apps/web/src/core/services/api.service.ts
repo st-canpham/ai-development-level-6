@@ -123,6 +123,15 @@ export class ApiService {
     return response.data;
   }
 
+  async patch<T>(uri: (string | object)[], data = {}, moreConfigs = {}) {
+    const response = await this.axiosInstance.patch<T>(
+      this.createURL(uri),
+      data,
+      moreConfigs,
+    );
+    return response.data;
+  }
+
   async delete<T>(uri: (string | object)[], moreConfigs = {}) {
     const response = await this.axiosInstance.delete<T>(
       this.createURL(uri),

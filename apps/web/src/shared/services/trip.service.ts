@@ -1,9 +1,15 @@
-import type {
-  CreateTripRequest,
-  Trip,
-  UpdateTripRequest,
+import { isAxiosError } from 'axios';
+import {
+  AuthErrorResponseSchema,
+  type CreateTripRequest,
+  type Trip,
+  type TripListResponse,
+  type UpdateTripRequest,
 } from '@travel/shared';
+import { ENDPOINT } from '@config/endpoint';
 import { ApiService } from '@core/services/api.service';
+
+const NOT_FOUND_STATUS = 404;
 
 /**
  * Trip calls of the web client (OpenSpec change add-trips). Ownership, the
@@ -12,19 +18,27 @@ import { ApiService } from '@core/services/api.service';
 export class TripService {
   api = new ApiService();
 
+  /** The path of one trip, the id encoded as one path part. */
+  private tripPath(tripId: string): (string | object)[] {
+    return [ENDPOINT.trips.details, { tripId: encodeURIComponent(tripId) }];
+  }
+
   /** `POST /trips` (ENDPOINT.trips.index); resolves to the created trip. */
   createTrip(body: CreateTripRequest): Promise<Trip> {
-    void body;
-    throw new Error('not implemented');
+    return this.api.post<Trip>([ENDPOINT.trips.index], body);
   }
 
   /**
    * `GET /trips` (ENDPOINT.trips.index); resolves to the `trips` of the
    * answer, the newest first. `signal` cancels the request.
    */
-  listTrips(signal?: AbortSignal): Promise<Trip[]> {
-    void signal;
-    throw new Error('not implemented');
+  async listTrips(signal?: AbortSignal): Promise<Trip[]> {
+    const answer = await this.api.get<TripListResponse>(
+      [ENDPOINT.trips.index],
+      {},
+      { signal },
+    );
+    return answer.trips;
   }
 
   /**
@@ -33,22 +47,17 @@ export class TripService {
    * `signal` cancels the request.
    */
   getTrip(tripId: string, signal?: AbortSignal): Promise<Trip> {
-    void tripId;
-    void signal;
-    throw new Error('not implemented');
+    return this.api.get<Trip>(this.tripPath(tripId), {}, { signal });
   }
 
   /** `PATCH /trips/:tripId` with the changed fields; resolves to the trip. */
   updateTrip(tripId: string, body: UpdateTripRequest): Promise<Trip> {
-    void tripId;
-    void body;
-    throw new Error('not implemented');
+    return this.api.patch<Trip>(this.tripPath(tripId), body);
   }
 
   /** `DELETE /trips/:tripId`; resolves when the api answers `204`. */
-  deleteTrip(tripId: string): Promise<void> {
-    void tripId;
-    throw new Error('not implemented');
+  async deleteTrip(tripId: string): Promise<void> {
+    await this.api.delete(this.tripPath(tripId));
   }
 
   /**
@@ -56,7 +65,10 @@ export class TripService {
    * belongs to someone else (code `RESOURCE_NOT_FOUND`).
    */
   isTripNotFound(error: unknown): boolean {
-    void error;
-    throw new Error('not implemented');
+    if (!isAxiosError(error) || error.response?.status !== NOT_FOUND_STATUS) {
+      return false;
+    }
+    const body = AuthErrorResponseSchema.safeParse(error.response.data);
+    return body.success && body.data.code === 'RESOURCE_NOT_FOUND';
   }
 }

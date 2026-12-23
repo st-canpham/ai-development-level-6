@@ -1,3 +1,5 @@
+import { TRIP_DAY_COUNT_MAX, TRIP_DAY_COUNT_MIN } from '@travel/shared';
+
 /** Why the dates of the create form cannot become a trip (i18n key of the message). */
 export type TripDatesError =
   'dayCountRange' | 'datesIncomplete' | 'endBeforeStart' | 'tooLong';
@@ -16,6 +18,18 @@ export type TripDatesResult =
   | { ok: true; startDate: string | null; dayCount: number }
   | { ok: false; error: TripDatesError };
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const WHOLE_NUMBER = /^\d+$/;
+
+/**
+ * The UTC instant of midnight of a `YYYY-MM-DD` date plus `addedDays`. UTC has
+ * no clock change, so days are counted on the calendar in every time zone.
+ */
+const toUtcTime = (date: string, addedDays = 0): number => {
+  const [year, month, day] = date.split('-').map(Number);
+  return Date.UTC(year, month - 1, day + addedDays);
+};
+
 /**
  * Turns the form's dates into the `startDate` and `dayCount` of `POST /trips`.
  * Both dates set: `startDate` and the days from one to the other, both
@@ -26,9 +40,30 @@ export type TripDatesResult =
  * TRIP_DAY_COUNT_MAX.
  */
 export const toTripDates = (input: TripDatesInput): TripDatesResult => {
-  void input;
-  throw new Error('not implemented');
+  const { startDate, endDate } = input;
+  if (startDate === '' && endDate === '') {
+    const dayCount = WHOLE_NUMBER.test(input.dayCount)
+      ? Number(input.dayCount)
+      : Number.NaN;
+    return dayCount >= TRIP_DAY_COUNT_MIN && dayCount <= TRIP_DAY_COUNT_MAX
+      ? { ok: true, startDate: null, dayCount }
+      : { ok: false, error: 'dayCountRange' };
+  }
+  if (startDate === '' || endDate === '') {
+    return { ok: false, error: 'datesIncomplete' };
+  }
+  const dayCount =
+    Math.round((toUtcTime(endDate) - toUtcTime(startDate)) / MS_PER_DAY) + 1;
+  if (dayCount < 1) {
+    return { ok: false, error: 'endBeforeStart' };
+  }
+  if (dayCount > TRIP_DAY_COUNT_MAX) {
+    return { ok: false, error: 'tooLong' };
+  }
+  return { ok: true, startDate, dayCount };
 };
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
 
 /**
  * The calendar date of day `dayNumber` (1 is `startDate`, a `YYYY-MM-DD`
@@ -39,7 +74,10 @@ export const formatTripDayDate = (
   startDate: string,
   dayNumber: number,
 ): string => {
-  void startDate;
-  void dayNumber;
-  throw new Error('not implemented');
+  const date = new Date(toUtcTime(startDate, dayNumber - 1));
+  return [
+    twoDigits(date.getUTCDate()),
+    twoDigits(date.getUTCMonth() + 1),
+    String(date.getUTCFullYear()),
+  ].join('/');
 };
