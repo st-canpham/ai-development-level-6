@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Values of `MAP_PROVIDER`. */
+export const MAP_PROVIDERS = ['fake', 'vietmap'] as const;
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z
@@ -11,7 +14,13 @@ export const EnvSchema = z
       .string()
       .url()
       .default('postgres://travel:travel@localhost:5432/travel'),
-    /** VietMap services key: server side only, unused until issue #11. */
+    /**
+     * Map provider behind the MAP_PROVIDER port: `fake` (seed places, no
+     * network) or `vietmap` (needs VIETMAP_API_KEY). Default `fake`, which
+     * production refuses.
+     */
+    MAP_PROVIDER: z.enum(MAP_PROVIDERS).default('fake'),
+    /** VietMap services key: server side only, read when MAP_PROVIDER=vietmap. */
     VIETMAP_API_KEY: z.string().optional(),
     /**
      * HS256 key for access tokens. Required in production; elsewhere a random
@@ -47,7 +56,24 @@ export const EnvSchema = z
           'GOOGLE_OAUTH_CLIENT_ID is required unless AUTH_FAKE_GOOGLE_VERIFIER=true',
       });
     }
+    if (
+      env.MAP_PROVIDER === 'vietmap' &&
+      (env.VIETMAP_API_KEY === undefined || env.VIETMAP_API_KEY.trim() === '')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VIETMAP_API_KEY'],
+        message: 'VIETMAP_API_KEY is required when MAP_PROVIDER=vietmap',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
+    if (env.MAP_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAP_PROVIDER'],
+        message: 'MAP_PROVIDER=fake is not allowed in production',
+      });
+    }
     if (env.AUTH_FAKE_GOOGLE_VERIFIER) {
       ctx.addIssue({
         code: 'custom',

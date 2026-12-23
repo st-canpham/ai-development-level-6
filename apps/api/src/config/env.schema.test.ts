@@ -10,6 +10,18 @@ const FAKE_NOT_IN_PRODUCTION =
 const SECRET_REQUIRED = 'AUTH_JWT_SECRET is required in production';
 /** A local run with the explicit opt-in to the fake Google verifier. */
 const LOCAL = { AUTH_FAKE_GOOGLE_VERIFIER: 'true' };
+/** The real map provider with its services key (REQ-11-6). */
+const VIETMAP = {
+  MAP_PROVIDER: 'vietmap',
+  VIETMAP_API_KEY: 'test-services-key',
+};
+/** A production run that starts: both auth values and the VietMap provider. */
+const PRODUCTION = {
+  NODE_ENV: 'production',
+  AUTH_JWT_SECRET: SECRET_32,
+  GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
+  ...VIETMAP,
+};
 
 const errorMessageOf = (config: Record<string, unknown>): string => {
   try {
@@ -27,6 +39,7 @@ describe('validateEnv', () => {
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:3000',
       DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      MAP_PROVIDER: 'fake',
       AUTH_FAKE_GOOGLE_VERIFIER: true,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
@@ -39,6 +52,7 @@ describe('validateEnv', () => {
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:3000',
       DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      MAP_PROVIDER: 'fake',
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
       AUTH_FAKE_GOOGLE_VERIFIER: false,
       ACCESS_TOKEN_TTL_SECONDS: 900,
@@ -64,6 +78,7 @@ describe('validateEnv', () => {
       PORT: 3011,
       CORS_ORIGIN: 'http://localhost:3010',
       DATABASE_URL: 'postgres://u:p@db:5432/travel_wt1',
+      MAP_PROVIDER: 'fake',
       VIETMAP_API_KEY: 'k',
       AUTH_JWT_SECRET: SECRET_32,
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
@@ -73,11 +88,12 @@ describe('validateEnv', () => {
     });
   });
 
-  it('accepts production with both auth values and the smallest valid port', () => {
+  it('accepts production with both auth values, the VietMap provider and the smallest valid port', () => {
     expect(
       validateEnv({
         NODE_ENV: 'production',
         PORT: '1',
+        ...VIETMAP,
         AUTH_JWT_SECRET: SECRET_32,
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
       }),
@@ -86,6 +102,8 @@ describe('validateEnv', () => {
       PORT: 1,
       CORS_ORIGIN: 'http://localhost:3000',
       DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      MAP_PROVIDER: 'vietmap',
+      VIETMAP_API_KEY: 'test-services-key',
       AUTH_JWT_SECRET: SECRET_32,
       GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
       AUTH_FAKE_GOOGLE_VERIFIER: false,
@@ -98,6 +116,7 @@ describe('validateEnv', () => {
     expect(
       validateEnv({
         NODE_ENV: 'production',
+        ...VIETMAP,
         AUTH_JWT_SECRET: SECRET_32,
         GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
         AUTH_FAKE_GOOGLE_VERIFIER: 'false',
@@ -320,6 +339,7 @@ describe('validateEnv', () => {
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:3000',
       DATABASE_URL: 'postgres://travel:travel@localhost:5432/travel',
+      MAP_PROVIDER: 'fake',
       AUTH_FAKE_GOOGLE_VERIFIER: true,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
@@ -372,5 +392,115 @@ describe('validateEnv', () => {
         }),
       ).toEqual({ ...LOCAL_DEFAULTS, VIETMAP_API_KEY: 'k' });
     });
+  });
+
+  describe('REQ-11-6 map provider selection', () => {
+    it('REQ-11-6: MAP_PROVIDER is `fake` when unset, also with VIETMAP_API_KEY set', () => {
+      expect(validateEnv(LOCAL).MAP_PROVIDER).toBe('fake');
+      expect(
+        validateEnv({ ...LOCAL, VIETMAP_API_KEY: 'test-services-key' }),
+      ).toMatchObject({
+        MAP_PROVIDER: 'fake',
+        VIETMAP_API_KEY: 'test-services-key',
+      });
+    });
+
+    it.each(['development', 'test'])(
+      'REQ-11-6: accepts MAP_PROVIDER=fake in %s',
+      (nodeEnv) => {
+        expect(
+          validateEnv({ ...LOCAL, NODE_ENV: nodeEnv, MAP_PROVIDER: 'fake' }),
+        ).toMatchObject({ NODE_ENV: nodeEnv, MAP_PROVIDER: 'fake' });
+      },
+    );
+
+    it.each(['development', 'test'])(
+      'REQ-11-6: accepts MAP_PROVIDER=vietmap with VIETMAP_API_KEY in %s',
+      (nodeEnv) => {
+        expect(
+          validateEnv({ ...LOCAL, NODE_ENV: nodeEnv, ...VIETMAP }),
+        ).toMatchObject({
+          NODE_ENV: nodeEnv,
+          MAP_PROVIDER: 'vietmap',
+          VIETMAP_API_KEY: 'test-services-key',
+        });
+      },
+    );
+
+    it('REQ-11-6: accepts production with MAP_PROVIDER=vietmap and VIETMAP_API_KEY', () => {
+      expect(errorMessageOf(PRODUCTION)).toBe('no error');
+      expect(validateEnv(PRODUCTION)).toMatchObject({
+        NODE_ENV: 'production',
+        MAP_PROVIDER: 'vietmap',
+        VIETMAP_API_KEY: 'test-services-key',
+      });
+    });
+
+    it.each([
+      ['unset', {}],
+      ['""', { VIETMAP_API_KEY: '' }],
+      ['"   " (3 spaces)', { VIETMAP_API_KEY: '   ' }],
+      ['" " (1 space)', { VIETMAP_API_KEY: ' ' }],
+    ])(
+      'REQ-11-6: refuses MAP_PROVIDER=vietmap with VIETMAP_API_KEY %s and names VIETMAP_API_KEY',
+      (_label, key) => {
+        const message = errorMessageOf({
+          ...LOCAL,
+          MAP_PROVIDER: 'vietmap',
+          ...key,
+        });
+
+        expect(message).toMatch(/^Invalid environment variables: /);
+        expect(message).toContain('VIETMAP_API_KEY');
+      },
+    );
+
+    it('REQ-11-6: refuses MAP_PROVIDER=vietmap without VIETMAP_API_KEY in production too', () => {
+      const message = errorMessageOf({
+        ...PRODUCTION,
+        VIETMAP_API_KEY: undefined,
+      });
+
+      expect(message).toMatch(/^Invalid environment variables: /);
+      expect(message).toContain('VIETMAP_API_KEY');
+    });
+
+    it.each([
+      ['MAP_PROVIDER unset', { MAP_PROVIDER: undefined }],
+      ['MAP_PROVIDER=fake', { MAP_PROVIDER: 'fake' }],
+    ])(
+      'REQ-11-6: refuses production with %s and names MAP_PROVIDER',
+      (_label, provider) => {
+        const message = errorMessageOf({ ...PRODUCTION, ...provider });
+
+        expect(message).toMatch(/^Invalid environment variables: /);
+        expect(message).toContain('MAP_PROVIDER');
+        // The auth values are given: the map provider is the only problem.
+        expect(message).not.toContain(SECRET_REQUIRED);
+        expect(message).not.toContain(CLIENT_ID_REQUIRED);
+      },
+    );
+
+    it('REQ-11-6: the production error about the fake provider is not reported in development', () => {
+      const message = errorMessageOf({ ...LOCAL, PORT: '0' });
+
+      expect(message).toMatch(/^Invalid environment variables: /);
+      expect(message).not.toContain('MAP_PROVIDER');
+      expect(message).not.toContain('VIETMAP_API_KEY');
+    });
+
+    it.each(['google', 'VIETMAP', 'Fake', 'vietmap ', ''])(
+      'REQ-11-6: refuses MAP_PROVIDER=%j and names MAP_PROVIDER',
+      (value) => {
+        const message = errorMessageOf({
+          ...LOCAL,
+          VIETMAP_API_KEY: 'test-services-key',
+          MAP_PROVIDER: value,
+        });
+
+        expect(message).toMatch(/^Invalid environment variables: /);
+        expect(message).toContain('MAP_PROVIDER');
+      },
+    );
   });
 });

@@ -55,6 +55,8 @@ export default defineConfig({
         CORS_ORIGIN: WEB_URL,
         DATABASE_URL,
         AUTH_FAKE_GOOGLE_VERIFIER: 'true',
+        // Never the real map provider, whatever the shell exports.
+        MAP_PROVIDER: 'fake',
       },
     },
     {

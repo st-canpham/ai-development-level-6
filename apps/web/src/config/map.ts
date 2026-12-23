@@ -15,6 +15,9 @@ export const VIETNAM_OVERVIEW_ZOOM = 5;
 /** Zoom of the map once it is centred on the person's position. */
 export const USER_LOCATION_ZOOM = 13;
 
+/** Zoom of the map once it has flown to a picked place. */
+export const PLACE_ZOOM = 16;
+
 /**
  * A position inside this box (edges included) is worth centring the map on.
  * A view default only, not a business rule: nothing in the api depends on it.
@@ -64,4 +67,32 @@ export const userMapViewState = (position: LatLng): MapViewState | null => {
     latitude: position.lat,
     zoom: USER_LOCATION_ZOOM,
   };
+};
+
+/**
+ * A map centre closer than this to the person's position is treated as the
+ * position itself and never becomes a place-search centre (REQ-41-7).
+ */
+export const POSITION_PRIVACY_RADIUS_METERS = 5000;
+
+const MEAN_EARTH_RADIUS_METERS = 6371000;
+
+const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
+
+/** True when `center` is less than the privacy radius from `position`. */
+export const isInsidePositionPrivacyRadius = (
+  center: { lat: number; lng: number },
+  position: { lat: number; lng: number },
+): boolean => {
+  // Haversine great-circle distance.
+  const centerLat = toRadians(center.lat);
+  const positionLat = toRadians(position.lat);
+  const halfLatDelta = (positionLat - centerLat) / 2;
+  const halfLngDelta = toRadians(position.lng - center.lng) / 2;
+  const haversine =
+    Math.sin(halfLatDelta) ** 2 +
+    Math.cos(centerLat) * Math.cos(positionLat) * Math.sin(halfLngDelta) ** 2;
+  const distanceMeters =
+    2 * MEAN_EARTH_RADIUS_METERS * Math.asin(Math.sqrt(haversine));
+  return distanceMeters < POSITION_PRIVACY_RADIUS_METERS;
 };

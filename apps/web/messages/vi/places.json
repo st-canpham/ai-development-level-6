@@ -1,0 +1,8 @@
+{
+  "searchLabel": "Tìm địa điểm",
+  "noResults": "Không tìm thấy địa điểm",
+  "loadError": "Không tải được địa điểm. Vui lòng thử lại.",
+  "retry": "Thử lại",
+  "selected": "Địa điểm đã chọn",
+  "attribution": "Dữ liệu địa điểm từ VietMap"
+}

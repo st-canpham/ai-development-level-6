@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { LatLng } from '@travel/shared';
-import type { MapProvider, Place, Route } from './map-provider.interface';
+import type {
+  AutocompletePlacesInput,
+  MapProvider,
+  Place,
+  PlaceSuggestion,
+  Route,
+} from './map-provider.interface';
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
@@ -19,11 +25,14 @@ const straightLineMeters = (a: LatLng, b: LatLng): number => {
 export class FakeMapProvider implements MapProvider {
   constructor(private readonly places: Place[] = []) {}
 
-  async searchPlaces(query: string): Promise<Place[]> {
-    const keyword = query.trim().toLowerCase();
-    return this.places.filter((place) =>
-      place.name.toLowerCase().includes(keyword),
-    );
+  /** Places whose name contains the query, in the order they were given. */
+  async autocompletePlaces(
+    input: AutocompletePlacesInput,
+  ): Promise<PlaceSuggestion[]> {
+    const wanted = input.query.trim().toLowerCase();
+    return this.places
+      .filter((place) => place.name.toLowerCase().includes(wanted))
+      .map(({ placeId, name, address }) => ({ placeId, name, address }));
   }
 
   async getPlace(placeId: string): Promise<Place | null> {

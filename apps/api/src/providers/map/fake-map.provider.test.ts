@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeMapProvider } from './fake-map.provider';
+import { FAKE_PLACES } from './fake-places';
 
 const DRAGON_BRIDGE = { lat: 16.0611, lng: 108.2272 };
 const MY_KHE_BEACH = { lat: 16.0544, lng: 108.2478 };
@@ -19,26 +20,141 @@ const BEACH_PLACE = {
   location: MY_KHE_BEACH,
 };
 
-describe('FakeMapProvider', () => {
+const DA_NANG_CENTRE = { lat: 16.0471, lng: 108.2208 };
+const DA_LAT_CENTRE = { lat: 11.9404, lng: 108.4583 };
+
+/** The fields of a suggestion (REQ-11-1): what a search result promises. */
+const asSuggestions = (
+  places: { placeId: string; name: string; address: string }[],
+) => places.map(({ placeId, name, address }) => ({ placeId, name, address }));
+
+const placeIds = (places: { placeId: string }[]) =>
+  places.map((place) => place.placeId);
+
+describe('REQ-11-1 FakeMapProvider.autocompletePlaces', () => {
   const provider = new FakeMapProvider([BRIDGE_PLACE, BEACH_PLACE]);
+  const seeded = new FakeMapProvider(FAKE_PLACES);
 
-  it('finds places by case-insensitive name', async () => {
-    await expect(provider.searchPlaces('cầu')).resolves.toEqual([BRIDGE_PLACE]);
-  });
+  it('REQ-11-1: finds places by case-insensitive name', async () => {
+    const found = await provider.autocompletePlaces({
+      query: 'cầu',
+      near: DA_NANG_CENTRE,
+    });
 
-  it('trims and lower-cases the query', async () => {
-    await expect(provider.searchPlaces('  BIỂN  ')).resolves.toEqual([
-      BEACH_PLACE,
+    expect(asSuggestions(found)).toEqual([
+      { placeId: 'p1', name: 'Cầu Rồng', address: 'Đà Nẵng' },
     ]);
   });
 
-  it('returns no places when nothing matches', async () => {
-    await expect(provider.searchPlaces('Hội An')).resolves.toEqual([]);
+  it('REQ-11-1: trims and lower-cases the query', async () => {
+    const found = await provider.autocompletePlaces({
+      query: '  BIỂN  ',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(asSuggestions(found)).toEqual([
+      { placeId: 'p2', name: 'Biển Mỹ Khê', address: 'Đà Nẵng' },
+    ]);
   });
 
-  it('returns no places when it was built without any', async () => {
-    await expect(new FakeMapProvider().searchPlaces('')).resolves.toEqual([]);
+  it('REQ-11-1: returns no places when nothing matches', async () => {
+    await expect(
+      provider.autocompletePlaces({ query: 'Hội An', near: DA_NANG_CENTRE }),
+    ).resolves.toEqual([]);
   });
+
+  it('REQ-11-1: returns no places when it was built without any', async () => {
+    await expect(
+      new FakeMapProvider().autocompletePlaces({
+        query: 'cầu',
+        near: DA_NANG_CENTRE,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('REQ-11-1: "cà phê Đà Lạt" near Đà Lạt finds the one café of the seed places', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: 'cà phê Đà Lạt',
+      near: DA_LAT_CENTRE,
+    });
+
+    expect(asSuggestions(found)).toEqual([
+      {
+        placeId: 'fake-cafe-da-lat-mong-mo',
+        name: 'Cà phê Đà Lạt Mộng Mơ',
+        address: 'Phường Xuân Hương - Đà Lạt, Tỉnh Lâm Đồng',
+      },
+    ]);
+  });
+
+  it('REQ-11-1: "  CẦU RỒNG  " finds fake-cau-rong (spaces and letter case ignored)', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: '  CẦU RỒNG  ',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(asSuggestions(found)).toEqual([
+      {
+        placeId: 'fake-cau-rong',
+        name: 'Cầu Rồng',
+        address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+      },
+    ]);
+  });
+
+  it('REQ-11-1: "cầu" finds the two bridges in the order of the seed places', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: 'cầu',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(placeIds(found)).toEqual(['fake-cau-rong', 'fake-cau-song-han']);
+  });
+
+  it('REQ-11-1: "Đà Nẵng" finds all 7 places whose names contain it, in seed order (the caller cuts the list)', async () => {
+    const found = await seeded.autocompletePlaces({
+      query: 'Đà Nẵng',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(placeIds(found)).toEqual([
+      'fake-bao-tang-da-nang',
+      'fake-bao-tang-dieu-khac-cham-da-nang',
+      'fake-bao-tang-my-thuat-da-nang',
+      'fake-ga-da-nang',
+      'fake-san-bay-quoc-te-da-nang',
+      'fake-nha-tho-chinh-toa-da-nang',
+      'fake-trung-tam-hanh-chinh-da-nang',
+    ]);
+  });
+
+  it('REQ-11-1: "zzqx" finds nothing in the seed places', async () => {
+    await expect(
+      seeded.autocompletePlaces({ query: 'zzqx', near: DA_NANG_CENTRE }),
+    ).resolves.toEqual([]);
+  });
+});
+
+describe('REQ-11-3 FakeMapProvider.getPlace with the seed places', () => {
+  const seeded = new FakeMapProvider(FAKE_PLACES);
+
+  it('REQ-11-3: fake-cau-rong is Cầu Rồng at 16.0611, 108.2272', async () => {
+    await expect(seeded.getPlace('fake-cau-rong')).resolves.toEqual({
+      placeId: 'fake-cau-rong',
+      name: 'Cầu Rồng',
+      address: 'Phường Hải Châu, Thành phố Đà Nẵng',
+      location: { lat: 16.0611, lng: 108.2272 },
+    });
+  });
+
+  it('REQ-11-3: fake-unknown-place and auto:RAkPcicm-Z3d_NQ are not known', async () => {
+    await expect(seeded.getPlace('fake-unknown-place')).resolves.toBeNull();
+    await expect(seeded.getPlace('auto:RAkPcicm-Z3d_NQ')).resolves.toBeNull();
+  });
+});
+
+describe('FakeMapProvider', () => {
+  const provider = new FakeMapProvider([BRIDGE_PLACE, BEACH_PLACE]);
 
   it('gets a place by id, or null for an unknown id', async () => {
     await expect(provider.getPlace('p2')).resolves.toEqual(BEACH_PLACE);
