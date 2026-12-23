@@ -1055,6 +1055,7 @@ describe('places API (e2e)', () => {
 
   describe('REQ-46-9 VietMap city search', () => {
     const CITY_QUERY = { q: 'đà lạt', ...DA_NANG, type: 'city' };
+    const cityQuery = (q: string) => ({ ...CITY_QUERY, q });
     const FULL_NAME = 'full_name';
 
     const firstBoundary = (type: number, prefix: string, fullName: string) => ({
@@ -1107,7 +1108,11 @@ describe('places API (e2e)', () => {
       ]);
     });
 
-    it('REQ-46-9: of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng" the answer holds 3 places: the city, the town and the province', async () => {
+    // The scenario's text `a` is shorter than the 2 characters the endpoint
+    // takes (REQ-11-1), so it runs in the adapter unit test. Here the same 5
+    // items are searched with "sa pa": the first kept item stays, and of the
+    // later ones only the town holds the text.
+    it('REQ-46-9: of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng", q "sa pa" answers 2 places: the city (first kept) and the town', async () => {
       await restartWithVietmap(
         stubbedFetch(() =>
           jsonAnswer([
@@ -1120,15 +1125,76 @@ describe('places API (e2e)', () => {
         ),
       );
 
-      const response = await autocomplete(CITY_QUERY);
+      const response = await autocomplete(cityQuery('sa pa'));
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
         suggestions: [
           suggestionOf('Thành phố Đà Lạt'),
           suggestionOf('Thị xã Sa Pa'),
-          suggestionOf('Tỉnh Lâm Đồng'),
         ],
+      });
+    });
+
+    it('REQ-46-9: q "đà lạt" answered with "Thành phố Đà Lạt", then Long Xuyên, Vũng Tàu, Bạc Liêu and Bắc Giang holds 1 place, "Thành phố Đà Lạt"', async () => {
+      const fetchFn = stubbedFetch(() =>
+        jsonAnswer([
+          cityItem(1, 'Thành phố', 'Thành phố Đà Lạt'),
+          cityItem(1, 'Thành phố', 'Thành phố Long Xuyên'),
+          cityItem(1, 'Thành phố', 'Thành phố Vũng Tàu'),
+          cityItem(1, 'Thành phố', 'Thành phố Bạc Liêu'),
+          cityItem(1, 'Thành phố', 'Thành phố Bắc Giang'),
+        ]),
+      );
+      await restartWithVietmap(fetchFn);
+
+      const response = await autocomplete(cityQuery('đà lạt'));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [suggestionOf('Thành phố Đà Lạt')],
+      });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('REQ-46-9: q "vung tau" answered with "Tỉnh Bà Rịa-Vũng Tàu", "Thành phố Vũng Tàu" and "Thành phố Long Xuyên" holds the first 2, in that order', async () => {
+      await restartWithVietmap(
+        stubbedFetch(() =>
+          jsonAnswer([
+            cityItem(0, 'Tỉnh', 'Tỉnh Bà Rịa-Vũng Tàu'),
+            cityItem(1, 'Thành phố', 'Thành phố Vũng Tàu'),
+            cityItem(1, 'Thành phố', 'Thành phố Long Xuyên'),
+          ]),
+        ),
+      );
+
+      const response = await autocomplete(cityQuery('vung tau'));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [
+          suggestionOf('Tỉnh Bà Rịa-Vũng Tàu'),
+          suggestionOf('Thành phố Vũng Tàu'),
+        ],
+      });
+    });
+
+    it('REQ-46-9: q "sài gòn" answered with "Thành phố Hồ Chí Minh", "Tỉnh Bà Rịa-Vũng Tàu" and "Tỉnh Bình Dương" holds 1 place, "Thành phố Hồ Chí Minh"', async () => {
+      await restartWithVietmap(
+        stubbedFetch(() =>
+          jsonAnswer([
+            cityItem(0, 'Thành phố', 'Thành phố Hồ Chí Minh'),
+            cityItem(0, 'Tỉnh', 'Tỉnh Bà Rịa-Vũng Tàu'),
+            cityItem(0, 'Tỉnh', 'Tỉnh Bình Dương'),
+          ]),
+        ),
+      );
+
+      const response = await autocomplete(cityQuery('sài gòn'));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        suggestions: [suggestionOf('Thành phố Hồ Chí Minh')],
       });
     });
 
@@ -1154,55 +1220,49 @@ describe('places API (e2e)', () => {
       expect(fetchFn).toHaveBeenCalledTimes(1);
     });
 
-    it('REQ-46-9: of 10 items, the items 1 to 4 "Quận" and the items 5 to 10 provinces, the answer holds 5 places: the items 5 to 9', async () => {
+    const PROVINCE_NAMES = ['A', 'B', 'C', 'D', 'E', 'F'].map(
+      (letter) => `Tỉnh ${letter}`,
+    );
+    const provinces = (count: number) =>
+      PROVINCE_NAMES.slice(0, count).map((name) => cityItem(0, 'Tỉnh', name));
+    const DISTRICTS = [1, 2, 3, 4].map((number) =>
+      cityItem(1, 'Quận', `Quận ${number}`),
+    );
+
+    it('REQ-46-9: q "tỉnh" answered with 10 items, the items 1 to 4 "Quận" and the items 5 to 10 "Tỉnh A" to "Tỉnh F", holds 5 places: the items 5 to 9', async () => {
       await restartWithVietmap(
-        stubbedFetch(() =>
-          jsonAnswer(
-            Array.from({ length: 10 }, (_unused, index) =>
-              index < 4
-                ? cityItem(1, 'Quận', `Quận ${index + 1}`)
-                : cityItem(0, 'Tỉnh', `Tỉnh ${index + 1}`),
-            ),
-          ),
-        ),
+        stubbedFetch(() => jsonAnswer([...DISTRICTS, ...provinces(6)])),
       );
 
-      const response = await autocomplete(CITY_QUERY);
+      const response = await autocomplete(cityQuery('tỉnh'));
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
-        suggestions: [5, 6, 7, 8, 9].map((number) =>
-          suggestionOf(`Tỉnh ${number}`),
+        suggestions: ['Tỉnh A', 'Tỉnh B', 'Tỉnh C', 'Tỉnh D', 'Tỉnh E'].map(
+          (name) => suggestionOf(name),
         ),
       });
     });
 
-    it('REQ-46-9: of 4 "Quận" items and 5 provinces (the 5 kept items exactly) the answer holds the 5 provinces, and of 4 provinces it holds 4', async () => {
-      const provinces = (count: number) =>
-        Array.from({ length: count }, (_unused, index) =>
-          cityItem(0, 'Tỉnh', `Tỉnh ${index + 1}`),
-        );
-      const districts = [1, 2, 3, 4].map((number) =>
-        cityItem(1, 'Quận', `Quận ${number}`),
-      );
+    it('REQ-46-9: q "tỉnh" answered with 4 "Quận" items and 5 provinces (the 5 kept items exactly) holds the 5 provinces, and with 4 provinces it holds 4', async () => {
       await restartWithVietmap(
-        stubbedFetch(() => jsonAnswer([...districts, ...provinces(5)])),
+        stubbedFetch(() => jsonAnswer([...DISTRICTS, ...provinces(5)])),
       );
-      const five = await autocomplete(CITY_QUERY);
+      const five = await autocomplete(cityQuery('tỉnh'));
       await restartWithVietmap(
-        stubbedFetch(() => jsonAnswer([...districts, ...provinces(4)])),
+        stubbedFetch(() => jsonAnswer([...DISTRICTS, ...provinces(4)])),
       );
-      const four = await autocomplete(CITY_QUERY);
+      const four = await autocomplete(cityQuery('tỉnh'));
 
       expect([five.status, four.status]).toEqual([200, 200]);
       expect(five.body).toEqual({
-        suggestions: [1, 2, 3, 4, 5].map((number) =>
-          suggestionOf(`Tỉnh ${number}`),
+        suggestions: ['Tỉnh A', 'Tỉnh B', 'Tỉnh C', 'Tỉnh D', 'Tỉnh E'].map(
+          (name) => suggestionOf(name),
         ),
       });
       expect(four.body).toEqual({
-        suggestions: [1, 2, 3, 4].map((number) =>
-          suggestionOf(`Tỉnh ${number}`),
+        suggestions: ['Tỉnh A', 'Tỉnh B', 'Tỉnh C', 'Tỉnh D'].map((name) =>
+          suggestionOf(name),
         ),
       });
     });

@@ -64,7 +64,34 @@
 ## 4b. Corrections found in the green step
 
 - [x] 4b.1 Spec: REQ-46-9 keeps the first item and later items whose name holds the text (VietMap adds unrelated cities after a match); the REQ-46-10 layout scenario measures with the guest notice already shown.
-- [ ] 4b.2 Tests (test-writer, test files only): the new REQ-46-9 scenarios in the VietMap adapter test and the api e2e; the layout e2e takes its first measure after the guest notice is shown. Paste the red summary here.
+- [x] 4b.2 Tests (test-writer, test files only): the new REQ-46-9 scenarios in the VietMap adapter test and the api e2e; the layout e2e takes its first measure after the guest notice is shown. Paste the red summary here.
+
+### Red summary of 4b.2 (2026-12-23)
+
+Run with the uncommitted green code of 4.1 and 4.2 in the working tree (the adapter has the boundary rule, not the name rule). `pnpm typecheck` and `pnpm lint` pass.
+
+**vitest, `@travel/api`** (`pnpm --filter @travel/api exec vitest run src/providers/map test/places.e2e.test.ts`): 18 failed, 178 passed. Every failure is an assertion on a later item that the name rule drops.
+
+| Group | Failed | First message |
+| --- | --- | --- |
+| `vietmap-map.provider.test.ts` REQ-46-9 city name rule, the 3 spec scenarios: "đà lạt" with Long Xuyên, Vũng Tàu, Bạc Liêu, Bắc Giang; "vung tau"; "sài gòn" | 3 | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(2) ] to deeply equal [ { …(3) } ]` |
+| `vietmap-map.provider.test.ts` REQ-46-9 the text "da lat", "ĐÀ LẠT", "  đà lạt  ", "Da Lat", "đa lat", "à lạ" keeps "Thành phố Đà Lạt" as a later item and drops "Thành phố Long Xuyên" | 6 | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal [ { …(3) }, { …(3) } ]` |
+| `vietmap-map.provider.test.ts` REQ-46-9 a later item named "Thanh pho Da Lat"; a first item dropped by the boundary rule; a "Quận" whose name holds the text; the text in the address only; items 1, 3 and 4 of 4 | 5 | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal [ { …(3) }, { …(3) } ]` |
+| `test/places.e2e.test.ts` REQ-46-9: the 5 mixed items with q "sa pa"; q "đà lạt", "vung tau" and "sài gòn" | 4 | `AssertionError: expected { suggestions: [ { …(3) }, …(2) ] } to deeply equal { suggestions: [ { …(3) }, { …(3) } ] }` |
+
+**Playwright** (`pnpm test:e2e`): 40 passed, 0 failed. The layout scenario of REQ-46-10 is green: it measures with the notice "Đăng nhập để lưu" shown and the list closed, then with the list open.
+
+**Green by design** (the boundary rule is in the working tree; these tests only got a text their names hold):
+
+- Adapter: the scenario of 5 mixed items with the text "a"; 10 items with "Tỉnh A" to "Tỉnh F" and the text "tỉnh"; a missing `ref_id` or `name` with the text "tỉnh"; the single-item tests (a first item is kept whatever its name).
+- api e2e: q "tỉnh" with 10 items, and with exactly 5 and 4 provinces.
+
+**Notes for the implementer and the spec owner**
+
+- The text is trimmed, put in lower case and stripped of diacritics before the comparison, and so is the name; "đ" compares as "d" in both. Only `name` is compared, never `address`.
+- "The first" is the first item the boundary rule keeps, not the first of the answer.
+- Not pinned by a test: whether an item with a kept boundary but no `ref_id` or `name` counts as "the first". The tests use a text every name holds.
+- The scenario "Districts that are not cities are dropped" uses `q` `a`, which the endpoint refuses (`q` needs 2 characters). It runs as written in the adapter unit test; the api e2e uses the same 5 items with `q` `sa pa` and expects "Thành phố Đà Lạt" and "Thị xã Sa Pa".
 - [ ] 4b.3 Green (implementer, source only): the name rule in the VietMap adapter; all gates pass.
 
 ## 5. Review and gates

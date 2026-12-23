@@ -54,6 +54,7 @@ const DA_LAT_DESTINATION = 'Thành phố Đà Lạt · Thành phố Đà Lạt, 
 const DA_LAT_PLACE_ID = 'fake-thanh-pho-da-lat';
 const NO_PLACES = 'Không tìm thấy địa điểm';
 const ATTRIBUTION = 'Dữ liệu địa điểm từ VietMap';
+const SAVE_BANNER_TITLE = 'Đăng nhập để lưu';
 const AUTOCOMPLETE_PATH = '/places/autocomplete';
 const DATE_PLACEHOLDER = 'Chọn ngày';
 const CLEAR_START_DATE = 'Xoá ngày đi';
@@ -879,23 +880,41 @@ test.describe('REQ-46-10 the destination box offers cities', () => {
     expect(searches).toEqual([{ q: 'đà lạt', type: 'city' }]);
   });
 
-  test('REQ-46-10: on a window of 1280 by 900, the list of "đà lạt" opens under the box and the top edges of "Bạn muốn đi đâu?" and "Bắt đầu lên kế hoạch" stay within 1 px of where they were', async ({
+  test('REQ-46-10: on a window of 1280 by 900, with the notice "Đăng nhập để lưu" already shown, the list of "đà lạt" opens under the box and the top edges of "Bạn muốn đi đâu?" and "Bắt đầu lên kế hoạch" stay within 1 px of where they were just before it opened', async ({
     page,
   }) => {
+    const tops = (box: { y: number } | null): number => box?.y ?? Number.NaN;
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
     await expect(submitButton(page)).toBeVisible();
+
+    // The first search starts the guest session: its notice appears above the
+    // page and moves the form once (REQ-13-1). That is not the list.
+    await destinationBox(page).fill('đà lạt');
+    await expect(daLatOption(page)).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: SAVE_BANNER_TITLE }),
+    ).toBeVisible();
+
+    // Notice shown, list closed: the measure "just before the list opened".
+    await destinationBox(page).fill('');
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await expect(page.getByText(ATTRIBUTION, { exact: true })).toHaveCount(0);
     const boxBefore = await destinationBox(page).boundingBox();
     const submitBefore = await submitButton(page).boundingBox();
 
     await destinationBox(page).fill('đà lạt');
     await expect(daLatOption(page)).toBeVisible();
     await expect(page.getByText(ATTRIBUTION, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: SAVE_BANNER_TITLE }),
+    ).toBeVisible();
 
     const boxAfter = await destinationBox(page).boundingBox();
     const submitAfter = await submitButton(page).boundingBox();
     const option = await daLatOption(page).boundingBox();
-    const tops = (box: { y: number } | null): number => box?.y ?? Number.NaN;
+    expect(boxBefore).not.toBeNull();
+    expect(submitBefore).not.toBeNull();
     expect(Math.abs(tops(boxAfter) - tops(boxBefore))).toBeLessThanOrEqual(1);
     expect(
       Math.abs(tops(submitAfter) - tops(submitBefore)),

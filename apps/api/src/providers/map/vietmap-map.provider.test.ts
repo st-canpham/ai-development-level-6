@@ -625,8 +625,9 @@ describe('REQ-11-4 VietmapMapProvider timeout of 5000 ms', () => {
 
 // OpenSpec change trips-city-destination (PBI-46): the city search of the
 // VietMap adapter. One call with `layers=CITY,DIST` and `display_type=2` (the
-// 3-level address), then only the first entry of `boundaries` decides whether
-// an item is a city.
+// 3-level address), then the first entry of `boundaries` decides whether an
+// item is a city, and of the cities the first is kept and each later one only
+// when its name holds the text (lower case, no diacritics, "đ" as "d").
 
 /** An entry of `boundaries`, with VietMap's own (snake case) field names. */
 type Boundary = Record<string, unknown>;
@@ -670,6 +671,17 @@ const CITY_SEARCH = {
   near: DA_NANG_CENTRE,
   type: 'city' as const,
 };
+
+/** A city search with another text than "đà lạt". */
+const citySearch = (query: string) => ({ ...CITY_SEARCH, query });
+
+/** A city or town of district level, named by its full name. */
+const districtCity = (fullName: string, prefix = 'Thành phố') =>
+  cityItem(fullName, [boundary(1, prefix, fullName)]);
+
+/** A province or a centrally-run city, named by its full name. */
+const province = (fullName: string, prefix = 'Tỉnh') =>
+  cityItem(fullName, [boundary(0, prefix, fullName)]);
 
 const cityProvider = (items: unknown[]) =>
   new VietmapMapProvider(
@@ -732,7 +744,7 @@ describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city request', () => {
 });
 
 describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city filter', () => {
-  it('REQ-46-9: of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng" it keeps the city, the town and the province, in that order', async () => {
+  it('REQ-46-9: with the text "a", of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng" it keeps the city, the town and the province, in that order', async () => {
     const provider = cityProvider([
       cityItem('Thành phố Đà Lạt', [DA_LAT_BOUNDARY, LAM_DONG_BOUNDARY]),
       cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
@@ -741,11 +753,13 @@ describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city filter', () => {
       cityItem('Tỉnh Lâm Đồng', [LAM_DONG_BOUNDARY]),
     ]);
 
-    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([
-      suggestionOf('Thành phố Đà Lạt'),
-      suggestionOf('Thị xã Sa Pa'),
-      suggestionOf('Tỉnh Lâm Đồng'),
-    ]);
+    await expect(provider.autocompletePlaces(citySearch('a'))).resolves.toEqual(
+      [
+        suggestionOf('Thành phố Đà Lạt'),
+        suggestionOf('Thị xã Sa Pa'),
+        suggestionOf('Tỉnh Lâm Đồng'),
+      ],
+    );
   });
 
   it('REQ-46-9: maps ref_id, name and address of a kept item as a search without a type does', async () => {
@@ -880,27 +894,166 @@ describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city filter', () => {
       cityItem('Tỉnh Lâm Đồng', [LAM_DONG_BOUNDARY]),
     ]);
 
-    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([
-      suggestionOf('Tỉnh Lâm Đồng'),
+    // "tỉnh" is in every name here, so only ref_id and name decide.
+    await expect(
+      provider.autocompletePlaces(citySearch('tỉnh')),
+    ).resolves.toEqual([suggestionOf('Tỉnh Lâm Đồng')]);
+  });
+
+  it('REQ-46-9: with the text "tỉnh", of 10 items, 4 "Quận" then "Tỉnh A" to "Tỉnh F", it returns the 6 provinces in order (the service keeps the first 5)', async () => {
+    const provinceNames = ['A', 'B', 'C', 'D', 'E', 'F'].map(
+      (letter) => `Tỉnh ${letter}`,
+    );
+    const provider = cityProvider([
+      ...[1, 2, 3, 4].map((number) =>
+        cityItem(`Quận ${number}`, [boundary(1, 'Quận', `Quận ${number}`)]),
+      ),
+      ...provinceNames.map((name) => province(name)),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('tỉnh')),
+    ).resolves.toEqual(provinceNames.map((name) => suggestionOf(name)));
+  });
+});
+
+describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city name rule', () => {
+  it('REQ-46-9: "đà lạt" answered with "Thành phố Đà Lạt", then Long Xuyên, Vũng Tàu, Bạc Liêu and Bắc Giang keeps only "Thành phố Đà Lạt"', async () => {
+    const provider = cityProvider([
+      districtCity('Thành phố Đà Lạt'),
+      districtCity('Thành phố Long Xuyên'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thành phố Bạc Liêu'),
+      districtCity('Thành phố Bắc Giang'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([suggestionOf('Thành phố Đà Lạt')]);
+  });
+
+  it('REQ-46-9: "vung tau" answered with "Tỉnh Bà Rịa-Vũng Tàu", "Thành phố Vũng Tàu" and "Thành phố Long Xuyên" keeps the first 2, in that order', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thành phố Long Xuyên'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('vung tau')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Bà Rịa-Vũng Tàu'),
+      suggestionOf('Thành phố Vũng Tàu'),
     ]);
   });
 
-  it('REQ-46-9: of 10 items, 4 "Quận" then 6 provinces, it returns the 6 provinces in order (the service keeps the first 5)', async () => {
-    const provider = cityProvider(
-      Array.from({ length: 10 }, (_unused, index) =>
-        index < 4
-          ? cityItem(`Quận ${index + 1}`, [
-              boundary(1, 'Quận', `Quận ${index + 1}`),
-            ])
-          : cityItem(`Tỉnh ${index + 1}`, [
-              boundary(0, 'Tỉnh', `Tỉnh ${index + 1}`),
-            ]),
-      ),
-    );
+  it('REQ-46-9: "sài gòn" answered with "Thành phố Hồ Chí Minh", "Tỉnh Bà Rịa-Vũng Tàu" and "Tỉnh Bình Dương" keeps only the first, found by another name', async () => {
+    const provider = cityProvider([
+      province('Thành phố Hồ Chí Minh', 'Thành phố'),
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      province('Tỉnh Bình Dương'),
+    ]);
 
-    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual(
-      [5, 6, 7, 8, 9, 10].map((number) => suggestionOf(`Tỉnh ${number}`)),
-    );
+    await expect(
+      provider.autocompletePlaces(citySearch('sài gòn')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hồ Chí Minh')]);
+  });
+
+  it.each([
+    ['da lat', 'without diacritics'],
+    ['ĐÀ LẠT', 'in upper case'],
+    ['  đà lạt  ', 'with spaces around it'],
+    ['Da Lat', 'in mixed case without diacritics'],
+    ['đa lat', 'with "đ" and no tone marks'],
+    ['à lạ', 'as a part of the name'],
+  ])(
+    'REQ-46-9: the text "%s" (%s) keeps "Thành phố Đà Lạt" as a later item and drops "Thành phố Long Xuyên"',
+    async (query) => {
+      const provider = cityProvider([
+        province('Tỉnh Lâm Đồng'),
+        districtCity('Thành phố Long Xuyên'),
+        districtCity('Thành phố Đà Lạt'),
+      ]);
+
+      await expect(
+        provider.autocompletePlaces(citySearch(query)),
+      ).resolves.toEqual([
+        suggestionOf('Tỉnh Lâm Đồng'),
+        suggestionOf('Thành phố Đà Lạt'),
+      ]);
+    },
+  );
+
+  it('REQ-46-9: the text "đà lạt" keeps a later item named without diacritics, "Thanh pho Da Lat", and drops "Thành phố Đà Nẵng"', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Lâm Đồng'),
+      districtCity('Thanh pho Da Lat'),
+      province('Thành phố Đà Nẵng', 'Thành phố'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Lâm Đồng'),
+      suggestionOf('Thanh pho Da Lat'),
+    ]);
+  });
+
+  it('REQ-46-9: a first item dropped by the boundary rule is not the trusted one: of "Quận 1", "Thành phố Hồ Chí Minh" and "Tỉnh Bình Dương", "sài gòn" keeps only "Thành phố Hồ Chí Minh"', async () => {
+    const provider = cityProvider([
+      cityItem('Quận 1', [boundary(1, 'Quận', 'Quận 1')]),
+      province('Thành phố Hồ Chí Minh', 'Thành phố'),
+      province('Tỉnh Bình Dương'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('sài gòn')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hồ Chí Minh')]);
+  });
+
+  it('REQ-46-9: a name that holds the text does not save a "Quận" item, first or later: "ba đình" keeps "Thành phố Hà Nội" and drops both "Quận Ba Đình" and "Tỉnh Bắc Ninh"', async () => {
+    const provider = cityProvider([
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      province('Thành phố Hà Nội', 'Thành phố'),
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      province('Tỉnh Bắc Ninh'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('ba đình')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hà Nội')]);
+  });
+
+  it('REQ-46-9: the text is looked for in the name only: a later item whose address holds "đà lạt" is dropped', async () => {
+    const provider = cityProvider([
+      districtCity('Thành phố Đà Lạt'),
+      {
+        ...province('Tỉnh Lâm Đồng'),
+        address: 'Thành phố Đà Lạt',
+        display: 'Tỉnh Lâm Đồng, Thành phố Đà Lạt',
+      },
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([suggestionOf('Thành phố Đà Lạt')]);
+  });
+
+  it('REQ-46-9: every later item that holds the text is kept, also after one that does not: "vũng tàu" keeps the items 1, 3 and 4 of 4', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      districtCity('Thành phố Long Xuyên'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thị xã Vũng Tàu Mới', 'Thị xã'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('vũng tàu')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Bà Rịa-Vũng Tàu'),
+      suggestionOf('Thành phố Vũng Tàu'),
+      suggestionOf('Thị xã Vũng Tàu Mới'),
+    ]);
   });
 });
 
