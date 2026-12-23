@@ -266,6 +266,25 @@ flowchart TD
 - Developers: nothing to change; `MAP_PROVIDER` defaults to `fake`.
 - Rollback: redeploy the previous version; nothing stored depends on this change.
 
+## Manual check with the real provider (2026-12-23)
+
+Run through our api on a guest session, `MAP_PROVIDER=vietmap`, Trial account.
+
+| Check | Result |
+| --- | --- |
+| `q=cầu rồng` | `200`, 5 suggestions, first "Cầu Rồng" / "Phường Hải Châu, Thành phố Đà Nẵng"; every address in the 2-level format |
+| `q=quận 5` | `200`, 5 wards (first "Phường An Đông", Thành phố Hồ Chí Minh); the old district name still matches, loosely: wards of other cities are listed too |
+| `q=197 trần phú đà nẵng` | first suggestion "197 Đường Trần Phú" / "Phường Hải Châu, Thành phố Đà Nẵng" |
+| `q=zzzqqqxxyy` | `200` with no suggestion |
+| `GET /places/:placeId` for the first "Cầu Rồng" | `200`, `16.0610, 108.2257`, address "Cầu Rồng, Phường Hải Châu, Thành phố Đà Nẵng" (the `display` text, so it repeats the name) |
+| Made-up `refid` (`auto:` + 120 letters, and a short one) | our api answers `404 PLACE_NOT_FOUND`, so VietMap gave one of the three answers the adapter maps to it; which one was not observed (the adapter keeps no trace of the provider answer) |
+| Same query, `focus` `16,106` and `21.03,105.85` | the order changes, and the 3 places in both lists carry the same `ref_id` |
+| `ref_id` length | 111 to 196 characters, inside the 512 limit |
+| `/docs` | both endpoints listed with Bearer auth |
+| Browser on `/map` | suggestions listed, picking one shows the place card; requests go to the web app and the api only, none to `maps.vietmap.vn/api/*` |
+
+Not checked yet: the camera move and the marker on real tiles (the worktree web env had no tilemap key during this run).
+
 ## Open Questions
 
 - What does Place v4 answer for an unknown `refid`? (task 5.1)
