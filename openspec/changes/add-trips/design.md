@@ -201,7 +201,7 @@ No new error code and no new env variable. `PATCH` never calls the map provider:
 | `/` | heading level 1 | "Lên kế hoạch chuyến đi" |
 | `/` | destination combobox with suggestions (options: name and address) | "Bạn muốn đi đâu?" |
 | `/` | date inputs | "Ngày đi (không bắt buộc)", "Ngày về (không bắt buộc)" |
-| `/` | number input, shown while both dates are empty | "Số ngày" |
+| `/` | number input, shown unless the two dates form a valid range (its value is ignored once a date is set) | "Số ngày" |
 | `/` | text shown when both dates are set | "3 ngày" |
 | `/` | submit button | "Bắt đầu lên kế hoạch" |
 | `/` | field errors | "Chọn một điểm đến trong danh sách.", "Số ngày từ 1 đến 30.", "Chọn cả ngày đi và ngày về.", "Ngày về không được trước ngày đi.", "Chuyến đi dài tối đa 30 ngày." |
@@ -213,7 +213,7 @@ No new error code and no new env variable. `PATCH` never calls the map provider:
 | `/trips` | each trip | a link named after the trip, with the destination name and "3 ngày" |
 | `/trips`, `/trips/[tripId]` | load or save error, alert with retry | "Không tải được chuyến đi.", "Không lưu được chuyến đi.", "Thử lại" |
 | `/trips/[tripId]` | destination under the heading | "Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng" |
-| `/trips/[tripId]` | edit form fields | "Tên chuyến đi", "Số ngày", "Ngày đi (không bắt buộc)"; errors "Nhập tên chuyến đi (tối đa 100 ký tự).", "Số ngày từ 1 đến 30." |
+| `/trips/[tripId]` | edit form fields | "Tên chuyến đi", "Số ngày", "Ngày đi (không bắt buộc)"; errors "Nhập tên chuyến đi (tối đa 100 ký tự).", "Số ngày từ 1 đến 30.", "Ngày đi không hợp lệ." |
 | `/trips/[tripId]` | heading level 1 | the trip name |
 | `/trips/[tripId]` | one section per day, heading level 2 | "Ngày 1", or "Ngày 1 · 15/01/2027" with a start date |
 | `/trips/[tripId]` | day without places | "Chưa có địa điểm." |
@@ -229,6 +229,9 @@ After a successful create the web goes to `/trips/<id>`. The three pages start t
 - **Destination data is stored.** The owner decided on 2026-12-22 to keep the VietMap name, address and coordinates with the `ref_id`, and to refresh them later. `CLAUDE.md` is updated in this change; VietMap's written terms are still an open point for the owner.
 - **Dates in the form.** "Ngày đi" and "Ngày về" are both set or both empty. With both set, the web sends `startDate` and `dayCount` = days between them plus 1 (15/01 to 17/01 is 3) and hides "Số ngày"; a range over 30 days is refused in the form. With both empty, it sends the number typed in "Số ngày". The api only knows `startDate` and `dayCount`.
 - **List ties and delete.** Trips created at the same instant are listed by `id` ascending. After a delete the web goes to `/trips`.
+- **A reload never replaces a guest that may still exist.** A page starts a guest session only when the session restore answered "no session" (`401` or no cookie). When the restore fails another way (network error, `5xx`), the page shows its load error with "Thử lại", which restores again; starting a guest there would replace the refresh cookie and orphan the trips of the guest. On the home page the same rule shows "Không tải được gợi ý địa điểm." or "Không tạo được chuyến đi.".
+- **Start date range.** `2000-01-01` to `2100-12-31`: PostgreSQL has no year 0, and a date outside this range is a typing mistake. The web shows "Ngày đi không hợp lệ." for it.
+- **Default name.** Without a `name`, the trip is named with the first 100 characters of the destination's name, so the name always fits the limit of REQ-46-2.
 - **Days are a number, not rows.** Nothing is stored per day in this change. #47 stores stops with a day number; whether a day row is needed is decided there, with its data.
 - **Malformed ids answer 404.** `GET /trips/abc` cannot name a trip, so it gets the answer of a trip that does not exist. The param schema is checked in the service path that leads to `assertOwned`, not by the validation pipe that would answer `400`.
 - **`TripsDataModule`.** `AuthModule` must know the trips transfer, and `TripsModule` must import `AuthModule` for the guard. A data module without an auth import breaks the cycle and gives both the same repository instance.
@@ -242,6 +245,7 @@ After a successful create the web goes to `/trips/<id>`. The three pages start t
 | --- | --- |
 | Any search result can be a destination, a café as well as a city | Accepted for now: the destination is a label and a map centre; filtering to cities needs a VietMap parameter that is not confirmed |
 | Each created trip costs one VietMap transaction | 60,000 free transactions; the abuse limit below also caps this |
+| A guest token used after its guest was merged into an account (a second tab) answers `500` on `POST /trips`: the owner row is gone | Known gap, shared with every future owned resource: the access token of a deleted user stays valid until it expires (15 minutes). To be fixed in `auth`, not here |
 | A script creates guests and trips without end | Out of scope here, as for guest sessions; a per-owner limit and rate limiting come with the first abuse report or before public launch |
 | `GET /trips` returns every trip of the owner | A person has a handful of trips; paging is added when the list is shown with more than a screen of items |
 | Deleting a user cascades to its trips | Intended; the guest merge transfers first, inside one transaction (flow 3), and a test covers it against PostgreSQL |

@@ -163,8 +163,14 @@ Notes for step 4 (what the tests pin beyond the spec text):
 - [x] 4.1 `InMemoryTripRepository`, `DrizzleTripRepository`, `TripsTransfer`; verify the repository tests are green.
 - [x] 4.2 `TripsService` and `TripsController` (ownership through `assertOwned`, malformed id as `404`, ownership before body validation on `PATCH`); verify `pnpm --filter @travel/api test` is green, including `trips.e2e.test.ts` and the existing auth tests.
 - [x] 4.3 Web: `TripService`, the home page form (destination suggestions, date rules, field errors, redirect to the new trip), `/trips` (list, empty state, load error with retry), `/trips/[tripId]` (days with dates, edit, delete dialog, not found); verify `pnpm test:e2e` is green.
-- [x] 4.4 Docs: `CLAUDE.md` Boundaries line on VietMap data (name, address and coordinates are stored with the `ref_id`; written terms still to be obtained), `README.md` feature list; verify `pnpm format` leaves no diff.
+- [x] 4.4 Docs: `CLAUDE.md` Boundaries line on VietMap data (name, address and coordinates are stored with the `ref_id`; written terms still to be obtained); `README.md` has no feature list, so it is unchanged; verify `pnpm format` leaves no diff.
 - [x] 4.5 Commit each step (`feat(trips): ...`, `docs(trips): ...`) with source files only; verify `pnpm lint && pnpm typecheck && pnpm test` is green before pushing.
+
+## 4b. Review corrections (spec first, then stub, red, green)
+
+- [ ] 4b.1 Spec and design: `startDate` from `2000-01-01` to `2100-12-31` (REQ-46-2), default name cut to 100 characters (REQ-46-1), no new guest when the session restore fails without a "no session" answer, "Số ngày" visibility, "Ngày đi không hợp lệ."; stub: the i18n key of that text and its place in the edit form.
+- [ ] 4b.2 Red tests (test-writer, test files only): shared schema and api tests for the date range (`1999-12-31`, `2000-01-01`, `2100-12-31`, `2101-01-01`, `0000-01-01`, on `POST` and `PATCH`, 0 provider calls) and for the 120-character destination name; web unit test for the session rule if the code allows it; browser e2e citing REQ-46-3: a guest with a trip reloads `/trips` while `POST /auth/refresh` answers `503`, sees "Không tải được chuyến đi." and no `POST /auth/guest` is sent, then "Thử lại" with the api healthy lists the trip; browser e2e citing REQ-46-2: the edit form with start date `0001-01-01` shows "Ngày đi không hợp lệ.". Paste the red summary here.
+- [ ] 4b.3 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
 ## 5. Review and gates
 

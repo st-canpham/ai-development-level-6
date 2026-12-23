@@ -25,6 +25,11 @@ WHEN an authenticated client calls `POST /trips` with a valid `destinationPlaceI
 - **WHEN** user `U1` calls `POST /trips` with `{ "destinationPlaceId": "fake-ho-xuan-huong", "name": "  Đà Lạt mùa xuân  ", "dayCount": 2, "startDate": "2027-01-15" }`
 - **THEN** the system answers `201` with `name` `"Đà Lạt mùa xuân"`, `destination.name` `"Hồ Xuân Hương"` and `startDate` `"2027-01-15"`
 
+#### Scenario: Destination with a name longer than 100 characters
+
+- **WHEN** guest `G1` calls `POST /trips` without a `name` for a place whose name the map provider returns as 120 characters `"a"`
+- **THEN** the system answers `201` with a `name` of 100 characters `"a"` and `destination.name` of 120 characters `"a"`
+
 #### Scenario: Place the map provider does not know
 
 - **WHEN** guest `G1` calls `POST /trips` with `{ "destinationPlaceId": "fake-khong-co", "dayCount": 3 }`
@@ -37,7 +42,7 @@ WHEN an authenticated client calls `POST /trips` with a valid `destinationPlaceI
 
 ### Requirement: REQ-46-2 Trip field validation
 
-IF a `POST /trips` or `PATCH /trips/:tripId` body has a `name` outside 1 to 100 characters after trimming, a `dayCount` that is not an integer from 1 to 30, a `startDate` that is neither `null` nor a real calendar date written `YYYY-MM-DD`, a `destinationPlaceId` that is not a place reference, no `destinationPlaceId` or `dayCount` on `POST`, or no field at all on `PATCH`, THEN the system SHALL answer `400`, store no change and SHALL NOT call the map provider.
+IF a `POST /trips` or `PATCH /trips/:tripId` body has a `name` outside 1 to 100 characters after trimming, a `dayCount` that is not an integer from 1 to 30, a `startDate` that is neither `null` nor a real calendar date from `2000-01-01` to `2100-12-31` written `YYYY-MM-DD`, a `destinationPlaceId` that is not a place reference, no `destinationPlaceId` or `dayCount` on `POST`, or no field at all on `PATCH`, THEN the system SHALL answer `400`, store no change and SHALL NOT call the map provider.
 
 #### Scenario: Day count outside 1 to 30
 
@@ -54,6 +59,12 @@ IF a `POST /trips` or `PATCH /trips/:tripId` body has a `name` outside 1 to 100 
 
 - **WHEN** guest `G1` calls `POST /trips` with `destinationPlaceId` `"fake-cau-rong"`, `dayCount` `2` and `startDate` `"2027-02-30"`, `"15/01/2027"` or `"2027-1-5"`
 - **THEN** each call answers `400`, while `startDate` `"2028-02-29"` answers `201`
+
+#### Scenario: Start date outside 2000 to 2100
+
+- **WHEN** guest `G1` calls `POST /trips` with `destinationPlaceId` `"fake-cau-rong"`, `dayCount` `2` and `startDate` `"1999-12-31"`, `"2101-01-01"` or `"0000-01-01"`, or calls `PATCH` on its trip with `{ "startDate": "0000-01-01" }`
+- **THEN** each call answers `400` and the map provider receives 0 calls
+- **AND** `POST /trips` with `startDate` `"2000-01-01"` or `"2100-12-31"` answers `201`
 
 #### Scenario: Destination reference that is not valid
 
