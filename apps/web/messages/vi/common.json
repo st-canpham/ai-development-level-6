@@ -7,5 +7,10 @@
   },
   "footer": {
     "copyright": "Lab AI-Driven Development · Level 6"
+  },
+  "datePicker": {
+    "placeholder": "Chọn ngày",
+    "previousMonth": "Tháng trước",
+    "nextMonth": "Tháng sau"
   }
 }

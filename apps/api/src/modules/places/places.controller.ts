@@ -38,7 +38,7 @@ export class PlacesController {
   // Declared before `:placeId`, so "autocomplete" is not read as a place id.
   @Get('autocomplete')
   @ApiOkResponse({ type: PlaceAutocompleteResponseDto })
-  @ApiBadRequestResponse({ description: 'Invalid q, lat or lng' })
+  @ApiBadRequestResponse({ description: 'Invalid q, lat, lng or type' })
   @ApiUnauthorizedResponse(UNAUTHORIZED)
   @ApiBadGatewayResponse(PROVIDER_UNAVAILABLE)
   autocomplete(

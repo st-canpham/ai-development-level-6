@@ -11,6 +11,8 @@
     "destinationLabel": "Where do you want to go?",
     "startDateLabel": "Start date (optional)",
     "endDateLabel": "End date (optional)",
+    "clearStartDate": "Clear the start date",
+    "clearEndDate": "Clear the end date",
     "dayCountLabel": "Number of days",
     "submit": "Start planning",
     "suggestionsError": "Could not load place suggestions.",
@@ -42,6 +44,7 @@
       "nameLabel": "Trip name",
       "dayCountLabel": "Number of days",
       "startDateLabel": "Start date (optional)",
+      "clearStartDate": "Clear the start date",
       "save": "Save",
       "cancel": "Cancel",
       "errors": {

@@ -55,6 +55,8 @@ export class VietmapMapProvider implements MapProvider {
   async autocompletePlaces(
     input: AutocompletePlacesInput,
   ): Promise<PlaceSuggestion[]> {
+    // The city search (REQ-46-9) comes with the green step.
+    if (input.type === 'city') throw new Error('not implemented');
     const response = await this.get(VIETMAP_AUTOCOMPLETE_URL, {
       text: input.query,
       focus: `${input.near.lat},${input.near.lng}`,

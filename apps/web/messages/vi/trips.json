@@ -11,6 +11,8 @@
     "destinationLabel": "Bạn muốn đi đâu?",
     "startDateLabel": "Ngày đi (không bắt buộc)",
     "endDateLabel": "Ngày về (không bắt buộc)",
+    "clearStartDate": "Xoá ngày đi",
+    "clearEndDate": "Xoá ngày về",
     "dayCountLabel": "Số ngày",
     "submit": "Bắt đầu lên kế hoạch",
     "suggestionsError": "Không tải được gợi ý địa điểm.",
@@ -42,6 +44,7 @@
       "nameLabel": "Tên chuyến đi",
       "dayCountLabel": "Số ngày",
       "startDateLabel": "Ngày đi (không bắt buộc)",
+      "clearStartDate": "Xoá ngày đi",
       "save": "Lưu",
       "cancel": "Huỷ",
       "errors": {

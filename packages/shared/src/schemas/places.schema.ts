@@ -23,8 +23,18 @@ export const PlaceErrorCodeSchema = z.enum(PLACE_ERROR_CODES);
 export type PlaceErrorCode = z.infer<typeof PlaceErrorCodeSchema>;
 
 /**
+ * Kinds of place a search can be limited to (REQ-46-8). `city`: a province, a
+ * centrally-run city, or a city or town of district level.
+ */
+export const PLACE_AUTOCOMPLETE_TYPES = ['city'] as const;
+export const PlaceAutocompleteTypeSchema = z.enum(PLACE_AUTOCOMPLETE_TYPES);
+export type PlaceAutocompleteType = z.infer<typeof PlaceAutocompleteTypeSchema>;
+
+/**
  * Query of `GET /places/autocomplete`. `lat` and `lng` arrive as query-string
- * text and are read as numbers; they rank the results near that point.
+ * text and are read as numbers; they rank the results near that point. `type`
+ * is optional: left out, every kind of place is searched; an empty or unknown
+ * value is refused.
  */
 const coordinate = (min: number, max: number) =>
   z.preprocess(
@@ -38,6 +48,7 @@ export const PlaceAutocompleteQuerySchema = z.object({
   q: z.string().trim().min(PLACE_QUERY_MIN_LENGTH).max(PLACE_QUERY_MAX_LENGTH),
   lat: coordinate(-90, 90),
   lng: coordinate(-180, 180),
+  type: PlaceAutocompleteTypeSchema.optional(),
 });
 export type PlaceAutocompleteQuery = z.infer<
   typeof PlaceAutocompleteQuerySchema

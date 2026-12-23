@@ -87,3 +87,37 @@ export const FAKE_PLACES: Place[] = [
     location: { lat: 11.9428, lng: 108.4369 },
   },
 ];
+
+/**
+ * Fixed cities of the fake map provider, in the order it ranks them: the only
+ * answers of a city search (REQ-46-8), never matched by a search without a
+ * type. Addresses use the 3-level format, with the names before the 2025
+ * merger. The spec examples of `openspec/specs/places` use them as written
+ * here: exactly one name contains "Đà Lạt", and one "Đà Nẵng".
+ */
+export const FAKE_CITIES: Place[] = [
+  {
+    placeId: 'fake-thanh-pho-da-lat',
+    name: 'Thành phố Đà Lạt',
+    address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+    location: { lat: 11.9521, lng: 108.4458 },
+  },
+  {
+    placeId: 'fake-thanh-pho-da-nang',
+    name: 'Thành phố Đà Nẵng',
+    address: 'Thành phố Đà Nẵng',
+    location: { lat: 16.0771, lng: 108.2232 },
+  },
+  {
+    placeId: 'fake-thanh-pho-hoi-an',
+    name: 'Thành phố Hội An',
+    address: 'Thành phố Hội An, Tỉnh Quảng Nam',
+    location: { lat: 15.8795, lng: 108.3326 },
+  },
+  {
+    placeId: 'fake-tinh-lam-dong',
+    name: 'Tỉnh Lâm Đồng',
+    address: 'Tỉnh Lâm Đồng',
+    location: { lat: 11.936, lng: 108.4431 },
+  },
+];

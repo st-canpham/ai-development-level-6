@@ -23,12 +23,24 @@ const straightLineMeters = (a: LatLng, b: LatLng): number => {
 /** Deterministic in-memory provider for tests and offline development. */
 @Injectable()
 export class FakeMapProvider implements MapProvider {
-  constructor(private readonly places: Place[] = []) {}
+  /**
+   * `places` answer a search without a type, `cities` a city search
+   * (REQ-46-8); `getPlace` knows both.
+   */
+  constructor(
+    private readonly places: Place[] = [],
+    private readonly cities: Place[] = [],
+  ) {}
 
-  /** Places whose name contains the query, in the order they were given. */
+  /**
+   * Places whose name contains the query, in the order they were given. A
+   * search without a type never matches a city.
+   */
   async autocompletePlaces(
     input: AutocompletePlacesInput,
   ): Promise<PlaceSuggestion[]> {
+    // The city search (REQ-46-8) comes with the green step.
+    if (input.type === 'city') throw new Error('not implemented');
     const wanted = input.query.trim().toLowerCase();
     return this.places
       .filter((place) => place.name.toLowerCase().includes(wanted))
@@ -36,7 +48,11 @@ export class FakeMapProvider implements MapProvider {
   }
 
   async getPlace(placeId: string): Promise<Place | null> {
-    return this.places.find((place) => place.placeId === placeId) ?? null;
+    return (
+      [...this.places, ...this.cities].find(
+        (place) => place.placeId === placeId,
+      ) ?? null
+    );
   }
 
   async distanceMatrix(points: LatLng[]): Promise<number[][]> {
