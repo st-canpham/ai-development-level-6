@@ -14,8 +14,8 @@ WHEN a person has typed at least 2 characters in the box "Bạn muốn đi đâu
 
 #### Scenario: The list does not move the form
 
-- **WHEN** the list of the scenario above opens, on a window of 1280 by 900
-- **THEN** the top edge of the box "Bạn muốn đi đâu?" and the top edge of the button "Bắt đầu lên kế hoạch" are each within 1 px of where they were before the person typed
+- **WHEN** the notice "Đăng nhập để lưu" of the guest session is already on the page, on a window of 1280 by 900, and the list of the scenario above opens
+- **THEN** the top edge of the box "Bạn muốn đi đâu?" and the top edge of the button "Bắt đầu lên kế hoạch" are each within 1 px of where they were just before the list opened
 
 #### Scenario: Picking a city and creating the trip
 

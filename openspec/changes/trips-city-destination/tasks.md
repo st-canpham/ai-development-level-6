@@ -61,6 +61,12 @@
 - [ ] 4.1 api and shared: city search in both adapters.
 - [ ] 4.2 web: destination popover and date pickers in the create and edit forms.
 
+## 4b. Corrections found in the green step
+
+- [x] 4b.1 Spec: REQ-46-9 keeps the first item and later items whose name holds the text (VietMap adds unrelated cities after a match); the REQ-46-10 layout scenario measures with the guest notice already shown.
+- [ ] 4b.2 Tests (test-writer, test files only): the new REQ-46-9 scenarios in the VietMap adapter test and the api e2e; the layout e2e takes its first measure after the guest notice is shown. Paste the red summary here.
+- [ ] 4b.3 Green (implementer, source only): the name rule in the VietMap adapter; all gates pass.
+
 ## 5. Review and gates
 
 - [ ] 5.1 `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check`, `pnpm test:e2e` (no mutation run: the owner removed mutation testing).

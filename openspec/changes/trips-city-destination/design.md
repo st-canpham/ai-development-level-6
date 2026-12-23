@@ -23,7 +23,7 @@ Each item's first `boundaries` entry describes the item itself: `type` 0 provinc
 | Api shape | Optional `type=city` on `GET /places/autocomplete` | A new endpoint `/places/cities`: same input, same answer, twice the guards and docs |
 | What a city is | Province or centrally-run city, and district-level "Thành phố" or "Thị xã", by the names before the merger | Only the 34 new provinces: "đà lạt", "hội an", "sa pa" find nothing. Every district: "Quận" and "Huyện" items crowd the list |
 | VietMap call | One call, `layers=CITY,DIST`, `display_type=2`, filtered by the first boundary | Two calls (new provinces + old districts): 2 transactions per search |
-| Unrelated "Quận" items VietMap adds | Dropped by the same boundary filter | Matching names against the text: breaks aliases such as "sài gòn" |
+| Unrelated items VietMap adds (4 fixed "Quận", or 4 fixed cities such as "Thành phố Long Xuyên" after a real match) | The boundary filter, then: keep the first item, and later items only when their name holds the text (lower case, no diacritics) | Keeping all: "đà lạt" lists Long Xuyên and Bạc Liêu. Matching every item: drops "sài gòn" → "Thành phố Hồ Chí Minh" |
 | Destination check on create | None: any place reference is accepted | A check from Place v4 fields: every trips test and scenario uses "Cầu Rồng", and the rule is about the suggestions |
 | Suggestion list | shadcn `Popover` anchored to the box, as wide as the box | The list inside the form (today): it moves the form |
 | Date fields | shadcn `Popover` + `Calendar`, one per field, with a clear button | Native `<input type="date">`: browser styling. A range calendar: one more interaction model |
@@ -110,6 +110,7 @@ A city search of the fake adapter matches these 4 only; a search without `type` 
 
 - **`type`, not a new endpoint.** The port input gains `type?: 'city'`; the schema accepts only `city`, so an unknown value is a `400` before the provider.
 - **Old names, one call.** `display_type=2` is the only format where tourist cities exist as units. `CITY` then returns the provinces before the merger, which keeps one naming system in the list.
-- **No name matching.** VietMap pads short answers with fixed "Quận" items; the boundary rule already removes them and keeps VietMap's own aliases.
+- **Name matching after the first item.** Seen on 2026-12-23: "đà lạt", "nha trang" and "phú quốc" each answer the city, then the same 4 unrelated cities; "xyzqw" and "cầu rồng" answer nothing. So the first kept item is trusted (it may be an alias), and the rest must hold the text. "đ" compares as "d".
+- **The guest notice moves the page, the list does not.** The first search starts the guest session and its notice "Đăng nhập để lưu" appears above the page (REQ-13-1), which shifts the centred form once. That is outside this change; the scenario measures with the notice already shown.
 - **Dates stay strings.** The picker turns the picked day into `YYYY-MM-DD` with local calendar fields (no time zone shift) and the forms keep their Zod schemas. The return date's calendar disables days before the start date; day count rules are unchanged.
 - **Popover width.** The list takes the width of the box (`--radix-popover-trigger-width`) and keeps focus in the input so typing continues.

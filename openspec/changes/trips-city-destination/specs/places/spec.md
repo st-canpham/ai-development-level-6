@@ -38,7 +38,7 @@ WHEN an authenticated client calls `GET /places/autocomplete` with a valid `q`, 
 
 ### Requirement: REQ-46-9 VietMap city search
 
-WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call that has `type=city` as `GET https://maps.vietmap.vn/api/autocomplete/v4` with exactly the parameters `apikey`, `text`, `focus` (`lat,lng`), `display_type=2` and `layers=CITY,DIST`, and SHALL keep only the items whose first entry of `boundaries` has `type` `0`, or `type` `1` with the `prefix` `Thành phố` or `Thị xã`.
+WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call that has `type=city` as `GET https://maps.vietmap.vn/api/autocomplete/v4` with exactly the parameters `apikey`, `text`, `focus` (`lat,lng`), `display_type=2` and `layers=CITY,DIST`, SHALL keep only the items whose first entry of `boundaries` has `type` `0`, or `type` `1` with the `prefix` `Thành phố` or `Thị xã`, and of those SHALL keep the first and each later item whose `name` holds the text, compared in lower case without diacritics.
 
 #### Scenario: City request
 
@@ -48,7 +48,22 @@ WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call 
 #### Scenario: Districts that are not cities are dropped
 
 - **WHEN** VietMap answers a city call with 5 items whose first boundaries are `{ "type": 1, "prefix": "Thành phố", "full_name": "Thành phố Đà Lạt" }`, `{ "type": 1, "prefix": "Quận", "full_name": "Quận Ba Đình" }`, `{ "type": 1, "prefix": "Huyện", "full_name": "Huyện Côn Đảo" }`, `{ "type": 1, "prefix": "Thị xã", "full_name": "Thị xã Sa Pa" }` and `{ "type": 0, "prefix": "Tỉnh", "full_name": "Tỉnh Lâm Đồng" }`
-- **THEN** `suggestions` holds 3 places in this order: "Thành phố Đà Lạt", "Thị xã Sa Pa", "Tỉnh Lâm Đồng"
+- **THEN** the boundary rule keeps 3 items in this order: "Thành phố Đà Lạt", "Thị xã Sa Pa", "Tỉnh Lâm Đồng"; with `q` `a`, which each of the 3 names holds, `suggestions` holds these 3 places
+
+#### Scenario: Cities VietMap adds that do not match the text
+
+- **WHEN** a guest searches cities with `q` `đà lạt` and VietMap answers with the district-level cities "Thành phố Đà Lạt", "Thành phố Long Xuyên", "Thành phố Vũng Tàu", "Thành phố Bạc Liêu" and "Thành phố Bắc Giang", in this order
+- **THEN** `suggestions` holds 1 place, "Thành phố Đà Lạt"
+
+#### Scenario: Text without diacritics, and several matches
+
+- **WHEN** a guest searches cities with `q` `vung tau` and VietMap answers with "Tỉnh Bà Rịa-Vũng Tàu", "Thành phố Vũng Tàu" and "Thành phố Long Xuyên", in this order
+- **THEN** `suggestions` holds 2 places in this order: "Tỉnh Bà Rịa-Vũng Tàu", "Thành phố Vũng Tàu"
+
+#### Scenario: A first item found by another name
+
+- **WHEN** a guest searches cities with `q` `sài gòn` and VietMap answers with "Thành phố Hồ Chí Minh", "Tỉnh Bà Rịa-Vũng Tàu" and "Tỉnh Bình Dương", in this order
+- **THEN** `suggestions` holds 1 place, "Thành phố Hồ Chí Minh"
 
 #### Scenario: Items without boundaries, and wards
 
@@ -57,7 +72,7 @@ WHERE `MAP_PROVIDER` is `vietmap`, the system SHALL send each autocomplete call 
 
 #### Scenario: The 5 kept items
 
-- **WHEN** VietMap answers a city call with 10 items, the items 1 to 4 districts with the prefix `Quận` and the items 5 to 10 provinces
+- **WHEN** a guest searches cities with `q` `tỉnh` and VietMap answers with 10 items, the items 1 to 4 districts with the prefix `Quận` and the items 5 to 10 provinces named "Tỉnh A" to "Tỉnh F"
 - **THEN** `suggestions` holds 5 places: the items 5 to 9
 
 ## MODIFIED Requirements
