@@ -2,9 +2,11 @@
 
 ## Purpose
 
-Lets a person keep trips: a destination picked from the place search, a name, a number of days and an optional start date, owned by that person whether they are a guest or signed in. A trip is the container that later features fill with places day by day, draw on the map and share.
+Lets a person keep trips: a destination picked from the place search, an optional name, a number of days and an optional start date, owned by that person whether they are a guest or signed in. A trip is the container that later features fill with places day by day, draw on the map and share.
 
-A trip in a response is `{ id, name, destination, dayCount, startDate, createdAt, updatedAt }`: `id` is a UUID, `destination` is `{ name, address, location: { lat, lng } }`, `startDate` is `YYYY-MM-DD` or `null`, `createdAt` and `updatedAt` are ISO 8601 instants. Error responses have the body `{ statusCode, code, message }`, the same shape as auth errors. In the examples, `G1` and `G2` are guests and `U1` is a user signed in with Google.
+Of the map provider's data, the system stores only the place reference of the destination. Until VietMap confirms its terms on storing place data in writing, the name, address and location of a destination are read from the map provider for each response and never written to storage.
+
+A trip in a response is `{ id, name, destination, dayCount, startDate, createdAt, updatedAt }`: `id` is a UUID, `name` is the name the person gave the trip or `null`, `destination` is `{ name, address, location: { lat, lng } }` as the map provider returns it for the stored place reference, or `null` when the map provider cannot return it, `startDate` is `YYYY-MM-DD` or `null`, `createdAt` and `updatedAt` are ISO 8601 instants. Error responses have the body `{ statusCode, code, message }`, the same shape as auth errors. In the examples, `G1` and `G2` are guests and `U1` is a user signed in with Google.
 
 The examples use the fake map provider's fixed places: `fake-cau-rong` "Cầu Rồng", address "Phường Hải Châu, Thành phố Đà Nẵng", location `16.0611, 108.2272`, and `fake-ho-xuan-huong` "Hồ Xuân Hương". A place reference is the `placeId` of the place search: 1 to 512 characters of `A-Z`, `a-z`, `0-9`, `_`, `-` or `:`. Unless a scenario says otherwise, a trip named in an example was created with `destinationPlaceId` `fake-cau-rong` and that `name`.
 
@@ -12,12 +14,12 @@ The examples use the fake map provider's fixed places: `fake-cau-rong` "Cầu R�
 
 ### Requirement: REQ-46-1 Create a trip
 
-WHEN an authenticated client calls `POST /trips` with a valid `destinationPlaceId` and `dayCount`, and optionally a valid `name` and `startDate`, the system SHALL create a trip owned by the caller whose destination is the name, address and location the map provider returns for that place, and answer `201` with the trip, and IF the map provider cannot return the place, THEN the system SHALL answer with the place error and create no trip.
+WHEN an authenticated client calls `POST /trips` with a valid `destinationPlaceId` and `dayCount`, and optionally a valid `name` and `startDate`, the system SHALL create a trip owned by the caller that stores that place reference and no other data of the map provider, and answer `201` with the trip, and IF the map provider cannot return the place, THEN the system SHALL answer with the place error and create no trip.
 
 #### Scenario: Guest creates a trip without a name or a start date
 
 - **WHEN** guest `G1` calls `POST /trips` with `{ "destinationPlaceId": "fake-cau-rong", "dayCount": 3 }`
-- **THEN** the system answers `201` with `name` `"Cầu Rồng"`, `destination` `{ "name": "Cầu Rồng", "address": "Phường Hải Châu, Thành phố Đà Nẵng", "location": { "lat": 16.0611, "lng": 108.2272 } }`, `dayCount` `3`, `startDate` `null`, an `id` that is a UUID, and `createdAt` equal to `updatedAt`
+- **THEN** the system answers `201` with `name` `null`, `destination` `{ "name": "Cầu Rồng", "address": "Phường Hải Châu, Thành phố Đà Nẵng", "location": { "lat": 16.0611, "lng": 108.2272 } }`, `dayCount` `3`, `startDate` `null`, an `id` that is a UUID, and `createdAt` equal to `updatedAt`
 - **AND** `GET /trips/<that id>` by `G1` answers `200` with the same trip
 
 #### Scenario: Trip with a name and a start date
@@ -25,10 +27,11 @@ WHEN an authenticated client calls `POST /trips` with a valid `destinationPlaceI
 - **WHEN** user `U1` calls `POST /trips` with `{ "destinationPlaceId": "fake-ho-xuan-huong", "name": "  Đà Lạt mùa xuân  ", "dayCount": 2, "startDate": "2027-01-15" }`
 - **THEN** the system answers `201` with `name` `"Đà Lạt mùa xuân"`, `destination.name` `"Hồ Xuân Hương"` and `startDate` `"2027-01-15"`
 
-#### Scenario: Destination with a name longer than 100 characters
+#### Scenario: Only the place reference is stored
 
-- **WHEN** guest `G1` calls `POST /trips` without a `name` for a place whose name the map provider returns as 120 characters `"a"`
-- **THEN** the system answers `201` with a `name` of 100 characters `"a"` and `destination.name` of 120 characters `"a"`
+- **WHEN** guest `G1` calls `POST /trips` with `{ "destinationPlaceId": "fake-cau-rong", "dayCount": 3 }`
+- **THEN** the stored trip holds the place reference `fake-cau-rong` and a `null` name
+- **AND** nothing in storage holds `"Cầu Rồng"`, `"Phường Hải Châu, Thành phố Đà Nẵng"`, `16.0611` or `108.2272`
 
 #### Scenario: Place the map provider does not know
 
@@ -83,7 +86,22 @@ IF a `POST /trips` or `PATCH /trips/:tripId` body has a `name` outside 1 to 100 
 
 ### Requirement: REQ-46-3 Read own trips
 
-WHEN an authenticated client calls `GET /trips` or `GET /trips/:tripId`, the system SHALL answer `200` with trips the caller owns only: all of them under `trips`, the most recently created first, or the one with that id.
+WHEN an authenticated client calls `GET /trips` or `GET /trips/:tripId`, the system SHALL answer `200` with trips the caller owns only, all of them under `trips` with the most recently created first, or the one with that id, each with the destination the map provider returns for its place reference, and IF the map provider cannot return a destination, THEN the system SHALL answer that trip with `destination` `null`.
+
+#### Scenario: Destination is read from the map provider
+
+- **WHEN** guest `G1` owns a trip created with `destinationPlaceId` `fake-cau-rong` and calls `GET /trips/<its id>`, and then `GET /trips`
+- **THEN** both answers hold the trip with `destination.name` `"Cầu Rồng"` and `destination.location` `{ "lat": 16.0611, "lng": 108.2272 }`, and the map provider received the place reference `fake-cau-rong` once for each answer
+
+#### Scenario: Map provider failure while reading
+
+- **WHEN** guest `G1` owns the trip `{ "name": "Huế", "dayCount": 2 }` and calls `GET /trips/<its id>` and `GET /trips` while the map provider fails
+- **THEN** both answers are `200` and hold the trip with `name` `"Huế"`, `dayCount` `2` and `destination` `null`
+
+#### Scenario: Place the map provider no longer knows
+
+- **WHEN** guest `G1` owns a trip whose stored place reference the map provider answers as unknown, and calls `GET /trips/<its id>`
+- **THEN** the system answers `200` with `destination` `null`
 
 #### Scenario: List in creation order, newest first
 
@@ -117,7 +135,7 @@ WHEN the owner of a trip calls `PATCH /trips/:tripId` with at least one valid fi
 #### Scenario: Rename only
 
 - **WHEN** guest `G1` owns the trip `{ "name": "Huế", "dayCount": 2, "startDate": "2027-01-15" }` and calls `PATCH` on it with `{ "name": "Huế mùa xuân" }`
-- **THEN** the system answers `200` with `name` `"Huế mùa xuân"`, `dayCount` `2`, `startDate` `"2027-01-15"`, and an unchanged `destination` and `createdAt`
+- **THEN** the system answers `200` with `name` `"Huế mùa xuân"`, `dayCount` `2`, `startDate` `"2027-01-15"`, `destination.name` `"Cầu Rồng"` and an unchanged `createdAt`
 - **AND** `updatedAt` is not earlier than `createdAt`
 
 #### Scenario: More days

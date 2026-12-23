@@ -21,8 +21,8 @@
 
 | Topic | Choice | Rejected |
 | --- | --- | --- |
-| Destination | The client sends `destinationPlaceId`; the api reads name, address and location from the `MAP_PROVIDER` port and stores them with the `ref_id` | Name and coordinates sent by the client: anyone can store made-up data. Free text: no location for the map of #48 |
-| Trip name | Optional on create, defaults to the destination's name; can be changed later | Required name: one more box before the plan starts. A sentence built by the api ("Chuyến đi ..."): the api would hold display text in one language |
+| Destination | The client sends `destinationPlaceId`; the api checks it with one `getPlace` and stores only that `ref_id`. Each response reads name, address and location from the `MAP_PROVIDER` port again | Storing name, address and coordinates: VietMap's terms on storing place data are not confirmed in writing (rule in `CLAUDE.md`, raised in the review of PR #51). Name and coordinates sent by the client: made-up data |
+| Trip name | Optional and `null` until the person names the trip; the web shows the destination's name in its place | Default name copied from the destination: that stores VietMap's text. Required name: one more box before the plan starts |
 | Dates on the wire | `startDate` and `dayCount`; the web turns "Ngày đi" and "Ngày về" into them | `endDate` in the API: two fields that can disagree with `dayCount` |
 | Days of a trip | A number `dayCount` on the trip; day `n` is 1 to `dayCount` | A `trip_days` table: rows to keep in step with the number, nothing to store on a day yet |
 | Start date | Optional `date` column, `YYYY-MM-DD` on the wire | Required date: a person plans before fixing dates. Timestamp: a trip day has no time zone |
@@ -79,12 +79,8 @@ erDiagram
   trips {
     uuid id PK
     uuid owner_id FK "users.id, on delete cascade"
-    text name "1 to 100 characters"
-    text destination_name
-    text destination_address
-    double destination_lat
-    double destination_lng
-    text destination_ref_id "VietMap ref_id"
+    text name "nullable, 1 to 100 characters"
+    text destination_ref_id "VietMap ref_id, the only VietMap data"
     smallint day_count "1 to 30"
     date start_date "nullable"
     timestamptz created_at
@@ -180,14 +176,14 @@ The transfer runs before the guest row is deleted, inside the same transaction, 
 | `PATCH /trips/:tripId` | access token, owner | `200` trip | `400`, `401`, `404 RESOURCE_NOT_FOUND` |
 | `DELETE /trips/:tripId` | access token, owner | `204` | `401`, `404 RESOURCE_NOT_FOUND` |
 
-No new error code and no new env variable. `PATCH` never calls the map provider: the destination of a trip does not change.
+No new error code and no new env variable. Every success answer that carries a trip reads its destination from the map provider (one `getPlace` per trip); a failed read gives `destination: null`, never an error, except on `POST`, where the place must be found for the trip to be created.
 
 ## Shared schemas (`packages/shared/src/schemas/trips.schema.ts`)
 
 | Name | Shape |
 | --- | --- |
 | `TRIP_NAME_MAX_LENGTH`, `TRIP_DAY_COUNT_MIN`, `TRIP_DAY_COUNT_MAX` | `100`, `1`, `30` |
-| `TripSchema` | `id` uuid, `name`, `destination` (`name`, `address`, `location`), `dayCount`, `startDate` (`YYYY-MM-DD` or `null`), `createdAt`, `updatedAt` |
+| `TripSchema` | `id` uuid, `name` (or `null`), `destination` (`name`, `address`, `location`, or `null`), `dayCount`, `startDate` (`YYYY-MM-DD` or `null`), `createdAt`, `updatedAt` |
 | `CreateTripRequestSchema` | `destinationPlaceId` (the `placeId` pattern of the places schema), `dayCount`, optional `name` (trimmed), optional `startDate` |
 | `UpdateTripRequestSchema` | any of the three, at least one |
 | `TripListResponseSchema` | `{ trips: Trip[] }` |
@@ -210,11 +206,11 @@ No new error code and no new env variable. `PATCH` never calls the map provider:
 | `/trips` | heading level 1 | "Chuyến đi của tôi" |
 | `/trips` | link to `/` | "Tạo chuyến đi" |
 | `/trips` | empty state | "Bạn chưa có chuyến đi nào." |
-| `/trips` | each trip | a link named after the trip, with the destination name and "3 ngày" |
+| `/trips` | each trip | a link named with the trip name, else the destination name, else "Chuyến đi chưa đặt tên"; with the destination name when it is known and "3 ngày" |
 | `/trips`, `/trips/[tripId]` | load or save error, alert with retry | "Không tải được chuyến đi.", "Không lưu được chuyến đi.", "Thử lại" |
-| `/trips/[tripId]` | destination under the heading | "Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng" |
+| `/trips/[tripId]` | destination under the heading; when it is `null` | "Cầu Rồng · Phường Hải Châu, Thành phố Đà Nẵng"; "Chưa tải được thông tin điểm đến." |
 | `/trips/[tripId]` | edit form fields | "Tên chuyến đi", "Số ngày", "Ngày đi (không bắt buộc)"; errors "Nhập tên chuyến đi (tối đa 100 ký tự).", "Số ngày từ 1 đến 30.", "Ngày đi không hợp lệ." |
-| `/trips/[tripId]` | heading level 1 | the trip name |
+| `/trips/[tripId]` | heading level 1 | the trip name, else the destination name, else "Chuyến đi chưa đặt tên" |
 | `/trips/[tripId]` | one section per day, heading level 2 | "Ngày 1", or "Ngày 1 · 15/01/2027" with a start date |
 | `/trips/[tripId]` | day without places | "Chưa có địa điểm." |
 | `/trips/[tripId]` | buttons | "Sửa", "Lưu", "Huỷ", "Xoá chuyến đi" |
@@ -225,13 +221,13 @@ After a successful create the web goes to `/trips/<id>`. The three pages start t
 
 ## Decisions (details)
 
-- **The api looks the destination up.** `destinationPlaceId` is the `placeId` of a suggestion. The api calls `getPlace` once and stores what the provider returns, so a client cannot store a made-up name or location, and #47 will store stop places the same way. The cost is one Place v4 transaction per created trip and two more answers of `POST /trips` (`404`, `502`).
-- **Destination data is stored.** The owner decided on 2026-12-22 to keep the VietMap name, address and coordinates with the `ref_id`, and to refresh them later. `CLAUDE.md` is updated in this change; VietMap's written terms are still an open point for the owner.
+- **Only the `ref_id` is stored.** `destinationPlaceId` is the `placeId` of a suggestion. On `POST` the api calls `getPlace` once to refuse a reference the provider does not know (`404`, `502`), stores the reference alone, and answers with the destination it just read. Every later response calls `getPlace` again for each trip in it; the calls of a list run together. No cache: caching VietMap data is under the same unconfirmed terms.
+- **A destination that cannot be read is `null`, not an error.** A person must still reach, rename and delete their trips while VietMap is down or after a `ref_id` stops resolving, so reads answer `200` with `destination: null`. The web shows "Chưa tải được thông tin điểm đến." and, for a trip without a name, "Chuyến đi chưa đặt tên".
 - **Dates in the form.** "Ngày đi" and "Ngày về" are both set or both empty. With both set, the web sends `startDate` and `dayCount` = days between them plus 1 (15/01 to 17/01 is 3) and hides "Số ngày"; a range over 30 days is refused in the form. With both empty, it sends the number typed in "Số ngày". The api only knows `startDate` and `dayCount`.
 - **List ties and delete.** Trips created at the same instant are listed by `id` ascending. After a delete the web goes to `/trips`.
 - **A reload never replaces a guest that may still exist.** A page starts a guest session only when the session restore answered "no session" (`401` or no cookie). When the restore fails another way (network error, `5xx`), the page shows its load error with "Thử lại", which restores again; starting a guest there would replace the refresh cookie and orphan the trips of the guest. On the home page the same rule shows "Không tải được gợi ý địa điểm." or "Không tạo được chuyến đi.".
 - **Start date range.** `2000-01-01` to `2100-12-31`: PostgreSQL has no year 0, and a date outside this range is a typing mistake. The web shows "Ngày đi không hợp lệ." for it.
-- **Default name.** Without a `name`, the trip is named with the first 100 characters of the destination's name, so the name always fits the limit of REQ-46-2.
+- **No default name.** The trip name is the person's own text. An unnamed trip has `name: null`, and the web shows the destination's name as its title.
 - **Days are a number, not rows.** Nothing is stored per day in this change. #47 stores stops with a day number; whether a day row is needed is decided there, with its data.
 - **Malformed ids answer 404.** `GET /trips/abc` cannot name a trip, so it gets the answer of a trip that does not exist. The param schema is checked in the service path that leads to `assertOwned`, not by the validation pipe that would answer `400`.
 - **`TripsDataModule`.** `AuthModule` must know the trips transfer, and `TripsModule` must import `AuthModule` for the guard. A data module without an auth import breaks the cycle and gives both the same repository instance.
@@ -244,7 +240,9 @@ After a successful create the web goes to `/trips/<id>`. The three pages start t
 | Risk | Mitigation |
 | --- | --- |
 | Any search result can be a destination, a café as well as a city | Accepted for now: the destination is a label and a map centre; filtering to cities needs a VietMap parameter that is not confirmed |
-| Each created trip costs one VietMap transaction | 60,000 free transactions; the abuse limit below also caps this |
+| Reading costs VietMap transactions: 1 per trip in each response, so a list of N trips costs N on every visit, and an itinerary of #47 will cost one per stop | Accepted by the owner to follow VietMap's terms; 60,000 free transactions. Revisit when VietMap answers in writing: storing or caching would remove the cost |
+| A list of N trips waits for N provider calls (5 s timeout each, run together) | A slow provider delays the list by at most the timeout; the trips still come back, with `destination: null` |
+| A `ref_id` may stop resolving over time (stability not documented) | The trip stays usable with `destination: null`; ask VietMap with the terms question |
 | A guest token used after its guest was merged into an account (a second tab) answers `500` on `POST /trips`: the owner row is gone | Known gap, shared with every future owned resource: the access token of a deleted user stays valid until it expires (15 minutes). To be fixed in `auth`, not here |
 | A script creates guests and trips without end | Out of scope here, as for guest sessions; a per-owner limit and rate limiting come with the first abuse report or before public launch |
 | `GET /trips` returns every trip of the owner | A person has a handful of trips; paging is added when the list is shown with more than a screen of items |

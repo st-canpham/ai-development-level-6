@@ -261,6 +261,13 @@ Notes for 4b.3 (what the tests pin beyond the spec text):
 - The default name is the first 100 characters as `String.prototype.slice` counts them (tested with ASCII only); `0001-01-01`, `1900-01-01` and `9999-12-31` are refused like the dates of the scenario.
 - [x] 4b.3 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
 
+## 4c. Store only the place reference (owner's decision after the review of PR #51)
+
+- [ ] 4c.1 Spec, design and proposal: only the VietMap `ref_id` of a destination is stored; `name` is `null` until the person names the trip; every response reads the destination from the map provider, `destination: null` when it cannot (REQ-46-1, REQ-46-3). Restore the `CLAUDE.md` line of `main`.
+- [ ] 4c.2 Stub (source only): shared `TripSchema` (`name` and `destination` nullable); `trips` table without the four destination columns and with a nullable `name`, migration `0002_trips` regenerated (never released); repository record and port types; web texts "Chuyến đi chưa đặt tên" and "Chưa tải được thông tin điểm đến." with their places. Behavior of the service and pages is left for 4c.4.
+- [ ] 4c.3 Red tests (test-writer, test files only): change the tests that pin the old behavior and add the new scenarios of REQ-46-1 and REQ-46-3 (stored row, provider call per response, `destination: null` on failure and on an unknown reference, `name: null`), unit and browser e2e. Paste the red summary here.
+- [ ] 4c.4 Green (implementer, source only); verify `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check` and `pnpm test:e2e`.
+
 ## 5. Review and gates
 
 - [x] 5.1 Manual check on the worktree with the real VietMap provider (2026-12-23, headless Chromium): on `/`, typing "đà nẵng" lists 5 VietMap suggestions (first "Thành phố Đà Nẵng"); with "Ngày đi" 15/01/2027 and "Ngày về" 17/01/2027 the form shows "3 ngày"; "Bắt đầu lên kế hoạch" opens the trip page with "Ngày 1 · 15/01/2027" to "Ngày 3 · 17/01/2027"; a reload keeps the guest and the trip; `/trips` lists it; the browser sends nothing to VietMap; `/docs` lists the five endpoints with Bearer auth. Edit, delete and the Google sign-in were not repeated by hand: the browser e2e covers them with the fake provider. Seen: a city as destination shows its name twice ("Thành phố Đà Nẵng · Thành phố Đà Nẵng"), because VietMap returns the same text as name and address.

@@ -8,8 +8,8 @@ Spec tier: **Full** (7 requirements, new data model, api and web).
 
 ## What Changes
 
-- New table `trips`: owner, name, destination (name, address, location and VietMap `ref_id`), number of days, optional start date.
-- `POST /trips` takes a `destinationPlaceId` from the place search and looks the place up through the `MAP_PROVIDER` port, so the stored destination never comes from the client. The name is optional and defaults to the destination's name.
+- New table `trips`: owner, optional name, the VietMap `ref_id` of the destination, number of days, optional start date.
+- `POST /trips` takes a `destinationPlaceId` from the place search. Of VietMap's data only that reference is stored: the name, address and location of the destination are read through the `MAP_PROVIDER` port for each response, and a response carries `destination: null` when the provider cannot return them. The name is optional and stays `null` until the person names the trip; the web then shows the destination's name.
 - api: `POST /trips`, `GET /trips`, `GET /trips/:tripId`, `PATCH /trips/:tripId`, `DELETE /trips/:tripId`, all behind the access token; a guest session is enough.
 - A trip is visible to its owner only; a missing trip and another person's trip get the same `404 RESOURCE_NOT_FOUND` (REQ-13-7).
 - The trips of a guest move with the guest when it signs in with Google: the trips module registers the transfer that `add-guest-and-google-sign-in` left a hook for.
@@ -32,8 +32,8 @@ None. `auth` keeps REQ-13-3 and REQ-13-7 as written; this change is the first ow
 - `packages/shared`: `trips.schema.ts`.
 - `apps/api`: `modules/trips` (controller, service, DTOs, repository port with Drizzle and in-memory adapters, guest transfer), `AuthModule` gets the trips transfer in `OWNED_RESOURCE_TRANSFERS`, `AppModule`.
 - `apps/web`: home page `/`, routes `/trips` and `/trips/[tripId]`, `trip.service.ts`, header link, `messages/{vi,en}/trips.json`, shadcn `input`, `label` and `card` if missing.
-- No new env variable. One Place v4 call to VietMap per created trip (1 transaction) when `MAP_PROVIDER=vietmap`.
-- `CLAUDE.md`: the line that says to store only the VietMap `ref_id` changes to the owner's decision of 2026-12-22: name, address and coordinates are stored with the `ref_id`; VietMap's written terms are still to be obtained.
+- No new env variable. With `MAP_PROVIDER=vietmap`, one Place v4 call (1 transaction) per trip in every response: creating, opening or changing a trip costs 1, listing N trips costs N.
+- `CLAUDE.md` is unchanged: the rule to store only the VietMap `ref_id` until the terms are confirmed in writing holds (owner's decision of 2026-12-23, after review of PR #51).
 
 ## Out of scope
 
