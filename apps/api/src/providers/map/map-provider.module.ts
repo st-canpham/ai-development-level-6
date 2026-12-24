@@ -2,7 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema';
 import { FakeMapProvider } from './fake-map.provider';
-import { FAKE_PLACES } from './fake-places';
+import { FAKE_CITIES, FAKE_PLACES } from './fake-places';
 import { MAP_PROVIDER, type MapProvider } from './map-provider.interface';
 import { VietmapMapProvider } from './vietmap-map.provider';
 
@@ -21,7 +21,9 @@ export interface MapProviderSettings {
 export const createMapProvider = (
   settings: MapProviderSettings,
 ): MapProvider => {
-  if (settings.provider === 'fake') return new FakeMapProvider(FAKE_PLACES);
+  if (settings.provider === 'fake') {
+    return new FakeMapProvider(FAKE_PLACES, FAKE_CITIES);
+  }
   // validateEnv refuses this at start-up; kept so the adapter never gets an
   // empty or blank key from another caller.
   if (

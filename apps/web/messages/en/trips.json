@@ -1,0 +1,61 @@
+{
+  "dayCount": "{count, plural, one {# day} other {# days}}",
+  "loading": "Loading…",
+  "loadError": "Could not load the trip.",
+  "saveError": "Could not save the trip.",
+  "retry": "Retry",
+  "untitled": "Untitled trip",
+  "destinationUnavailable": "The destination details could not be loaded.",
+  "create": {
+    "formLabel": "Create a trip",
+    "destinationLabel": "Where do you want to go?",
+    "startDateLabel": "Start date (optional)",
+    "endDateLabel": "End date (optional)",
+    "clearStartDate": "Clear the start date",
+    "clearEndDate": "Clear the end date",
+    "dayCountLabel": "Number of days",
+    "submit": "Start planning",
+    "suggestionsError": "Could not load place suggestions.",
+    "saveError": "Could not create the trip.",
+    "errors": {
+      "destinationRequired": "Pick a destination from the list.",
+      "dayCountRange": "The number of days is from {min} to {max}.",
+      "datesIncomplete": "Pick both a start date and an end date.",
+      "endBeforeStart": "The end date cannot be before the start date.",
+      "tooLong": "A trip is at most {max} days long."
+    }
+  },
+  "list": {
+    "title": "My trips",
+    "createLink": "Create a trip",
+    "empty": "You have no trips yet."
+  },
+  "detail": {
+    "destination": "{name} · {address}",
+    "day": "Day {number}",
+    "dayWithDate": "Day {number} · {date}",
+    "noPlaces": "No places yet.",
+    "edit": "Edit",
+    "delete": "Delete trip",
+    "notFound": "Trip not found.",
+    "backToList": "Back to the trip list",
+    "editForm": {
+      "formLabel": "Edit the trip",
+      "nameLabel": "Trip name",
+      "dayCountLabel": "Number of days",
+      "startDateLabel": "Start date (optional)",
+      "clearStartDate": "Clear the start date",
+      "save": "Save",
+      "cancel": "Cancel",
+      "errors": {
+        "nameInvalid": "Enter a trip name (at most {max} characters).",
+        "dayCountRange": "The number of days is from {min} to {max}."
+      }
+    },
+    "deleteDialog": {
+      "title": "Delete this trip?",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    }
+  }
+}

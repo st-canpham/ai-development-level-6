@@ -2,9 +2,18 @@
   "appName": "Travel Map",
   "header": {
     "home": "Trang chủ",
+    "trips": "Chuyến đi",
     "map": "Bản đồ"
   },
   "footer": {
     "copyright": "Lab AI-Driven Development · Level 6"
+  },
+  "datePicker": {
+    "placeholder": "Chọn ngày",
+    "previousMonth": "Tháng trước",
+    "nextMonth": "Tháng sau",
+    "day": "{weekday}, ngày {day} tháng {month} năm {year}",
+    "today": "Hôm nay, {day}",
+    "selected": "{day}, đã chọn"
   }
 }

@@ -216,6 +216,83 @@ describe('REQ-11-1 PlaceService.autocomplete', () => {
   });
 });
 
+// OpenSpec change trips-city-destination (PBI-46): the destination box of the
+// home page searches cities. The contract pinned here:
+// `PlaceService.autocomplete({ q, lat, lng, type: 'city' }, signal?)`, the
+// query being the `PlaceAutocompleteQuery` of @travel/shared.
+describe('REQ-46-10 PlaceService.autocomplete with a type', () => {
+  const DA_LAT_CITY = {
+    placeId: 'fake-thanh-pho-da-lat',
+    name: 'Thành phố Đà Lạt',
+    address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+  };
+
+  it('REQ-46-10: a city search gets /places/autocomplete with q, lat, lng and type=city, and resolves to the cities (REQ-46-8)', async () => {
+    handle = () => ({ status: 200, data: { suggestions: [DA_LAT_CITY] } });
+
+    const suggestions = await new PlaceService().autocomplete({
+      q: 'đà lạt',
+      lat: 16.0471,
+      lng: 108.2208,
+      type: 'city',
+    });
+
+    expect(suggestions).toEqual([DA_LAT_CITY]);
+    expect(calls.map(describeCall)).toEqual([
+      {
+        method: 'get',
+        url: 'http://api.test/places/autocomplete',
+        parameters: [
+          ['lat', '16.0471'],
+          ['lng', '108.2208'],
+          ['q', 'đà lạt'],
+          ['type', 'city'],
+        ],
+        authClient: 'web',
+        authorization: 'Bearer guest-access',
+      },
+    ]);
+  });
+
+  it('REQ-46-10: a search without a type, or with type undefined, sends no type parameter (the search of /map is unchanged)', async () => {
+    handle = () => ({ status: 200, data: { suggestions: [] } });
+    const service = new PlaceService();
+
+    await service.autocomplete({ q: 'đà lạt', lat: 16.0471, lng: 108.2208 });
+    await service.autocomplete({
+      q: 'đà lạt',
+      lat: 16.0471,
+      lng: 108.2208,
+      type: undefined,
+    });
+
+    expect(calls.map((config) => describeCall(config).parameters)).toEqual([
+      [
+        ['lat', '16.0471'],
+        ['lng', '108.2208'],
+        ['q', 'đà lạt'],
+      ],
+      [
+        ['lat', '16.0471'],
+        ['lng', '108.2208'],
+        ['q', 'đà lạt'],
+      ],
+    ]);
+  });
+
+  it('REQ-46-10: a city search hands its signal to the request', async () => {
+    handle = () => ({ status: 200, data: { suggestions: [] } });
+    const controller = new AbortController();
+
+    await new PlaceService().autocomplete(
+      { q: 'đà lạt', lat: 16.0471, lng: 108.2208, type: 'city' },
+      controller.signal,
+    );
+
+    expect(calls.map((config) => config.signal)).toEqual([controller.signal]);
+  });
+});
+
 describe('REQ-11-3 PlaceService.getPlace', () => {
   it('REQ-11-3: gets /places/fake-cau-rong as the signed-in guest and resolves to the place with its location', async () => {
     handle = () => ({ status: 200, data: CAU_RONG });

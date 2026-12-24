@@ -2,9 +2,18 @@
   "appName": "Travel Map",
   "header": {
     "home": "Home",
+    "trips": "Trips",
     "map": "Map"
   },
   "footer": {
     "copyright": "AI-Driven Development Lab · Level 6"
+  },
+  "datePicker": {
+    "placeholder": "Pick a date",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "day": "{weekday}, {day}/{month}/{year}",
+    "today": "Today, {day}",
+    "selected": "{day}, selected"
   }
 }

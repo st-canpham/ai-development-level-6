@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PLACE_AUTOCOMPLETE_TYPES,
   PLACE_ERROR_CODES,
   PLACE_ID_MAX_LENGTH,
   PLACE_QUERY_MAX_LENGTH,
@@ -167,6 +168,49 @@ describe('REQ-11-2 PlaceAutocompleteQuerySchema', () => {
     expect(shortQuery.error?.issues.map((issue) => issue.path)).toEqual([
       ['q'],
     ]);
+  });
+});
+
+// OpenSpec change trips-city-destination (PBI-46): the optional `type` of the
+// autocomplete query. The stub commit holds the whole schema, so these tests
+// pass before the green step by design.
+describe('REQ-46-8 PlaceAutocompleteQuerySchema type', () => {
+  const DA_LAT_QUERY = { q: 'đà lạt', ...DA_NANG };
+
+  it('REQ-46-8: the only type of place a search can be limited to is "city"', () => {
+    expect([...PLACE_AUTOCOMPLETE_TYPES]).toEqual(['city']);
+  });
+
+  it('REQ-46-8: a query without type is read without a type key', () => {
+    const parsed = PlaceAutocompleteQuerySchema.parse(DA_LAT_QUERY);
+
+    expect(parsed).toEqual({ q: 'đà lạt', lat: 16.0471, lng: 108.2208 });
+    expect('type' in parsed).toBe(false);
+  });
+
+  it('REQ-46-8: type=city is kept as "city"', () => {
+    expect(
+      PlaceAutocompleteQuerySchema.parse({ ...DA_LAT_QUERY, type: 'city' }),
+    ).toEqual({ q: 'đà lạt', lat: 16.0471, lng: 108.2208, type: 'city' });
+  });
+
+  it.each([
+    ['"street"', 'street'],
+    ['the empty value type=', ''],
+    ['"City" (another letter case)', 'City'],
+    ['"city " (a space after)', 'city '],
+    ['"cities"', 'cities'],
+    ['a number', 1],
+    ['null', null],
+    ['a list ["city"] (type given twice)', ['city']],
+  ])('REQ-46-8: refuses the type %s, naming the field type', (_label, type) => {
+    const parsed = PlaceAutocompleteQuerySchema.safeParse({
+      ...DA_LAT_QUERY,
+      type,
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([['type']]);
   });
 });
 

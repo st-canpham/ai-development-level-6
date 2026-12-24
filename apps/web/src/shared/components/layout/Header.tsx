@@ -16,6 +16,7 @@ import { cn } from '@shared/utils/cn';
 
 const NAV_ITEMS = [
   { href: '/', labelKey: 'header.home' },
+  { href: '/trips', labelKey: 'header.trips' },
   { href: '/map', labelKey: 'header.map' },
 ] as const;
 

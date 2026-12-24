@@ -125,6 +125,91 @@ describe('REQ-11-1 PlacesService.autocomplete', () => {
   });
 });
 
+// OpenSpec change trips-city-destination (PBI-46): `type=city` goes to the map
+// port as it came; a search without it reaches the port exactly as before.
+describe('REQ-46-8 PlacesService.autocomplete with a type', () => {
+  const DA_LAT_CITY = {
+    placeId: 'fake-thanh-pho-da-lat',
+    name: 'Thành phố Đà Lạt',
+    address: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+  };
+
+  it('REQ-46-8: type "city" asks the map provider once with type "city" and answers its suggestions', async () => {
+    const { map, service } = createService({
+      autocompletePlaces: vi.fn<MapProvider['autocompletePlaces']>(() =>
+        Promise.resolve([DA_LAT_CITY]),
+      ),
+    });
+
+    await expect(
+      service.autocomplete({
+        q: 'đà lạt',
+        lat: 16.0471,
+        lng: 108.2208,
+        type: 'city',
+      }),
+    ).resolves.toEqual({ suggestions: [DA_LAT_CITY] });
+    expect(map.autocompletePlaces.mock.calls).toEqual([
+      [
+        {
+          query: 'đà lạt',
+          near: { lat: 16.0471, lng: 108.2208 },
+          type: 'city',
+        },
+      ],
+    ]);
+    expect(map.getPlace).toHaveBeenCalledTimes(0);
+  });
+
+  it('REQ-46-8: without a type the input of the map provider has no type key (REQ-11-7 unchanged)', async () => {
+    const { map, service } = createService();
+
+    await service.autocomplete({ q: 'đà lạt', lat: 16.0471, lng: 108.2208 });
+
+    const [input] = map.autocompletePlaces.mock.calls[0] ?? [];
+    expect(input).toEqual({
+      query: 'đà lạt',
+      near: { lat: 16.0471, lng: 108.2208 },
+    });
+    expect(Object.keys(input ?? {}).sort()).toEqual(['near', 'query']);
+  });
+
+  it.each([
+    [5, 5],
+    [6, 5],
+    [10, 5],
+  ])(
+    'REQ-46-8: %i cities of the provider are answered as its first %i, in its order',
+    async (given, answered) => {
+      const { service } = createService({
+        autocompletePlaces: vi.fn<MapProvider['autocompletePlaces']>(() =>
+          Promise.resolve(suggestions(given)),
+        ),
+      });
+
+      await expect(
+        service.autocomplete({ ...DA_NANG_QUERY, type: 'city' }),
+      ).resolves.toEqual({
+        suggestions: suggestions(given).slice(0, answered),
+      });
+    },
+  );
+
+  it('REQ-46-8: a MapProviderError of a city search is 502 MAP_PROVIDER_UNAVAILABLE (REQ-11-4)', async () => {
+    const { service } = createService({
+      autocompletePlaces: vi.fn<MapProvider['autocompletePlaces']>(() =>
+        Promise.reject(new MapProviderError()),
+      ),
+    });
+
+    const error = await failureOf(() =>
+      service.autocomplete({ ...DA_NANG_QUERY, type: 'city' }),
+    );
+
+    expectHttpError(error, UNAVAILABLE);
+  });
+});
+
 describe('REQ-11-3 PlacesService.getPlace', () => {
   it('REQ-11-3: answers the place of the provider, with its location', async () => {
     const { map, service } = createService({

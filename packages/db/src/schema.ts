@@ -1,8 +1,12 @@
 // Drizzle table definitions. Tables are added with the features that need them.
+import { sql } from 'drizzle-orm';
 import {
+  check,
+  date,
   index,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -52,5 +56,38 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 );
 
+/**
+ * A trip of one person, guest or signed in (OpenSpec change add-trips). Of
+ * the map provider's data only `destination_ref_id` is stored: the lookup
+ * reference of the picked place (VietMap `ref_id`). Its name, address and
+ * location are read from the provider for each response.
+ * Days are the numbers 1 to `day_count`; nothing is stored per day yet.
+ */
+export const trips = pgTable(
+  'trips',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * The person's own text, 1 to 100 characters (`TRIP_NAME_MAX_LENGTH` in
+     * @travel/shared); null until the person names the trip.
+     */
+    name: text('name'),
+    destinationRefId: text('destination_ref_id').notNull(),
+    dayCount: smallint('day_count').notNull(),
+    /** Calendar date of day 1 as `YYYY-MM-DD`; null while no date is chosen. */
+    startDate: date('start_date', { mode: 'string' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('trips_owner_id_created_at_idx').on(table.ownerId, table.createdAt),
+    check('trips_day_count_check', sql`${table.dayCount} between 1 and 30`),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
+export type TripRow = typeof trips.$inferSelect;

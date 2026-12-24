@@ -279,6 +279,51 @@ describe('REQ-13-5 AuthService.restore', () => {
   });
 });
 
+// OpenSpec change add-trips, review correction (design: "A reload never
+// replaces a guest that may still exist"). `restore` answers `null` only for
+// "no session" (401); every other failure rejects, so a page can show its load
+// error with "Thử lại" and never starts a guest in its place. The page side of
+// the rule (AuthContext, useSessionLoad) needs a DOM: test/e2e/trips.spec.ts.
+describe('REQ-46-3 AuthService.restore tells "no session" from a failed restore', () => {
+  it('REQ-46-3: a refresh answered 503 rejects with that answer and sends no POST /auth/guest', async () => {
+    handle = () => ({ status: 503, data: { statusCode: 503 } });
+
+    const error = await caught(new AuthService().restore());
+
+    expect(error.response?.status).toBe(503);
+    expect(calls.map((call) => call.url)).toEqual(['auth/refresh']);
+    expect(authSessionStore.getSession()).toBe(null);
+  });
+
+  it('REQ-46-3: a refresh that gets no answer (network error) rejects with that error and sends no POST /auth/guest', async () => {
+    const offline = new AxiosError('Network Error', AxiosError.ERR_NETWORK);
+    handle = () => {
+      throw offline;
+    };
+
+    const error = await caught(new AuthService().restore());
+
+    expect(error).toBe(offline);
+    expect(error.response).toBe(undefined);
+    expect(calls.map((call) => call.url)).toEqual(['auth/refresh']);
+    expect(authSessionStore.getSession()).toBe(null);
+  });
+
+  it('REQ-46-3: a refresh answered 401 is "no session": null, after 1 request', async () => {
+    handle = () => ({
+      status: 401,
+      data: {
+        statusCode: 401,
+        code: 'REFRESH_TOKEN_MISSING',
+        message: 'Missing refresh token',
+      },
+    });
+
+    await expect(new AuthService().restore()).resolves.toBe(null);
+    expect(calls.map((call) => call.url)).toEqual(['auth/refresh']);
+  });
+});
+
 describe('REQ-13-6 AuthService.signOut', () => {
   it('REQ-13-6: posts {} to /auth/logout with the cookie and clears the session', async () => {
     authSessionStore.set(tokens('user-access', USER));

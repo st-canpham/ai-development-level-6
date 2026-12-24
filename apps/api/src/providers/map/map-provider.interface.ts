@@ -17,6 +17,11 @@ export interface AutocompletePlacesInput {
   query: string;
   /** Results near this point rank first; places farther away still match. */
   near: LatLng;
+  /**
+   * `city`: only provinces, centrally-run cities, and cities and towns of
+   * district level (REQ-46-8). Left out: every kind of place.
+   */
+  type?: 'city';
 }
 
 export interface Route {

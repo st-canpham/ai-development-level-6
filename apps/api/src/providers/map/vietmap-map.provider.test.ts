@@ -622,3 +622,480 @@ describe('REQ-11-4 VietmapMapProvider timeout of 5000 ms', () => {
     expectSafeProviderError(error);
   });
 });
+
+// OpenSpec change trips-city-destination (PBI-46): the city search of the
+// VietMap adapter. One call with `layers=CITY,DIST` and `display_type=2` (the
+// 3-level address), then the first entry of `boundaries` decides whether an
+// item is a city, and of the cities the first is kept and each later one only
+// when its name holds the text (lower case, no diacritics, "đ" as "d").
+
+/** An entry of `boundaries`, with VietMap's own (snake case) field names. */
+type Boundary = Record<string, unknown>;
+
+const CITY_FULL_NAME = 'full_name';
+
+const boundary = (
+  type: number,
+  prefix: string,
+  fullName: string,
+): Boundary => ({
+  type,
+  id: 1,
+  name: fullName.slice(prefix.length + 1),
+  prefix,
+  [CITY_FULL_NAME]: fullName,
+});
+
+/** An Autocomplete v4 item (`display_type=2`) named after its first boundary. */
+const cityItem = (name: string, boundaries?: Boundary[]) => ({
+  [REF_ID]: `auto:${name}`,
+  distance: 1.5,
+  address: '',
+  name,
+  display: name,
+  ...(boundaries === undefined ? {} : { boundaries }),
+  categories: [],
+  [ENTRY_POINTS]: [],
+});
+
+const suggestionOf = (name: string) => ({
+  placeId: `auto:${name}`,
+  name,
+  address: '',
+});
+
+const DA_LAT_BOUNDARY = boundary(1, 'Thành phố', 'Thành phố Đà Lạt');
+const LAM_DONG_BOUNDARY = boundary(0, 'Tỉnh', 'Tỉnh Lâm Đồng');
+const CITY_SEARCH = {
+  query: 'đà lạt',
+  near: DA_NANG_CENTRE,
+  type: 'city' as const,
+};
+
+/** A city search with another text than "đà lạt". */
+const citySearch = (query: string) => ({ ...CITY_SEARCH, query });
+
+/** A city or town of district level, named by its full name. */
+const districtCity = (fullName: string, prefix = 'Thành phố') =>
+  cityItem(fullName, [boundary(1, prefix, fullName)]);
+
+/** A province or a centrally-run city, named by its full name. */
+const province = (fullName: string, prefix = 'Tỉnh') =>
+  cityItem(fullName, [boundary(0, prefix, fullName)]);
+
+const cityProvider = (items: unknown[]) =>
+  new VietmapMapProvider(
+    KEY,
+    answering(() => json(items)),
+  );
+
+describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city request', () => {
+  it('REQ-46-9: type "city" sends one GET to autocomplete/v4 with exactly apikey, text, focus, display_type=2 and layers=CITY,DIST', async () => {
+    const fetchFn = answering(() => json([]));
+    const provider = new VietmapMapProvider(KEY, fetchFn);
+
+    await provider.autocompletePlaces(CITY_SEARCH);
+
+    expect(describeCalls(fetchFn)).toEqual([
+      {
+        method: 'GET',
+        url: 'https://maps.vietmap.vn/api/autocomplete/v4',
+        parameters: [
+          ['apikey', 'test-services-key'],
+          ['display_type', '2'],
+          ['focus', '16.0471,108.2208'],
+          ['layers', 'CITY,DIST'],
+          ['text', 'đà lạt'],
+        ],
+      },
+    ]);
+  });
+
+  it('REQ-46-9: a city call is aborted after 5000 ms like every VietMap call (REQ-11-4)', async () => {
+    useFakeClock();
+    const fetchFn = slowFetch(null, () => json([]));
+    const provider = new VietmapMapProvider(KEY, fetchFn);
+
+    const call = track(provider.autocompletePlaces(CITY_SEARCH));
+    await vi.advanceTimersByTimeAsync(4999);
+    const statusAt4999 = call.status;
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(statusAt4999).toBe('pending');
+    expect(call.status).toBe('rejected');
+    expectSafeProviderError(call.value);
+  });
+
+  it.each([
+    ['HTTP 500', () => json({ error: 'Internal Server Error' }, 500)],
+    ['HTTP 423 "Your request is limited"', () => text(QUOTA_TEXT, 423)],
+    ['HTTP 200 with a JSON object', () => json({ data: [] })],
+  ])(
+    'REQ-46-9: a city call answered with %s rejects with a MapProviderError that holds no key and no provider text (REQ-11-4)',
+    async (_label, answer) => {
+      const provider = new VietmapMapProvider(KEY, answering(answer));
+
+      const error = await rejectionOf(provider.autocompletePlaces(CITY_SEARCH));
+
+      expectSafeProviderError(error);
+    },
+  );
+});
+
+describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city filter', () => {
+  it('REQ-46-9: with the text "a", of "Thành phố Đà Lạt", "Quận Ba Đình", "Huyện Côn Đảo", "Thị xã Sa Pa" and "Tỉnh Lâm Đồng" it keeps the city, the town and the province, in that order', async () => {
+    const provider = cityProvider([
+      cityItem('Thành phố Đà Lạt', [DA_LAT_BOUNDARY, LAM_DONG_BOUNDARY]),
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      cityItem('Huyện Côn Đảo', [boundary(1, 'Huyện', 'Huyện Côn Đảo')]),
+      cityItem('Thị xã Sa Pa', [boundary(1, 'Thị xã', 'Thị xã Sa Pa')]),
+      cityItem('Tỉnh Lâm Đồng', [LAM_DONG_BOUNDARY]),
+    ]);
+
+    await expect(provider.autocompletePlaces(citySearch('a'))).resolves.toEqual(
+      [
+        suggestionOf('Thành phố Đà Lạt'),
+        suggestionOf('Thị xã Sa Pa'),
+        suggestionOf('Tỉnh Lâm Đồng'),
+      ],
+    );
+  });
+
+  it('REQ-46-9: maps ref_id, name and address of a kept item as a search without a type does', async () => {
+    const provider = cityProvider([
+      {
+        [REF_ID]: 'auto:da-lat-city',
+        name: 'Thành phố Đà Lạt',
+        address: 'Tỉnh Lâm Đồng',
+        display: 'Thành phố Đà Lạt, Tỉnh Lâm Đồng',
+        boundaries: [DA_LAT_BOUNDARY, LAM_DONG_BOUNDARY],
+      },
+    ]);
+
+    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([
+      {
+        placeId: 'auto:da-lat-city',
+        name: 'Thành phố Đà Lạt',
+        address: 'Tỉnh Lâm Đồng',
+      },
+    ]);
+  });
+
+  it.each([
+    ['no boundaries', cityItem('Thành phố Đà Lạt')],
+    ['boundaries []', cityItem('Thành phố Đà Lạt', [])],
+    [
+      'a first boundary of type 2 (a ward)',
+      cityItem('Phường 1', [boundary(2, 'Phường', 'Phường 1')]),
+    ],
+    [
+      'a first boundary of type 2 followed by a city and a province',
+      cityItem('Phường 1', [
+        boundary(2, 'Phường', 'Phường 1'),
+        DA_LAT_BOUNDARY,
+        LAM_DONG_BOUNDARY,
+      ]),
+    ],
+    [
+      'a first boundary of type 1 "Quận" followed by a province',
+      cityItem('Quận Ba Đình', [
+        boundary(1, 'Quận', 'Quận Ba Đình'),
+        boundary(0, 'Thành phố', 'Thành phố Hà Nội'),
+      ]),
+    ],
+    [
+      'a first boundary of type 1 "Huyện"',
+      cityItem('Huyện Côn Đảo', [boundary(1, 'Huyện', 'Huyện Côn Đảo')]),
+    ],
+    [
+      'a first boundary of type 1 "Thị trấn"',
+      cityItem('Thị trấn Sa Pa', [boundary(1, 'Thị trấn', 'Thị trấn Sa Pa')]),
+    ],
+    [
+      'a first boundary of type 1 without a prefix',
+      cityItem('Đà Lạt', [{ type: 1, id: 1, name: 'Đà Lạt' }]),
+    ],
+    [
+      'a first boundary of type 3 "Thành phố"',
+      cityItem('Thành phố Đà Lạt', [{ ...DA_LAT_BOUNDARY, type: 3 }]),
+    ],
+    [
+      'a first boundary without a type',
+      cityItem('Thành phố Đà Lạt', [{ prefix: 'Thành phố', name: 'Đà Lạt' }]),
+    ],
+    [
+      'boundaries that is not a list',
+      { ...cityItem('Thành phố Đà Lạt'), boundaries: DA_LAT_BOUNDARY },
+    ],
+  ])('REQ-46-9: drops an item with %s', async (_label, item) => {
+    const provider = cityProvider([item]);
+
+    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([]);
+  });
+
+  it('REQ-46-9: an item without boundaries, one with [] and a ward together are no suggestions', async () => {
+    const provider = cityProvider([
+      cityItem('Đà Lạt'),
+      cityItem('Thành phố Đà Lạt', []),
+      cityItem('Phường 1', [boundary(2, 'Phường', 'Phường 1')]),
+    ]);
+
+    await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([]);
+  });
+
+  it.each([
+    [
+      'type 0 "Tỉnh"',
+      cityItem('Tỉnh Lâm Đồng', [LAM_DONG_BOUNDARY]),
+      'Tỉnh Lâm Đồng',
+    ],
+    [
+      'type 0 "Thành phố" (a centrally-run city)',
+      cityItem('Thành phố Đà Nẵng', [
+        boundary(0, 'Thành phố', 'Thành phố Đà Nẵng'),
+      ]),
+      'Thành phố Đà Nẵng',
+    ],
+    [
+      'type 0 without a prefix',
+      cityItem('Lâm Đồng', [{ type: 0, id: 68, name: 'Lâm Đồng' }]),
+      'Lâm Đồng',
+    ],
+    [
+      'type 1 "Thành phố" followed by a ward',
+      cityItem('Thành phố Hội An', [
+        boundary(1, 'Thành phố', 'Thành phố Hội An'),
+        boundary(2, 'Phường', 'Phường Minh An'),
+      ]),
+      'Thành phố Hội An',
+    ],
+    [
+      'type 1 "Thị xã"',
+      cityItem('Thị xã Sa Pa', [boundary(1, 'Thị xã', 'Thị xã Sa Pa')]),
+      'Thị xã Sa Pa',
+    ],
+  ])(
+    'REQ-46-9: keeps an item whose first boundary is %s',
+    async (_label, item, name) => {
+      const provider = cityProvider([item]);
+
+      await expect(provider.autocompletePlaces(CITY_SEARCH)).resolves.toEqual([
+        suggestionOf(name),
+      ]);
+    },
+  );
+
+  it('REQ-46-9: a kept boundary does not save an item whose ref_id or name is missing or ""', async () => {
+    const provider = cityProvider([
+      { ...cityItem('Tỉnh A', [LAM_DONG_BOUNDARY]), [REF_ID]: '' },
+      { ...cityItem('Tỉnh B', [LAM_DONG_BOUNDARY]), name: '' },
+      { name: 'Tỉnh C', address: '', boundaries: [LAM_DONG_BOUNDARY] },
+      cityItem('Tỉnh Lâm Đồng', [LAM_DONG_BOUNDARY]),
+    ]);
+
+    // "tỉnh" is in every name here, so only ref_id and name decide.
+    await expect(
+      provider.autocompletePlaces(citySearch('tỉnh')),
+    ).resolves.toEqual([suggestionOf('Tỉnh Lâm Đồng')]);
+  });
+
+  it('REQ-46-9: with the text "tỉnh", of 10 items, 4 "Quận" then "Tỉnh A" to "Tỉnh F", it returns the 6 provinces in order (the service keeps the first 5)', async () => {
+    const provinceNames = ['A', 'B', 'C', 'D', 'E', 'F'].map(
+      (letter) => `Tỉnh ${letter}`,
+    );
+    const provider = cityProvider([
+      ...[1, 2, 3, 4].map((number) =>
+        cityItem(`Quận ${number}`, [boundary(1, 'Quận', `Quận ${number}`)]),
+      ),
+      ...provinceNames.map((name) => province(name)),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('tỉnh')),
+    ).resolves.toEqual(provinceNames.map((name) => suggestionOf(name)));
+  });
+});
+
+describe('REQ-46-9 VietmapMapProvider.autocompletePlaces city name rule', () => {
+  it('REQ-46-9: "đà lạt" answered with "Thành phố Đà Lạt", then Long Xuyên, Vũng Tàu, Bạc Liêu and Bắc Giang keeps only "Thành phố Đà Lạt"', async () => {
+    const provider = cityProvider([
+      districtCity('Thành phố Đà Lạt'),
+      districtCity('Thành phố Long Xuyên'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thành phố Bạc Liêu'),
+      districtCity('Thành phố Bắc Giang'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([suggestionOf('Thành phố Đà Lạt')]);
+  });
+
+  it('REQ-46-9: "vung tau" answered with "Tỉnh Bà Rịa-Vũng Tàu", "Thành phố Vũng Tàu" and "Thành phố Long Xuyên" keeps the first 2, in that order', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thành phố Long Xuyên'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('vung tau')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Bà Rịa-Vũng Tàu'),
+      suggestionOf('Thành phố Vũng Tàu'),
+    ]);
+  });
+
+  it('REQ-46-9: "sài gòn" answered with "Thành phố Hồ Chí Minh", "Tỉnh Bà Rịa-Vũng Tàu" and "Tỉnh Bình Dương" keeps only the first, found by another name', async () => {
+    const provider = cityProvider([
+      province('Thành phố Hồ Chí Minh', 'Thành phố'),
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      province('Tỉnh Bình Dương'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('sài gòn')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hồ Chí Minh')]);
+  });
+
+  it.each([
+    ['da lat', 'without diacritics'],
+    ['ĐÀ LẠT', 'in upper case'],
+    ['  đà lạt  ', 'with spaces around it'],
+    ['Da Lat', 'in mixed case without diacritics'],
+    ['đa lat', 'with "đ" and no tone marks'],
+    ['à lạ', 'as a part of the name'],
+  ])(
+    'REQ-46-9: the text "%s" (%s) keeps "Thành phố Đà Lạt" as a later item and drops "Thành phố Long Xuyên"',
+    async (query) => {
+      const provider = cityProvider([
+        province('Tỉnh Lâm Đồng'),
+        districtCity('Thành phố Long Xuyên'),
+        districtCity('Thành phố Đà Lạt'),
+      ]);
+
+      await expect(
+        provider.autocompletePlaces(citySearch(query)),
+      ).resolves.toEqual([
+        suggestionOf('Tỉnh Lâm Đồng'),
+        suggestionOf('Thành phố Đà Lạt'),
+      ]);
+    },
+  );
+
+  it('REQ-46-9: the text "đà lạt" keeps a later item named without diacritics, "Thanh pho Da Lat", and drops "Thành phố Đà Nẵng"', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Lâm Đồng'),
+      districtCity('Thanh pho Da Lat'),
+      province('Thành phố Đà Nẵng', 'Thành phố'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Lâm Đồng'),
+      suggestionOf('Thanh pho Da Lat'),
+    ]);
+  });
+
+  it('REQ-46-9: a first item dropped by the boundary rule is not the trusted one: of "Quận 1", "Thành phố Hồ Chí Minh" and "Tỉnh Bình Dương", "sài gòn" keeps only "Thành phố Hồ Chí Minh"', async () => {
+    const provider = cityProvider([
+      cityItem('Quận 1', [boundary(1, 'Quận', 'Quận 1')]),
+      province('Thành phố Hồ Chí Minh', 'Thành phố'),
+      province('Tỉnh Bình Dương'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('sài gòn')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hồ Chí Minh')]);
+  });
+
+  it('REQ-46-9: a name that holds the text does not save a "Quận" item, first or later: "ba đình" keeps "Thành phố Hà Nội" and drops both "Quận Ba Đình" and "Tỉnh Bắc Ninh"', async () => {
+    const provider = cityProvider([
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      province('Thành phố Hà Nội', 'Thành phố'),
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      province('Tỉnh Bắc Ninh'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('ba đình')),
+    ).resolves.toEqual([suggestionOf('Thành phố Hà Nội')]);
+  });
+
+  it('REQ-46-9: the text is looked for in the name only: a later item whose address holds "đà lạt" is dropped', async () => {
+    const provider = cityProvider([
+      districtCity('Thành phố Đà Lạt'),
+      {
+        ...province('Tỉnh Lâm Đồng'),
+        address: 'Thành phố Đà Lạt',
+        display: 'Tỉnh Lâm Đồng, Thành phố Đà Lạt',
+      },
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('đà lạt')),
+    ).resolves.toEqual([suggestionOf('Thành phố Đà Lạt')]);
+  });
+
+  it('REQ-46-9: every later item that holds the text is kept, also after one that does not: "vũng tàu" keeps the items 1, 3 and 4 of 4', async () => {
+    const provider = cityProvider([
+      province('Tỉnh Bà Rịa-Vũng Tàu'),
+      districtCity('Thành phố Long Xuyên'),
+      districtCity('Thành phố Vũng Tàu'),
+      districtCity('Thị xã Vũng Tàu Mới', 'Thị xã'),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces(citySearch('vũng tàu')),
+    ).resolves.toEqual([
+      suggestionOf('Tỉnh Bà Rịa-Vũng Tàu'),
+      suggestionOf('Thành phố Vũng Tàu'),
+      suggestionOf('Thị xã Vũng Tàu Mới'),
+    ]);
+  });
+});
+
+describe('REQ-11-7 VietmapMapProvider.autocompletePlaces without a type is unchanged', () => {
+  it('REQ-11-7: a call without type sends display_type=1 and no layers parameter', async () => {
+    const fetchFn = answering(() => json([]));
+    const provider = new VietmapMapProvider(KEY, fetchFn);
+
+    await provider.autocompletePlaces({
+      query: 'đà lạt',
+      near: DA_NANG_CENTRE,
+    });
+
+    expect(describeCalls(fetchFn)).toEqual([
+      {
+        method: 'GET',
+        url: 'https://maps.vietmap.vn/api/autocomplete/v4',
+        parameters: [
+          ['apikey', 'test-services-key'],
+          ['display_type', '1'],
+          ['focus', '16.0471,108.2208'],
+          ['text', 'đà lạt'],
+        ],
+      },
+    ]);
+  });
+
+  it('REQ-11-7: a call without type keeps wards, "Quận" items and items without boundaries', async () => {
+    const provider = cityProvider([
+      cityItem('Phường 1', [boundary(2, 'Phường', 'Phường 1')]),
+      cityItem('Quận Ba Đình', [boundary(1, 'Quận', 'Quận Ba Đình')]),
+      cityItem('Chợ Đà Lạt'),
+      cityItem('Cà phê Đà Lạt', []),
+    ]);
+
+    await expect(
+      provider.autocompletePlaces({ query: 'đà lạt', near: DA_NANG_CENTRE }),
+    ).resolves.toEqual([
+      suggestionOf('Phường 1'),
+      suggestionOf('Quận Ba Đình'),
+      suggestionOf('Chợ Đà Lạt'),
+      suggestionOf('Cà phê Đà Lạt'),
+    ]);
+  });
+});

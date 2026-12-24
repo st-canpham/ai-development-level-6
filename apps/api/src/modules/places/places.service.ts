@@ -29,7 +29,8 @@ export class PlacesService {
 
   /**
    * REQ-11-1: the provider's first PLACE_SUGGESTION_LIMIT suggestions for
-   * `query.q` near `query.lat`, `query.lng`. A MapProviderError becomes
+   * `query.q` near `query.lat`, `query.lng`, limited to cities when
+   * `query.type` is `city` (REQ-46-8). A MapProviderError becomes
    * `502 MAP_PROVIDER_UNAVAILABLE` (REQ-11-4).
    */
   async autocomplete(
@@ -39,6 +40,9 @@ export class PlacesService {
       .autocompletePlaces({
         query: query.q,
         near: { lat: query.lat, lng: query.lng },
+        // Left out of the input when absent, so a search without a type
+        // reaches the provider exactly as before (REQ-11-7).
+        ...(query.type === undefined ? {} : { type: query.type }),
       })
       .catch(unavailableWhenProviderFails);
     return { suggestions: found.slice(0, PLACE_SUGGESTION_LIMIT) };
