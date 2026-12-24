@@ -110,6 +110,7 @@ A city search of the fake adapter matches these 4 only; a search without `type` 
 
 - **`type`, not a new endpoint.** The port input gains `type?: 'city'`; the schema accepts only `city`, so an unknown value is a `400` before the provider.
 - **Old names, one call.** `display_type=2` is the only format where tourist cities exist as units. `CITY` then returns the provinces before the merger, which keeps one naming system in the list.
+- **Prefix letter case.** VietMap writes "Thành phố" in the 3-level format and "Thành Phố" in the 2-level one, so the adapter compares the prefix trimmed and in lower case; the spec names the spelling of the 3-level format.
 - **Name matching after the first item.** Seen on 2026-12-23: "đà lạt", "nha trang" and "phú quốc" each answer the city, then the same 4 unrelated cities; "xyzqw" and "cầu rồng" answer nothing. So the first kept item is trusted (it may be an alias), and the rest must hold the text. "đ" compares as "d".
 - **The guest notice moves the page, the list does not.** The first search starts the guest session and its notice "Đăng nhập để lưu" appears above the page (REQ-13-1), which shifts the centred form once. That is outside this change; the scenario measures with the notice already shown.
 - **Dates stay strings.** The picker turns the picked day into `YYYY-MM-DD` with local calendar fields (no time zone shift) and the forms keep their Zod schemas. The return date's calendar disables days before the start date; day count rules are unchanged.

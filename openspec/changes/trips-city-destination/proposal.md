@@ -7,7 +7,7 @@ Spec tier: **Full** (4 requirements, api + shared + web, one new dependency).
 ## What Changes
 
 - `GET /places/autocomplete` takes an optional `type=city`: the answer then holds only provinces, centrally-run cities, and cities and towns of district level. Without `type` nothing changes.
-- VietMap adapter: a city search sends `layers=CITY,DIST` and `display_type=2` (the 3-level address, where "Thành phố Đà Lạt" still exists) and drops districts that are not a "Thành phố" or a "Thị xã". Checked against VietMap on 2026-12-23: "đà lạt", "hội an", "sa pa", "nha trang", "phú quốc" each give the city first, and its reference resolves to coordinates.
+- VietMap adapter: a city search sends `layers=CITY,DIST` and `display_type=2` (the 3-level address, where "Thành phố Đà Lạt" still exists) and drops districts that are not a "Thành phố" or a "Thị xã". VietMap adds unrelated cities after a real match ("đà lạt" also answers Long Xuyên, Vũng Tàu, Bạc Liêu, Bắc Giang), so after the first item only items whose name holds the typed text are kept. Checked against VietMap on 2026-12-23: "đà lạt", "hội an", "sa pa", "nha trang", "phú quốc" each give the city first, and its reference resolves to coordinates.
 - Fake map provider: 4 fixed cities for tests and local dev.
 - web: the destination box of the home page searches with `type=city` and shows the suggestions in a shadcn popover laid over the page. "Ngày đi" and "Ngày về" (home page) and "Ngày đi" (edit form) become shadcn date pickers (popover + calendar) with a button to clear the date.
 - New web dependency: `react-day-picker` (through `ui:add calendar`), and `popover` from the `radix-ui` package already installed.

@@ -97,7 +97,7 @@ Run with the uncommitted green code of 4.1 and 4.2 in the working tree (the adap
 ## 5. Review and gates
 
 - [x] 5.1 `pnpm lint && pnpm typecheck && pnpm test`, `pnpm spec:check`, `pnpm test:e2e` (no mutation run: the owner removed mutation testing).
-- [ ] 5.2 Manual check with the real VietMap provider: "đà lạt", "hội an", "sài gòn" in the destination box; dates by calendar; record it here.
-- [ ] 5.3 `reviewer` subagent; fix or answer its findings.
+- [x] 5.2 Manual check with the real VietMap provider (2026-12-23, local api and headless Chromium): city searches answer "đà lạt" → Thành phố Đà Lạt; "nha trang", "phú quốc", "hội an" → that city alone; "sài gòn" → Thành phố Hồ Chí Minh; "vung tau" → Tỉnh Bà Rịa-Vũng Tàu, Thành phố Vũng Tàu; "cầu rồng" and "xyzqw" → nothing; "sapa" and "quảng" → nothing (VietMap's own matching). On `/`, "đà nẵng" lists "Thành phố Đà Nẵng" in a list under the box, the heading and the box stay in place, and "Ngày đi" opens the calendar. Picking dates and the edit form were checked by browser e2e only.
+- [x] 5.3 `reviewer` subagent: no blocking issue. Done from its notes: the name rule in the proposal, the prefix letter case in the design. Left open, listed in the PR: the list can open after focus left the box; a screen reader does not hear the picked date; a return date before a changed start date shows until submit; one e2e (REQ-46-3 reload with a 503 restore) failed once in one run.
 - [ ] 5.4 Update the description of PR #51, add `claude-review`, CI green.
 - [ ] 5.5 Archive with `/openspec-archive-change trips-city-destination` before the merge.
